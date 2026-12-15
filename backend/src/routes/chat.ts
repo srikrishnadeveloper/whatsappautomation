@@ -35,7 +35,7 @@ import {
 } from '../services/ai-chat';
 import { hybridMessageStore } from '../services/hybrid-message-store';
 import { hybridActionItems } from '../services/hybrid-action-items';
-import { getBlockedSenders } from '../services/privacy-settings';
+import { filterPrivateMessages } from '../services/privacy-filter';
 import log from '../services/activity-log';
 
 const router = Router();
@@ -89,59 +89,6 @@ function extractKeywords(query: string): string[] {
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter(w => w.length >= 2 && !STOP_WORDS.has(w));
-}
-
-// ── Privacy: filter out blocked-sender messages ─────────────────────────────
-
-async function filterPrivateMessages(
-  messages: any[],
-  userId: string,
-  jwt?: string,
-): Promise<any[]> {
-  // Only remove newsletter/channel spam and explicitly blocked senders.
-  // DO NOT filter on classification='private' — that just means it's a personal/DM chat,
-  // and the user absolutely wants their own AI to see their personal messages.
-  let filtered = messages.filter(m => {
-    if (m.metadata?.private === true) return false;
-    // Remove newsletter / channel messages (they flood AI with spam)
-    const sender: string = m.sender || '';
-    const chatName: string = m.chat_name || '';
-    if (sender.endsWith('@newsletter')) return false;
-    if (chatName.endsWith('@newsletter')) return false;
-    if (sender.includes('@newsletter')) return false;
-    return true;
-  });
-
-  // 2. Also check against the user's blocked-sender list
-  try {
-    const blocked = await getBlockedSenders(userId, jwt);
-    if (blocked.length > 0) {
-      const blockedJids = new Set(blocked.map(b => b.jid));
-      const blockedBare = new Set(blocked.map(b => b.jid.split('@')[0]));
-
-      filtered = filtered.filter(m => {
-        const sender: string = m.sender || '';
-        const chatName: string = m.chat_name || '';
-        const senderBare = sender.split('@')[0];
-
-        // Check if sender or chat matches any blocked entry
-        for (const jid of blockedJids) {
-          if (sender === jid || chatName === jid) return false;
-        }
-        for (const bare of blockedBare) {
-          if (senderBare === bare || sender.includes(bare) || chatName.includes(bare)) return false;
-        }
-        return true;
-      });
-    }
-  } catch (error) {
-    // Privacy controls must fail closed. If the blocked-sender list cannot be
-    // loaded, AI retrieval must not risk exposing messages the user blocked.
-    console.error('Blocked-sender privacy filter failed:', error);
-    return [];
-  }
-
-  return filtered;
 }
 
 // ── Task CRUD via chat ──────────────────────────────────────────────────────

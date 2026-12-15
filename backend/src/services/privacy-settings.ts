@@ -76,8 +76,12 @@ export async function getBlockedSenders(
 
     if (error) throw error;
     return (data ?? []) as BlockedSender[];
-  } catch {
-    return memGet(userId);
+  } catch (error) {
+    // A configured database error is not the same as an empty block list. Let
+    // callers fail closed rather than accidentally treating every sender as
+    // unblocked because the in-memory fallback has no rows.
+    console.error('Failed to load blocked senders:', error);
+    throw error;
   }
 }
 
@@ -91,11 +95,16 @@ export async function isSenderBlocked(
   jid: string,
   userToken?: string
 ): Promise<boolean> {
-  const list = await getBlockedSenders(userId, userToken);
-  const bare = jid.split('@')[0]; // phone number without suffix
-  return list.some(
-    b => b.jid === jid || b.jid === bare || b.jid.startsWith(bare)
-  );
+  try {
+    const list = await getBlockedSenders(userId, userToken);
+    const bare = jid.split('@')[0]; // phone number without suffix
+    return list.some(
+      b => b.jid === jid || b.jid === bare || b.jid.startsWith(bare)
+    );
+  } catch (error) {
+    console.error('Sender privacy check failed closed:', error);
+    return true;
+  }
 }
 
 /**

@@ -214,8 +214,24 @@ test('production error handler does not leak internals', () => {
 });
 
 test('chat retrieval fails closed when privacy settings are unavailable', () => {
-  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/chat.ts'), 'utf8');
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/privacy-filter.ts'), 'utf8');
   assert.match(source, /Privacy controls must fail closed/);
   assert.match(source, /return \[\];/);
   assert.equal(source.includes('continue with what we have'), false);
+});
+
+test('blocked sender lookups fail closed on database errors', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/privacy-settings.ts'), 'utf8');
+  assert.match(source, /throw error;/);
+  assert.match(source, /Sender privacy check failed closed/);
+  assert.match(source, /return true;/);
+  assert.equal(/catch \{\s*return memGet\(userId\);/.test(source), false);
+});
+
+test('AI search applies blocked sender privacy filtering', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/search.ts'), 'utf8');
+  const filter = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/privacy-filter.ts'), 'utf8');
+  assert.match(source, /filterPrivateMessages/);
+  assert.equal((source.match(/filterPrivateMessages\(messages, userId, req\.supabaseToken\)/g) || []).length >= 4, true);
+  assert.match(filter, /Privacy controls must fail closed/);
 });

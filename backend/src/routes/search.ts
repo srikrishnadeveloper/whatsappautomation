@@ -7,6 +7,7 @@
 import { Router, Request, Response } from 'express';
 import { aiSearch, getConversationSummary, initSearchAI } from '../services/ai-search';
 import { hybridMessageStore } from '../services/hybrid-message-store';
+import { filterPrivateMessages } from '../services/privacy-filter';
 import log from '../services/activity-log';
 
 const router = Router();
@@ -22,7 +23,7 @@ initSearchAI();
 router.post('/', async (req: Request, res: Response) => {
   try {
     const { query } = req.body;
-    const userId = req.userId;
+    const userId = req.userId!;
 
     if (!query || typeof query !== 'string' || query.trim().length === 0) {
       return res.status(400).json({
@@ -52,8 +53,9 @@ router.post('/', async (req: Request, res: Response) => {
       });
     }
 
-    // Perform AI search
-    const searchResults = await aiSearch(query, messages, userId);
+    // Perform AI search only on messages allowed by the user's privacy controls.
+    const safeMessages = await filterPrivateMessages(messages, userId, req.supabaseToken);
+    const searchResults = await aiSearch(query, safeMessages, userId);
 
     res.json({
       success: true,
@@ -76,7 +78,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.get('/person/:name', async (req: Request, res: Response) => {
   try {
     const { name } = req.params;
-    const userId = req.userId;
+    const userId = req.userId!;
 
     if (!name || name.trim().length === 0) {
       return res.status(400).json({
@@ -94,11 +96,12 @@ router.get('/person/:name', async (req: Request, res: Response) => {
       limit: 1000
     });
 
-    // Get conversation summary
-    const summary = await getConversationSummary(name, messages);
+    // Get conversation summary without exposing blocked/private senders to AI.
+    const safeMessages = await filterPrivateMessages(messages, userId, req.supabaseToken);
+    const summary = await getConversationSummary(name, safeMessages);
 
     // Also get matching messages
-    const matchingMessages = messages.filter(m => 
+    const matchingMessages = safeMessages.filter(m =>
       m.sender.toLowerCase().includes(name.toLowerCase()) ||
       m.content.toLowerCase().includes(name.toLowerCase()) ||
       (m.chat_name && m.chat_name.toLowerCase().includes(name.toLowerCase()))
@@ -135,7 +138,7 @@ router.get('/person/:name', async (req: Request, res: Response) => {
  */
 router.get('/meetings', async (req: Request, res: Response) => {
   try {
-    const userId = req.userId;
+    const userId = req.userId!;
 
     log.info('Meetings search request', 'Finding all meetings and appointments');
 
@@ -147,9 +150,10 @@ router.get('/meetings', async (req: Request, res: Response) => {
     });
 
     // Search for meeting-related messages using AI
+    const safeMessages = await filterPrivateMessages(messages, userId, req.supabaseToken);
     const searchResults = await aiSearch(
       'Find all meetings, calls, appointments, video calls, and scheduled events. Include details about who, when, and what the meeting is about.',
-      messages,
+      safeMessages,
       userId
     );
 
@@ -173,7 +177,7 @@ router.get('/meetings', async (req: Request, res: Response) => {
  */
 router.get('/tasks', async (req: Request, res: Response) => {
   try {
-    const userId = req.userId;
+    const userId = req.userId!;
 
     log.info('Tasks search request', 'Finding all tasks and action items');
 
@@ -185,9 +189,10 @@ router.get('/tasks', async (req: Request, res: Response) => {
     });
 
     // Search for task-related messages using AI
+    const safeMessages = await filterPrivateMessages(messages, userId, req.supabaseToken);
     const searchResults = await aiSearch(
       'Find all tasks, to-do items, action items, things to do, reminders, and deadlines. Include who assigned them and when they are due.',
-      messages,
+      safeMessages,
       userId
     );
 
