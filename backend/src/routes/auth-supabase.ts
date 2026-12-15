@@ -12,6 +12,11 @@ import { getSessionOwner, logoutWhatsApp } from '../services/whatsapp-integrated
 
 const router = Router();
 
+function isNonEmptyString(value: unknown, maxLength = 1000): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength;
+}
+
+
 export function registrationAllowed(email: string): boolean {
   const normalized = email.trim().toLowerCase();
   const allowlist = (process.env.ALLOWED_REGISTRATION_EMAILS || '')
@@ -42,8 +47,8 @@ router.post('/register', credentialLimiter, async (req: Request, res: Response) 
     }
 
     const { email, password, fullName } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ error: true, message: 'Email and password required' });
+    if (!isNonEmptyString(email, 254) || !isNonEmptyString(password, 500) || (fullName !== undefined && typeof fullName !== 'string')) {
+      return res.status(400).json({ error: true, message: 'Valid email, password, and profile values are required' });
     }
     if (!registrationAllowed(String(email))) {
       return res.status(403).json({
@@ -175,8 +180,8 @@ router.post('/login', credentialLimiter, async (req: Request, res: Response) => 
     }
 
     const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ error: true, message: 'Email and password required' });
+    if (!isNonEmptyString(email, 254) || !isNonEmptyString(password, 500)) {
+      return res.status(400).json({ error: true, message: 'Valid email and password values are required' });
     }
 
     const db = getSupabaseClient();
@@ -209,8 +214,8 @@ router.post('/login', credentialLimiter, async (req: Request, res: Response) => 
 router.post('/verify-token', async (req: Request, res: Response) => {
   try {
     const token = req.headers.authorization?.replace('Bearer ', '') || req.body.token;
-    if (!token) {
-      return res.status(401).json({ error: true, message: 'Token required' });
+    if (!isNonEmptyString(token, 4096)) {
+      return res.status(401).json({ error: true, message: 'Valid token required' });
     }
 
     const db = getSupabaseClient();
@@ -283,6 +288,11 @@ router.post('/logout', (req: Request, res: Response) => {
 router.put('/profile', requireAuth, async (req: Request, res: Response) => {
   try {
     const { fullName, avatarUrl, phone } = req.body;
+    if ((fullName !== undefined && fullName !== null && (typeof fullName !== 'string' || fullName.length > 200)) ||
+        (avatarUrl !== undefined && avatarUrl !== null && (typeof avatarUrl !== 'string' || avatarUrl.length > 2048)) ||
+        (phone !== undefined && phone !== null && (typeof phone !== 'string' || phone.length > 50))) {
+      return res.status(400).json({ error: true, message: 'Valid profile values are required' });
+    }
     const db = supabaseAdmin || getSupabaseClient();
 
     const { data, error } = await db
@@ -360,8 +370,8 @@ router.delete('/account', requireAuth, async (req: Request, res: Response) => {
 router.post('/refresh', async (req: Request, res: Response) => {
   try {
     const { refreshToken } = req.body;
-    if (!refreshToken) {
-      return res.status(400).json({ error: true, message: 'Refresh token required' });
+    if (!isNonEmptyString(refreshToken, 4096)) {
+      return res.status(400).json({ error: true, message: 'Valid refresh token required' });
     }
 
     const db = getSupabaseClient();

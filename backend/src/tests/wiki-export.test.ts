@@ -196,3 +196,12 @@ test('non-owner JWT refresh cannot hijack the WhatsApp session owner', () => {
   assert.match(source, /sessionOwnerId !== userId[\s\S]*?return;/);
   assert.equal(source.includes('Session data owner changed'), false);
 });
+
+test('auth credential routes validate scalar input types', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/auth-supabase.ts'), 'utf8');
+  assert.match(source, /function isNonEmptyString/);
+  assert.match(source, /isNonEmptyString\(email, 254\)/);
+  assert.match(source, /isNonEmptyString\(password, 500\)/);
+  assert.match(source, /isNonEmptyString\(refreshToken, 4096\)/);
+  assert.match(source, /Valid profile values are required/);
+});
