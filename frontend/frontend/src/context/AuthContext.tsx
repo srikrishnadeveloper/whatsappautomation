@@ -93,7 +93,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   /**
    * Push Gmail tokens to the backend.
    * Accepts either a fresh Supabase Session (has provider_token) or a
-   * CachedGmailTokens object read from localStorage.
+   * CachedGmailTokens object read from the memory-only retry queue.
    * ALWAYS writes to memory while a backend save is pending.
    */
   const saveProviderTokens = useCallback(async (
@@ -126,7 +126,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         });
       }
     } else {
-      // CachedGmailTokens from localStorage — need a Supabase bearer token
+      // CachedGmailTokens from memory — need a Supabase bearer token
       if (!supabaseAccessToken) return;
       bearerToken = supabaseAccessToken;
       userId = explicitUserId; // passed from call site where userId is known
@@ -216,7 +216,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         provider: 'google',
         options: {
           redirectTo: window.location.origin,
-          scopes: 'openid email profile https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.labels',
+          scopes: 'openid email profile https://www.googleapis.com/auth/gmail.readonly',
           queryParams: {
             access_type: 'offline',
             prompt: 'consent',

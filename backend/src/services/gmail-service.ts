@@ -78,7 +78,7 @@ export async function saveGmailTokens(
     access_token: encryptOAuthToken(accessToken),
     refresh_token: encryptOAuthToken(refreshToken),
     token_expiry: tokenExpiry,
-    scopes: 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.labels',
+    scopes: 'https://www.googleapis.com/auth/gmail.readonly',
     google_email: googleEmail,
     updated_at: new Date().toISOString(),
   }, { onConflict: 'user_id' });
