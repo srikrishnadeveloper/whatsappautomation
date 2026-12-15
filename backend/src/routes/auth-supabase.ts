@@ -4,9 +4,11 @@
  */
 
 import { Router, Request, Response } from 'express';
-import { getSupabaseClient, supabaseAdmin, hasSupabaseCredentials } from '../config/supabase';
+import { getSupabaseClient, createAuthenticatedClient, supabaseAdmin, hasSupabaseCredentials, hasSupabaseServiceRole } from '../config/supabase';
 import { requireAuth } from '../middleware/auth-supabase';
 import rateLimit from 'express-rate-limit';
+import { deleteUserOwnedData } from '../services/account-deletion';
+import { getSessionOwner, logoutWhatsApp } from '../services/whatsapp-integrated';
 
 const router = Router();
 
@@ -54,7 +56,7 @@ router.post('/register', credentialLimiter, async (req: Request, res: Response) 
     const adminDb = supabaseAdmin || db;
 
     // ---- Strategy 1: Use admin API if service role key is available ----
-    if (supabaseAdmin) {
+    if (hasSupabaseServiceRole() && supabaseAdmin) {
       try {
         const { data: adminUser, error: adminError } = await supabaseAdmin.auth.admin.createUser({
           email,
@@ -318,18 +320,34 @@ router.put('/profile', requireAuth, async (req: Request, res: Response) => {
 router.delete('/account', requireAuth, async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
-    const db = supabaseAdmin || getSupabaseClient();
+    const db = (hasSupabaseServiceRole() && supabaseAdmin) || (req.supabaseToken ? createAuthenticatedClient(req.supabaseToken) : getSupabaseClient());
 
-    // Wipe all user data
-    await db.from('messages').delete().eq('user_id', userId);
-    await db.from('action_items').delete().eq('user_id', userId);
-    try { await db.from('gmail_messages').delete().eq('user_id', userId); } catch { /* table may not exist */ }
-    try { await db.from('gmail_tokens').delete().eq('user_id', userId); } catch { /* table may not exist */ }
-    await db.from('profiles').delete().eq('id', userId);
+    // If this account owns the live WhatsApp automation session, log it out
+    // before deleting data. Otherwise messages could continue arriving and be
+    // re-persisted after the account was supposedly erased.
+    if (getSessionOwner() === userId) {
+      try {
+        await logoutWhatsApp();
+      } catch (err: any) {
+        console.error('WhatsApp logout during account deletion failed:', err?.message || err);
+      }
+    }
 
-    // Delete auth user (requires admin client)
-    if (supabaseAdmin) {
+    // Wipe every user-owned table, including chat history, inferred memory,
+    // media references, privacy settings, sync state, and activity logs.
+    const deletionFailures = await deleteUserOwnedData(db, userId);
+
+    // Delete auth user (requires admin client). Most schemas cascade this too,
+    // but the explicit sweep above protects deployments missing those cascades.
+    if (hasSupabaseServiceRole() && supabaseAdmin) {
       await supabaseAdmin.auth.admin.deleteUser(userId);
+    }
+
+    if (deletionFailures.length) {
+      return res.status(500).json({
+        error: true,
+        message: 'Account deletion incomplete: ' + deletionFailures.join('; '),
+      });
     }
 
     res.json({ success: true, message: 'Account deleted' });

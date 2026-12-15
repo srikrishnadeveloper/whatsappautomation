@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { USER_DATA_TABLES } from '../services/account-deletion';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -101,4 +102,14 @@ test('query-string tokens only authenticate SSE endpoints', () => {
   assert.equal(extractToken(req('/api/whatsapp/events?token=abc')), 'abc');
   assert.equal(extractToken(req('/api/messages?token=abc')), null);
   assert.equal(extractToken(req('/api/actions/streamextra?token=abc')), null);
+});
+
+
+test('account deletion sweep covers private user-owned tables', () => {
+  assert(USER_DATA_TABLES.includes('ai_chat_history'));
+  assert(USER_DATA_TABLES.includes('user_memory'));
+  assert(USER_DATA_TABLES.includes('media_cache_refs'));
+  assert(USER_DATA_TABLES.includes('privacy_blocked_senders'));
+  assert(USER_DATA_TABLES.includes('gmail_sync_state'));
+  assert(USER_DATA_TABLES.includes('whatsapp_sessions'));
 });

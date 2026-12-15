@@ -45,6 +45,14 @@ if (supabaseUrl && supabaseUrl.startsWith('http') && supabaseServiceKey) {
 
 export { supabase, supabaseAdmin, supabaseUrl, supabaseAnonKey };
 
+
+// True only when a real service-role key is configured. `supabaseAdmin` may
+// fall back to the anon client for DB compatibility, so truthiness alone must
+// not be treated as proof that privileged auth.admin APIs are available.
+export function hasSupabaseServiceRole(): boolean {
+  return !!(supabaseUrl && supabaseUrl.startsWith('http') && supabaseServiceKey);
+}
+
 // Check if Supabase is properly configured
 export function hasSupabaseCredentials(): boolean {
   return !!(supabaseUrl && supabaseUrl.startsWith('http') && supabaseAnonKey);

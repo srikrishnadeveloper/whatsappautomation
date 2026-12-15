@@ -167,6 +167,7 @@ export function getSessionOwner(): string | null {
 
 // Self-ping interval to prevent Render free tier spin-down
 let selfPingInterval: ReturnType<typeof setInterval> | null = null;
+let reconnectWatchdogInterval: ReturnType<typeof setInterval> | null = null;
 
 function startSelfPing() {
   if (selfPingInterval) return;
@@ -182,15 +183,17 @@ function startSelfPing() {
   console.log('🏓 Self-ping started (14 min interval)');
 
   // ── Watchdog: auto-reconnect if disconnected for >90 seconds ──
-  setInterval(() => {
-    const state = getWhatsAppState();
-    if (state.status !== 'connected' && state.status !== 'qr_ready' &&
-        state.status !== 'initializing' && state.status !== 'connecting' &&
-        connectionPhase !== 'starting' && connectionPhase !== 'reconnecting') {
-      console.log('🐕 Watchdog: detected idle disconnect — auto-reconnecting...');
-      startWhatsApp(false).catch(() => {});
-    }
-  }, 90000); // check every 90 seconds
+  if (!reconnectWatchdogInterval) {
+    reconnectWatchdogInterval = setInterval(() => {
+      const state = getWhatsAppState();
+      if (state.status !== 'connected' && state.status !== 'qr_ready' &&
+          state.status !== 'initializing' && state.status !== 'connecting' &&
+          connectionPhase !== 'starting' && connectionPhase !== 'reconnecting') {
+        console.log('🐕 Watchdog: detected idle disconnect — auto-reconnecting...');
+        startWhatsApp(false).catch(() => {});
+      }
+    }, 90000); // check every 90 seconds
+  }
 }
 
 function stopSelfPing() {
@@ -198,6 +201,11 @@ function stopSelfPing() {
     clearInterval(selfPingInterval);
     selfPingInterval = null;
     console.log('🏓 Self-ping stopped');
+  }
+  if (reconnectWatchdogInterval) {
+    clearInterval(reconnectWatchdogInterval);
+    reconnectWatchdogInterval = null;
+    console.log('🐕 Reconnect watchdog stopped');
   }
 }
 
