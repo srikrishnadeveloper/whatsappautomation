@@ -284,3 +284,11 @@ test('manual activity logs validate bounded enum input', () => {
   assert.match(logs, /title\.length > 500/);
   assert.match(logs, /Valid bounded log title\/type values are required/);
 });
+
+test('chat session loading fails closed for unknown or unverifiable ownership', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/ai-chat.ts'), 'utf8');
+  assert.match(source, /unknown chat session/);
+  assert.match(source, /ownership could not be verified/);
+  assert.match(source, /conversationStore\.delete\(sessionId\)/);
+  assert.equal(/catch \{ conversationStore\.set\(sessionId, \[\]\); \}/.test(source), false);
+});

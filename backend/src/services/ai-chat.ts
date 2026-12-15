@@ -280,7 +280,11 @@ export async function ensureChatHistoryLoaded(sessionId: string, userId?: string
     }
     return;
   }
-  if (!supabase) { conversationStore.set(sessionId, []); return; }
+  if (!supabase) {
+    // In-memory mode can only trust sessions that were created in this process.
+    // Do not let a caller mint or claim an arbitrary session id merely by using it.
+    throw new Error('Access denied: unknown chat session');
+  }
   try {
     let query = supabase
       .from('ai_chat_history')
@@ -288,23 +292,32 @@ export async function ensureChatHistoryLoaded(sessionId: string, userId?: string
       .eq('session_id', sessionId);
     // Enforce user isolation at the DB level
     if (userId) query = query.eq('user_id', userId);
-    const { data } = await query.maybeSingle();
-    if (data) {
-      const msgs: ChatMessage[] = Array.isArray(data.messages) ? data.messages.slice(-MAX_HISTORY) : [];
-      conversationStore.set(sessionId, msgs);
-      sessionMetaStore.set(sessionId, {
-        sessionId,
-        userId: data.user_id || userId || '',
-        title: data.title || 'New Chat',
-        createdAt: data.created_at,
-        updatedAt: data.updated_at,
-        lastMessageAt: data.last_message_at || data.updated_at,
-        messageCount: msgs.length,
-      });
-    } else {
-      conversationStore.set(sessionId, []);
+    const { data, error } = await query.maybeSingle();
+    if (error) {
+      // Privacy/integrity must fail closed: a temporary database error must not
+      // convert an attacker-supplied session id into a writable empty session.
+      throw new Error('Chat session ownership could not be verified');
     }
-  } catch { conversationStore.set(sessionId, []); }
+    if (!data) {
+      throw new Error('Access denied: unknown chat session');
+    }
+
+    const msgs: ChatMessage[] = Array.isArray(data.messages) ? data.messages.slice(-MAX_HISTORY) : [];
+    conversationStore.set(sessionId, msgs);
+    sessionMetaStore.set(sessionId, {
+      sessionId,
+      userId: data.user_id || userId || '',
+      title: data.title || 'New Chat',
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+      lastMessageAt: data.last_message_at || data.updated_at,
+      messageCount: msgs.length,
+    });
+  } catch (error) {
+    conversationStore.delete(sessionId);
+    sessionMetaStore.delete(sessionId);
+    throw error;
+  }
 }
 
 function persistSession(sessionId: string, userId: string, title: string, messages: ChatMessage[]): void {
