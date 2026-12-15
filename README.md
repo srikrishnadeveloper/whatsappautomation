@@ -196,6 +196,7 @@ SUPABASE_ANON_KEY=your_anon_key
 SUPABASE_SERVICE_ROLE_KEY=your_service_role_key
 GOOGLE_AI_API_KEY=your_gemini_api_key
 AUTO_START_WHATSAPP=false
+ALLOW_REGISTRATION=true   # temporary, for first account setup only
 ```
 
 **Frontend** — create `frontend/frontend/.env`:

@@ -10,6 +10,17 @@ import rateLimit from 'express-rate-limit';
 
 const router = Router();
 
+export function registrationAllowed(email: string): boolean {
+  const normalized = email.trim().toLowerCase();
+  const allowlist = (process.env.ALLOWED_REGISTRATION_EMAILS || '')
+    .split(',')
+    .map(v => v.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowlist.length) return allowlist.includes(normalized);
+  const flag = (process.env.ALLOW_REGISTRATION || '').trim().toLowerCase();
+  return flag === '1' || flag === 'true' || flag === 'yes';
+}
+
 // Credential endpoints are high-value abuse targets even though Supabase performs
 // the actual password verification. Keep attempts tight independent of the broad
 // API limiter so account enumeration/registration spam cannot burst at 1000/min.
@@ -31,6 +42,12 @@ router.post('/register', credentialLimiter, async (req: Request, res: Response) 
     const { email, password, fullName } = req.body;
     if (!email || !password) {
       return res.status(400).json({ error: true, message: 'Email and password required' });
+    }
+    if (!registrationAllowed(String(email))) {
+      return res.status(403).json({
+        error: true,
+        message: 'Registration is restricted. Set ALLOW_REGISTRATION=true during initial setup or configure ALLOWED_REGISTRATION_EMAILS.',
+      });
     }
 
     const db = getSupabaseClient();

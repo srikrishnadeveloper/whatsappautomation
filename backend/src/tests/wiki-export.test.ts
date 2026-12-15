@@ -5,6 +5,9 @@ import path from 'node:path';
 import { buildWikiMarkdown, redactSensitive, wikiPathForDate } from '../services/wiki-export';
 import type { DailySummaryData } from '../services/daily-summary';
 
+import { registrationAllowed } from '../routes/auth-supabase';
+
+
 function fixture(): DailySummaryData {
   return {
     date: '2026-12-15T00:00:00.000Z',
@@ -65,5 +68,28 @@ test('clear routes are registered before parameterized id routes', () => {
       source.indexOf("router.delete('/clear'") < source.indexOf("router.delete('/:id'"),
       `${rel} must register /clear before /:id`,
     );
+  }
+});
+
+test('registration is closed unless explicitly enabled or allowlisted', () => {
+  const oldFlag = process.env.ALLOW_REGISTRATION;
+  const oldList = process.env.ALLOWED_REGISTRATION_EMAILS;
+  try {
+    delete process.env.ALLOW_REGISTRATION;
+    delete process.env.ALLOWED_REGISTRATION_EMAILS;
+    assert.equal(registrationAllowed('person@example.com'), false);
+
+    process.env.ALLOW_REGISTRATION = 'true';
+    assert.equal(registrationAllowed('person@example.com'), true);
+
+    process.env.ALLOW_REGISTRATION = 'false';
+    process.env.ALLOWED_REGISTRATION_EMAILS = 'owner@example.com, second@example.com';
+    assert.equal(registrationAllowed('OWNER@example.com'), true);
+    assert.equal(registrationAllowed('other@example.com'), false);
+  } finally {
+    if (oldFlag === undefined) delete process.env.ALLOW_REGISTRATION;
+    else process.env.ALLOW_REGISTRATION = oldFlag;
+    if (oldList === undefined) delete process.env.ALLOWED_REGISTRATION_EMAILS;
+    else process.env.ALLOWED_REGISTRATION_EMAILS = oldList;
   }
 });
