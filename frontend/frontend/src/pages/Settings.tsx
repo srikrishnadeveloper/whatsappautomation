@@ -7,7 +7,8 @@ import {
   Plus,
   X,
   LogOut,
-  Zap
+  Zap,
+  Download
 } from 'lucide-react'
 import clsx from 'clsx'
 import { API_BASE, authFetch } from '../services/api'
@@ -42,6 +43,12 @@ export default function Settings() {
   const [clearing, setClearing] = useState(false)
   const [signingOut, setSigningOut] = useState(false)
   const [deletingAccount, setDeletingAccount] = useState(false)
+
+  // JOS wiki export state
+  const [wikiIncludeSenders, setWikiIncludeSenders] = useState(false)
+  const [wikiIncludeTasks, setWikiIncludeTasks] = useState(false)
+  const [wikiExporting, setWikiExporting] = useState<'download' | 'write' | null>(null)
+  const [wikiExportMessage, setWikiExportMessage] = useState<string | null>(null)
 
   // Privacy state
   const [blockedSenders, setBlockedSenders] = useState<BlockedSender[]>([])
@@ -164,6 +171,44 @@ export default function Settings() {
       alert('Failed to delete account: ' + e.message)
     } finally {
       setDeletingAccount(false)
+    }
+  }
+
+
+  const exportDailyWiki = async (mode: 'download' | 'write') => {
+    setWikiExporting(mode)
+    setWikiExportMessage(null)
+    try {
+      const res = await authFetch(`${API_BASE}/wiki-export/daily`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          includeSenders: wikiIncludeSenders,
+          includeTasks: wikiIncludeTasks,
+          write: mode === 'write',
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok || !json.success) throw new Error(json.error || `Export failed (${res.status})`)
+
+      if (mode === 'download') {
+        const blob = new Blob([json.data.markdown], { type: 'text/markdown' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = json.data.path.split('/').pop() || 'whatsapp-daily-summary.md'
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        URL.revokeObjectURL(url)
+        setWikiExportMessage('Markdown downloaded. Raw message bodies were not included.')
+      } else {
+        setWikiExportMessage(`Written to JOS wiki: ${json.data.path}`)
+      }
+    } catch (err: any) {
+      setWikiExportMessage(err.message || 'Wiki export failed')
+    } finally {
+      setWikiExporting(null)
     }
   }
 
@@ -314,6 +359,50 @@ export default function Settings() {
           <span className="w-2 h-2 rounded-full bg-green-500 shrink-0" />
           <p className="text-sm text-[var(--text-primary)]">Auto-connect enabled — WhatsApp reconnects automatically on startup and after disconnections.</p>
         </div>
+      </section>
+
+      <div className="divider" />
+
+      {/* JOS Wiki Export */}
+      <section className="mb-8">
+        <div className="flex items-center gap-2 mb-1">
+          <Download className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+          <h2 className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">JOS Wiki Export</h2>
+        </div>
+        <p className="text-xs text-[var(--text-muted)] mb-3">
+          Export today's privacy-preserving daily summary as markdown. Raw message bodies are never included.
+        </p>
+        <div className="space-y-2 mb-3">
+          <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
+            <input type="checkbox" checked={wikiIncludeSenders} onChange={(e) => setWikiIncludeSenders(e.target.checked)} />
+            Include most active contact names
+          </label>
+          <label className="flex items-center gap-2 text-sm text-[var(--text-primary)]">
+            <input type="checkbox" checked={wikiIncludeTasks} onChange={(e) => setWikiIncludeTasks(e.target.checked)} />
+            Include task titles
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => exportDailyWiki('download')}
+            disabled={wikiExporting !== null}
+            className="notion-btn flex items-center gap-1 text-sm"
+          >
+            {wikiExporting === 'download' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+            Download markdown
+          </button>
+          <button
+            onClick={() => exportDailyWiki('write')}
+            disabled={wikiExporting !== null}
+            className="notion-btn flex items-center gap-1 text-sm"
+          >
+            {wikiExporting === 'write' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
+            Write to JOS wiki
+          </button>
+        </div>
+        {wikiExportMessage && (
+          <p className="text-xs text-[var(--text-muted)] mt-2">{wikiExportMessage}</p>
+        )}
       </section>
 
       <div className="divider" />

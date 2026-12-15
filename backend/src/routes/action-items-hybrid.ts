@@ -144,6 +144,17 @@ router.post('/:id/complete', async (req: Request, res: Response) => {
   }
 });
 
+// Clear all action items
+router.delete('/clear', async (req: Request, res: Response) => {
+  try {
+    const count = await hybridActionItems.clearAll(req.userId, req.supabaseToken);
+    broadcast('cleared', { count });
+    res.json({ success: true, message: `Cleared ${count} action items`, count, storage: hybridActionItems.getStorageType() });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // Delete action item
 router.delete('/:id', async (req: Request, res: Response) => {
   try {
@@ -184,21 +195,11 @@ router.post('/bulk/delete', async (req: Request, res: Response) => {
     const deleted: string[] = [];
     const failed: string[] = [];
     for (const id of ids) {
-      const result = await hybridActionItems.delete(id, req.userId, req.supabaseToken);      if (result) { deleted.push(id); broadcast('deleted', { id }); }
+      const result = await hybridActionItems.delete(id, req.userId, req.supabaseToken);
+      if (result) { deleted.push(id); broadcast('deleted', { id }); }
       else { failed.push(id); }
     }
     res.json({ success: true, deleted, failed });
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// Clear all action items
-router.delete('/clear', async (req: Request, res: Response) => {
-  try {
-    const count = await hybridActionItems.clearAll(req.userId, req.supabaseToken);
-    broadcast('cleared', { count });
-    res.json({ success: true, message: `Cleared ${count} action items`, count, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }

@@ -32,6 +32,7 @@ import chatRouter from './routes/chat';
 import dailySummaryRouter from './routes/daily-summary';
 import gmailRouter from './routes/gmail';
 import privacyRouter from './routes/privacy';
+import wikiExportRouter from './routes/wiki-export';
 import { systemState } from './services/system-state';
 import { startGmailAutoSync, stopGmailAutoSync } from './services/gmail-auto-sync';
 
@@ -73,9 +74,14 @@ app.use(cors({
     if (allowedOrigins.some(allowed => origin.startsWith(allowed))) {
       return callback(null, true);
     }
-    // Allow Vercel preview URLs
-    if (origin.includes('vercel.app')) {
-      return callback(null, true);
+    // Allow only this project's Vercel preview URLs, never every *.vercel.app site.
+    try {
+      const host = new URL(origin).hostname;
+      if (host.endsWith('.vercel.app') && host.split('.')[0].startsWith('whatsappautomation')) {
+        return callback(null, true);
+      }
+    } catch {
+      // Fall through to the explicit rejection below.
     }
     console.warn(`CORS blocked origin: ${origin}`);
     return callback(new Error('Not allowed by CORS'), false);
@@ -132,6 +138,7 @@ app.use('/api/chat', requireAuth, refreshJwtMiddleware, chatRouter);
 app.use('/api/daily-summary', requireAuth, refreshJwtMiddleware, dailySummaryRouter);
 app.use('/api/gmail',   requireAuth, refreshJwtMiddleware, gmailRouter);
 app.use('/api/privacy', requireAuth, refreshJwtMiddleware, privacyRouter);
+app.use('/api/wiki-export', requireAuth, refreshJwtMiddleware, wikiExportRouter);
 
 // Root endpoint
 app.get('/', (req, res) => {
@@ -150,7 +157,8 @@ app.get('/', (req, res) => {
       actions: '/api/actions',
       search: '/api/search',
       dailySummary: '/api/daily-summary',
-      gmail: '/api/gmail'
+      gmail: '/api/gmail',
+      wikiExport: '/api/wiki-export'
     }
   });
 });
@@ -196,6 +204,7 @@ app.listen(PORT, async () => {
   console.log('  GET  /api/whatsapp/*   - WhatsApp control (auth)');
   console.log('  POST /api/search       - AI search (auth)');
   console.log('  GET  /api/daily-summary - Daily summary (auth)');
+  console.log('  GET  /api/wiki-export/daily - JOS wiki markdown export (auth)');
   console.log('  GET  /api/gmail/*      - Gmail integration (auth)');
   console.log('');
 

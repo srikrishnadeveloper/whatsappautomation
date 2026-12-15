@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { buildWikiMarkdown, redactSensitive, wikiPathForDate } from '../services/wiki-export';
+import type { DailySummaryData } from '../services/daily-summary';
+
+function fixture(): DailySummaryData {
+  return {
+    date: '2026-12-15T00:00:00.000Z',
+    narrative: 'API narrative',
+    highlights: ['5 messages from user@example.com'],
+    stats: {
+      totalMessages: 5,
+      totalSenders: 2,
+      urgentMessages: 1,
+      tasksCreated: 1,
+      tasksCompleted: 1,
+      categories: { work: 4, personal: 1 },
+      topSenders: [{ sender: 'Mithun +91 7200374802', count: 4 }],
+    },
+    tasks: {
+      created: [{ id: '1', title: 'Call +91 7200374802 about https://example.com/private', priority: 'high' }],
+      completed: [{ id: '2', title: 'Email user@example.com', priority: 'medium' }],
+    },
+    recentMessages: [{ id: 'm1', content: 'SECRET RAW BODY' }],
+  };
+}
+
+test('wiki markdown never includes raw message bodies', () => {
+  const md = buildWikiMarkdown(fixture(), { includeSenders: true, includeTasks: true });
+  assert.equal(md.includes('SECRET RAW BODY'), false);
+  assert.match(md, /raw message bodies are intentionally omitted/i);
+});
+
+test('wiki markdown redacts emails urls phones and long numbers', () => {
+  const md = buildWikiMarkdown(fixture(), { includeSenders: true, includeTasks: true });
+  assert.equal(md.includes('user@example.com'), false);
+  assert.equal(md.includes('7200374802'), false);
+  assert.equal(md.includes('https://example.com/private'), false);
+  assert.match(md, /\[email\]/);
+  assert.match(md, /\[phone\/number\]/);
+  assert.match(md, /\[url\]/);
+});
+
+test('sender names and task titles are opt-in', () => {
+  const md = buildWikiMarkdown(fixture());
+  assert.equal(md.includes('Most Active Contacts'), false);
+  assert.equal(md.includes('Tasks Created'), false);
+});
+
+test('wiki export path is deterministic and safe', () => {
+  assert.equal(wikiPathForDate('2026-12-15T10:00:00Z'), 'wiki/personal/whatsapp-daily-2026-12-15.md');
+});
+
+test('redactSensitive handles empty input', () => {
+  assert.equal(redactSensitive(''), '');
+});
+
+test('clear routes are registered before parameterized id routes', () => {
+  const root = path.resolve(__dirname, '..', '..');
+  for (const rel of ['src/routes/messages-hybrid.ts', 'src/routes/action-items-hybrid.ts']) {
+    const source = readFileSync(path.join(root, rel), 'utf8');
+    assert.ok(
+      source.indexOf("router.delete('/clear'") < source.indexOf("router.delete('/:id'"),
+      `${rel} must register /clear before /:id`,
+    );
+  }
+});

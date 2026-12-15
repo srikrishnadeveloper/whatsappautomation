@@ -124,6 +124,17 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
+// DELETE /api/messages/clear - Clear all messages
+router.delete('/clear', async (req, res) => {
+  try {
+    const count = await hybridMessageStore.clearAll(req.userId, req.supabaseToken);
+    res.json({ success: true, message: `Cleared ${count} messages`, count, storage: hybridMessageStore.getStorageType() });
+  } catch (error: any) {
+    console.error('Error clearing messages:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // DELETE /api/messages/:id - Delete message
 router.delete('/:id', async (req, res) => {
   try {
@@ -164,17 +175,6 @@ router.post('/bulk', async (req, res) => {
     res.status(201).json({ success: true, data: results, count: results.length, storage: hybridMessageStore.getStorageType() });
   } catch (error: any) {
     console.error('Error bulk creating messages:', error);
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// DELETE /api/messages/clear - Clear all messages
-router.delete('/clear', async (req, res) => {
-  try {
-    const count = await hybridMessageStore.clearAll(req.userId, req.supabaseToken);
-    res.json({ success: true, message: `Cleared ${count} messages`, count, storage: hybridMessageStore.getStorageType() });
-  } catch (error: any) {
-    console.error('Error clearing messages:', error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

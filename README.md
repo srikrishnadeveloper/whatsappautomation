@@ -202,8 +202,22 @@ AUTO_START_WHATSAPP=false
 ```env
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_anon_key
-VITE_API_BASE_URL=http://localhost:3001
+VITE_API_URL=http://localhost:3001
 ```
+
+
+### Optional: JOS wiki export
+
+Settings includes a privacy-preserving daily-summary export. Downloading markdown needs no extra configuration. To enable **Write to JOS wiki**, set these backend variables:
+
+```env
+JOS_WIKI_ALLOWED_USER_ID=your_supabase_auth_user_uuid
+JOS_WIKI_GITHUB_TOKEN=fine_grained_token_for_private_wiki_only
+JOS_WIKI_REPO=owner/private-wiki-repo
+JOS_WIKI_BRANCH=master
+```
+
+Exports omit raw message bodies. Contact names and task titles are opt-in in the UI, and emails, URLs, phone numbers, and long numeric identifiers are redacted before markdown is generated.
 
 ### 3️⃣ Set Up Database
 
