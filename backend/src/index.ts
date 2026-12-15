@@ -166,10 +166,11 @@ app.get('/', (req, res) => {
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
   console.error('Error:', err.message);
-  res.status(err.status || 500).json({
-    error: true,
-    message: err.message || 'Internal Server Error'
-  });
+  const status = Number.isInteger(err.status) ? err.status : 500;
+  const message = status < 500 || process.env.NODE_ENV === 'development'
+    ? err.message || 'Internal Server Error'
+    : 'Internal Server Error';
+  res.status(status).json({ error: true, message });
 });
 
 // 404 handler

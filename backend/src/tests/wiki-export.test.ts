@@ -205,3 +205,10 @@ test('auth credential routes validate scalar input types', () => {
   assert.match(source, /isNonEmptyString\(refreshToken, 4096\)/);
   assert.match(source, /Valid profile values are required/);
 });
+
+test('production error handler does not leak internals', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/index.ts'), 'utf8');
+  assert.match(source, /status < 500 \|\| process\.env\.NODE_ENV === 'development'/);
+  assert.match(source, /: 'Internal Server Error'/);
+  assert.equal(source.includes("message: err.message || 'Internal Server Error'"), false);
+});
