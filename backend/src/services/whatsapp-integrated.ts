@@ -107,8 +107,8 @@ function loadPersistedSession(): { dataOwner: string | null; baileysDir: string 
 const persistedSession = loadPersistedSession();
 
 // ── Session owner tracking ───────────────────────────────────────────────────
-// `sessionOwnerId` = The authenticated user's UUID for saving messages to Supabase.
-//   This is the currently logged-in user's ID. It changes when a different user logs in.
+// `sessionOwnerId` = The authenticated user's UUID that owns this single WhatsApp session.
+//   Once established it must not change merely because another account calls an API.
 // `baileysSessionDir` = The directory containing Baileys WhatsApp creds (encryption keys etc.)
 //   This stays the same regardless of which Supabase user is logged in.
 export let sessionOwnerId: string | null = persistedSession.dataOwner;
@@ -135,22 +135,24 @@ export function getBaileysSessionDir(): string {
 
 /**
  * Refresh the stored session JWT (called from auth middleware on every request).
- * Always adopts the currently authenticated user as the data owner so that
- * Supabase writes use the correct user_id + JWT, regardless of which account
- * originally created the WhatsApp session.
+ * Ownership is single-owner and fail-closed: the first authenticated user may
+ * adopt an unowned session, and the existing owner may refresh their JWT, but
+ * a different authenticated user must never take over the WhatsApp session as
+ * a side effect of an unrelated API request.
  */
 export function refreshSessionJwt(userId: string, jwt: string) {
   if (!jwt) return;
 
-  const hadNoJwt = !sessionOwnerJwt;
-  const ownerChanged = sessionOwnerId !== userId;
-
-  if (ownerChanged) {
-    console.log(`🔄 Session data owner changed: ${sessionOwnerId} → ${userId}`);
+  if (!sessionOwnerId) {
+    console.log(`🔐 Session data owner established: ${userId}`);
     sessionOwnerId = userId;
     persistSessionState({ dataOwner: userId });
+  } else if (sessionOwnerId !== userId) {
+    console.warn(`🔒 Ignoring JWT refresh from non-owner ${userId}; session owner remains ${sessionOwnerId}`);
+    return;
   }
 
+  const hadNoJwt = !sessionOwnerJwt;
   sessionOwnerJwt = jwt;
 
   // First JWT after server auto-start → flush pending in-memory data

@@ -188,3 +188,11 @@ test('message encryption round-trips and rejects weak secrets', () => {
     else process.env.ENCRYPTION_SECRET = oldSecret;
   }
 });
+
+test('non-owner JWT refresh cannot hijack the WhatsApp session owner', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/whatsapp-integrated.ts'), 'utf8');
+  assert.match(source, /must never take over the WhatsApp session/);
+  assert.match(source, /Ignoring JWT refresh from non-owner/);
+  assert.match(source, /sessionOwnerId !== userId[\s\S]*?return;/);
+  assert.equal(source.includes('Session data owner changed'), false);
+});
