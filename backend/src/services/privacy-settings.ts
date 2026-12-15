@@ -128,14 +128,10 @@ export async function blockSender(
   const db = getDb(userToken);
   if (!db) { memAdd(userId, entry); return; }
 
-  try {
-    const { error } = await db.from('privacy_blocked_senders').upsert(entry, {
-      onConflict: 'user_id,jid',
-    });
-    if (error) throw error;
-  } catch {
-    memAdd(userId, entry);
-  }
+  const { error } = await db.from('privacy_blocked_senders').upsert(entry, {
+    onConflict: 'user_id,jid',
+  });
+  if (error) throw error;
 }
 
 /**
@@ -151,15 +147,12 @@ export async function unblockSender(
   const db = getDb(userToken);
   if (!db) return;
 
-  try {
-    await db
-      .from('privacy_blocked_senders')
-      .delete()
-      .eq('user_id', userId)
-      .eq('jid', jid);
-  } catch {
-    // Already removed from memory above
-  }
+  const { error } = await db
+    .from('privacy_blocked_senders')
+    .delete()
+    .eq('user_id', userId)
+    .eq('jid', jid);
+  if (error) throw error;
 }
 
 /**
@@ -168,9 +161,17 @@ export async function unblockSender(
  * "GROUP@g.us" → unchanged
  */
 export function normaliseJid(input: string): string {
-  const trimmed = input.trim();
-  if (trimmed.includes('@')) return trimmed; // Already a JID
+  const trimmed = input.trim().toLowerCase();
+  if (trimmed.includes('@')) {
+    if (!/^[a-z0-9._-]{3,100}@(s\.whatsapp\.net|g\.us)$/.test(trimmed)) {
+      throw new Error('Invalid WhatsApp JID format');
+    }
+    return trimmed;
+  }
   // Strip spaces, dashes, parens, leading +
   const digits = trimmed.replace(/[\s\-()]/g, '').replace(/^\+/, '');
+  if (!/^\d{5,20}$/.test(digits)) {
+    throw new Error('Invalid phone number format');
+  }
   return `${digits}@s.whatsapp.net`;
 }

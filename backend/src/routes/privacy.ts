@@ -41,14 +41,21 @@ router.post('/blocked', async (req: Request, res: Response) => {
     const userToken = getToken(req);
     const { jid, display_name } = req.body;
 
-    if (!jid || typeof jid !== 'string' || !jid.trim()) {
-      return res.status(400).json({ success: false, error: 'jid is required' });
+    if (typeof jid !== 'string' || jid.trim().length === 0 || jid.length > 150 ||
+        (display_name !== undefined && display_name !== null && (typeof display_name !== 'string' || display_name.length > 200))) {
+      return res.status(400).json({ success: false, error: 'Valid bounded jid and display_name values are required' });
     }
 
-    const normJid = normaliseJid(jid);
-    await blockSender(userId, normJid, display_name || normJid, userToken);
-
-    res.json({ success: true, data: { jid: normJid, display_name: display_name || normJid } });
+    try {
+      const normJid = normaliseJid(jid);
+      await blockSender(userId, normJid, display_name || normJid, userToken);
+      res.json({ success: true, data: { jid: normJid, display_name: display_name || normJid } });
+    } catch (validationError: any) {
+      if (/Invalid .*format/.test(validationError.message || '')) {
+        return res.status(400).json({ success: false, error: validationError.message });
+      }
+      throw validationError;
+    }
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -62,8 +69,8 @@ router.delete('/blocked/:jid', async (req: Request, res: Response) => {
     const userToken = getToken(req);
     const jid       = decodeURIComponent(req.params.jid);
 
-    if (!jid) {
-      return res.status(400).json({ success: false, error: 'jid is required' });
+    if (!jid || jid.length > 150) {
+      return res.status(400).json({ success: false, error: 'Valid bounded jid is required' });
     }
 
     await unblockSender(userId, jid, userToken);

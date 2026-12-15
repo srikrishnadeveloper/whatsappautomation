@@ -308,3 +308,13 @@ test('chat route validates model session title and memory input shapes', () => {
   assert.match(source, /Bounded non-empty string key and value are required/);
   assert.match(source, /sessionId must be a scalar string/);
 });
+
+test('privacy block list writes fail closed and validate jid formats', () => {
+  const service = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/privacy-settings.ts'), 'utf8');
+  const route = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/privacy.ts'), 'utf8');
+  assert.match(service, /if \(error\) throw error;/);
+  assert.match(service, /Invalid WhatsApp JID format/);
+  assert.match(service, /Invalid phone number format/);
+  assert.match(route, /Valid bounded jid and display_name values are required/);
+  assert.equal(/catch \{\s*memAdd/.test(service), false);
+});
