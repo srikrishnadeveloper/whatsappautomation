@@ -18,6 +18,18 @@ import { triggerUserSync } from '../services/gmail-auto-sync';
 
 const router = Router();
 
+const isNonEmptyString = (value: unknown, maxLength = 1000): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength;
+
+const optionalBoundedString = (value: unknown, maxLength = 1000): boolean =>
+  value === undefined || value === null || (typeof value === 'string' && value.length <= maxLength);
+
+const boundedInt = (value: unknown, fallback: number, min: number, max: number): number => {
+  const parsed = typeof value === 'number' ? value : parseInt(String(value ?? ''), 10);
+  return Number.isInteger(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
+};
+
+
 // POST /api/gmail/save-tokens
 // Frontend sends Google OAuth tokens after sign-in
 router.post('/save-tokens', async (req: Request, res: Response) => {
@@ -25,8 +37,11 @@ router.post('/save-tokens', async (req: Request, res: Response) => {
     const userId = req.userId!;
     const { accessToken, refreshToken, expiresIn, googleEmail } = req.body;
 
-    if (!accessToken) {
-      return res.status(400).json({ error: true, message: 'accessToken required' });
+    if (!isNonEmptyString(accessToken, 8192) || !optionalBoundedString(refreshToken, 8192) || !optionalBoundedString(googleEmail, 254)) {
+      return res.status(400).json({ error: true, message: 'Valid bounded Gmail token values are required' });
+    }
+    if (expiresIn !== undefined && expiresIn !== null && (!Number.isInteger(Number(expiresIn)) || Number(expiresIn) < 1 || Number(expiresIn) > 315360000)) {
+      return res.status(400).json({ error: true, message: 'expiresIn must be a valid positive integer' });
     }
 
     // If no email provided, try to get it from Gmail profile
@@ -66,7 +81,7 @@ router.post('/save-tokens', async (req: Request, res: Response) => {
 router.post('/sync', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
-    const maxMessages = Math.min(parseInt(req.body.maxMessages) || 25, 100);
+    const maxMessages = boundedInt(req.body.maxMessages, 25, 1, 100);
 
     const result = await syncGmailMessages(userId, maxMessages, req.supabaseToken);
 
@@ -99,14 +114,17 @@ router.get('/messages', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
     const { classification, decision, priority, search, limit, offset } = req.query;
+    if (![classification, decision, priority, search, limit, offset].every(value => value === undefined || typeof value === 'string')) {
+      return res.status(400).json({ error: true, message: 'Query filters must be scalar strings' });
+    }
 
     const result = await getGmailMessages(userId, {
       classification: classification as string,
       decision: decision as string,
       priority: priority as string,
       search: search as string,
-      limit: limit ? parseInt(limit as string) : undefined,
-      offset: offset ? parseInt(offset as string) : undefined,
+      limit: limit ? boundedInt(limit, 50, 1, 100) : undefined,
+      offset: offset ? boundedInt(offset, 0, 0, 100000) : undefined,
     }, req.supabaseToken);
 
     res.json({
@@ -114,7 +132,7 @@ router.get('/messages', async (req: Request, res: Response) => {
       data: result.data,
       pagination: {
         total: result.total,
-        hasMore: (result.data.length + (parseInt(offset as string) || 0)) < result.total,
+        hasMore: (result.data.length + boundedInt(offset, 0, 0, 100000)) < result.total,
       },
     });
   } catch (err: any) {

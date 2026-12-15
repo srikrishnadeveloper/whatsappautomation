@@ -128,15 +128,22 @@ function classifyMessage(content: string): ClassificationResult {
   };
 }
 
+
+const isBoundedString = (value: unknown, maxLength = 10000): value is string =>
+  typeof value === 'string' && value.length <= maxLength;
+
 // POST /api/classify - Classify a message
 router.post('/', async (req, res) => {
   try {
     const { content, sender, chat_name, method } = req.body;
 
-    if (!content) {
+    if (!isBoundedString(content, 20000) || content.trim().length === 0 ||
+        (sender !== undefined && sender !== null && !isBoundedString(sender, 500)) ||
+        (chat_name !== undefined && chat_name !== null && !isBoundedString(chat_name, 500)) ||
+        (method !== undefined && method !== null && !isBoundedString(method, 50))) {
       return res.status(400).json({
         success: false,
-        error: 'content is required'
+        error: 'Valid bounded content and sender values are required'
       });
     }
 
@@ -198,10 +205,11 @@ router.post('/batch', async (req, res) => {
   try {
     const { messages } = req.body;
 
-    if (!messages || !Array.isArray(messages)) {
+    if (!messages || !Array.isArray(messages) || messages.length === 0 || messages.length > 100 ||
+        messages.some((msg: any) => !msg || typeof msg !== 'object' || !isBoundedString(msg.content, 20000))) {
       return res.status(400).json({
         success: false,
-        error: 'messages array is required'
+        error: 'A bounded messages array with valid string content is required'
       });
     }
 

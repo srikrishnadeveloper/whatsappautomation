@@ -75,15 +75,18 @@ router.delete('/', (req: Request, res: Response) => {
 // POST /api/logs - Add a log (for testing)
 router.post('/', (req: Request, res: Response) => {
   const { type = 'info', icon = 'ℹ️', title, details } = req.body;
+  const validTypes = new Set(['error', 'message', 'info', 'success', 'warning']);
   
-  if (!title) {
+  if (typeof title !== 'string' || title.trim().length === 0 || title.length > 500 ||
+      typeof type !== 'string' || type.length > 50 || !validTypes.has(type) || typeof icon !== 'string' || icon.length > 20 ||
+      (details !== undefined && details !== null && typeof details !== 'string' && typeof details !== 'object')) {
     return res.status(400).json({
       success: false,
-      error: 'title is required'
+      error: 'Valid bounded log title/type values are required'
     });
   }
 
-  const entry = addLog(type, icon, title, details);
+  const entry = addLog(type as any, icon, title, details);
   res.json({
     success: true,
     data: entry

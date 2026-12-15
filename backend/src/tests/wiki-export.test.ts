@@ -267,3 +267,20 @@ test('privacy gate runs before media AI analysis', () => {
   assert.ok(documentAiIndex > privacyIndex, 'document AI analysis must happen only after privacy gate');
   assert.match(source, /Privacy gate must run before any media download or Gemini analysis/);
 });
+
+test('gmail and classifier endpoints bound token content and batch input', () => {
+  const gmail = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/gmail.ts'), 'utf8');
+  const classify = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/classify.ts'), 'utf8');
+  assert.match(gmail, /accessToken, 8192/);
+  assert.match(gmail, /Query filters must be scalar strings/);
+  assert.match(gmail, /boundedInt\(req\.body\.maxMessages, 25, 1, 100\)/);
+  assert.match(classify, /messages\.length > 100/);
+  assert.match(classify, /Valid bounded content and sender values are required/);
+});
+
+test('manual activity logs validate bounded enum input', () => {
+  const logs = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/logs.ts'), 'utf8');
+  assert.match(logs, /validTypes/);
+  assert.match(logs, /title\.length > 500/);
+  assert.match(logs, /Valid bounded log title\/type values are required/);
+});
