@@ -40,6 +40,20 @@ import log from '../services/activity-log';
 
 const router = Router();
 
+const boundedString = (value: unknown, maxLength = 1000): value is string =>
+  typeof value === 'string' && value.length <= maxLength;
+
+const validSessionId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= 100;
+
+const validTitle = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim().length > 0 && value.length <= 200;
+
+const validModelOverride = (value: unknown): boolean =>
+  value === undefined || value === null ||
+  (typeof value === 'string' && AVAILABLE_MODELS.some(model => model.id === value));
+
+
 // Initialize AI chat on module load
 initChatAI();
 
@@ -264,6 +278,9 @@ router.post('/', async (req: Request, res: Response) => {
     if (message.length > 2000) {
       return res.status(400).json({ success: false, error: 'Message too long (max 2000 characters)' });
     }
+    if (!validModelOverride(modelId)) {
+      return res.status(400).json({ success: false, error: 'Invalid model override' });
+    }
 
     log.info('AI Chat message', `"${message.slice(0, 50)}…"`);
 
@@ -320,6 +337,9 @@ router.post('/', async (req: Request, res: Response) => {
       `total=${safeMessages.length} | afterNewsletter+privacy | totalInDb=${totalInDb}`);
 
     // Resolve sessionId
+    if (req.body.sessionId !== undefined && req.body.sessionId !== null && !validSessionId(req.body.sessionId)) {
+      return res.status(400).json({ success: false, error: 'Invalid sessionId' });
+    }
     let sessionId: string = req.body.sessionId || '';
     if (!sessionId) {
       const newSession = createSession(userId);
@@ -361,6 +381,9 @@ router.post('/stream', async (req: Request, res: Response) => {
     }
     if (message.length > 2000) {
       return res.status(400).json({ success: false, error: 'Message too long (max 2000 characters)' });
+    }
+    if (!validModelOverride(modelId)) {
+      return res.status(400).json({ success: false, error: 'Invalid model override' });
     }
 
     const rl = checkRateLimit(userId);
@@ -410,6 +433,9 @@ router.post('/stream', async (req: Request, res: Response) => {
     const safeMessages = await filterPrivateMessages(allMessages, userId, jwt);
 
     // Session
+    if (req.body.sessionId !== undefined && req.body.sessionId !== null && !validSessionId(req.body.sessionId)) {
+      return res.status(400).json({ success: false, error: 'Invalid sessionId' });
+    }
     let sessionId: string = req.body.sessionId || '';
     if (!sessionId) {
       const newSession = createSession(userId);
@@ -472,7 +498,10 @@ router.post('/sessions', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
     const { title } = req.body;
-    const session = createSession(userId, title || 'New Chat');
+    if (title !== undefined && title !== null && !validTitle(title)) {
+      return res.status(400).json({ success: false, error: 'Invalid session title' });
+    }
+    const session = createSession(userId, validTitle(title) ? title.trim() : 'New Chat');
     res.json({ success: true, data: session });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
@@ -502,8 +531,8 @@ router.patch('/sessions/:id', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
     const { title } = req.body;
-    if (!title) return res.status(400).json({ success: false, error: 'title is required' });
-    const ok = renameSession(req.params.id, title, userId);
+    if (!validTitle(title)) return res.status(400).json({ success: false, error: 'A valid bounded title is required' });
+    const ok = renameSession(req.params.id, title.trim(), userId);
     if (!ok) return res.status(403).json({ success: false, error: 'Session not found or access denied' });
     res.json({ success: true });
   } catch (error: any) {
@@ -518,8 +547,11 @@ router.patch('/sessions/:id', async (req: Request, res: Response) => {
 router.get('/history', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
+    if (req.query.sessionId !== undefined && typeof req.query.sessionId !== 'string') {
+      return res.status(400).json({ success: false, error: 'sessionId must be a scalar string' });
+    }
     const sessionId = (req.query.sessionId as string) || '';
-    if (!sessionId) {
+    if (!validSessionId(sessionId)) {
       return res.status(400).json({ success: false, error: 'sessionId query param is required' });
     }
     await ensureChatHistoryLoaded(sessionId, userId);
@@ -541,8 +573,11 @@ router.get('/history', async (req: Request, res: Response) => {
 router.delete('/history', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
+    if (req.query.sessionId !== undefined && typeof req.query.sessionId !== 'string') {
+      return res.status(400).json({ success: false, error: 'sessionId must be a scalar string' });
+    }
     const sessionId = (req.query.sessionId as string) || '';
-    if (!sessionId) {
+    if (!validSessionId(sessionId)) {
       return res.status(400).json({ success: false, error: 'sessionId query param is required' });
     }
     await clearChatHistory(sessionId, userId);
@@ -578,9 +613,8 @@ router.post('/memory', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
     const { key, value } = req.body;
-    if (!key || !value) return res.status(400).json({ success: false, error: 'key and value are required' });
-    if (typeof key !== 'string' || typeof value !== 'string') {
-      return res.status(400).json({ success: false, error: 'key and value must be strings' });
+    if (!boundedString(key, 100) || !boundedString(value, 500) || key.trim().length === 0 || value.trim().length === 0) {
+      return res.status(400).json({ success: false, error: 'Bounded non-empty string key and value are required' });
     }
     await saveUserMemoryFact(userId, key.trim().slice(0, 100), value.trim().slice(0, 500), 'manual');
     res.json({ success: true, message: `Saved: ${key} = ${value}` });
@@ -597,6 +631,9 @@ router.post('/memory', async (req: Request, res: Response) => {
 router.delete('/memory', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
+    if (req.query.key !== undefined && typeof req.query.key !== 'string') {
+      return res.status(400).json({ success: false, error: 'key must be a scalar string' });
+    }
     const key = req.query.key as string | undefined;
     if (key) {
       await deleteUserMemoryFact(userId, key);

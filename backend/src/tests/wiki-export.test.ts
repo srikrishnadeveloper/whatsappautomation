@@ -299,3 +299,12 @@ test('chat writes verify session ownership before mutation', () => {
   assert.match(push, /meta\.userId !== userId/);
   assert.match(push, /Access denied: session belongs to another user/);
 });
+
+test('chat route validates model session title and memory input shapes', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/chat.ts'), 'utf8');
+  assert.match(source, /Invalid model override/);
+  assert.match(source, /Invalid sessionId/);
+  assert.match(source, /Invalid session title/);
+  assert.match(source, /Bounded non-empty string key and value are required/);
+  assert.match(source, /sessionId must be a scalar string/);
+});
