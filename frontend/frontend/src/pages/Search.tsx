@@ -276,10 +276,17 @@ function renderMd(text: string) {
 
 /* ── File card (Claude-style document card) ──────────────────────────────── */
 
-// Media URLs don't require auth (optionalAuth middleware), so we can use direct URLs.
-// This avoids CORS/blob-URL issues and works across tabs/sessions.
-function getDirectMediaUrl(key: string) {
+function getMediaApiUrl(key: string) {
   return `${API_BASE}/whatsapp/media/${encodeURIComponent(key)}`
+}
+
+async function openAuthenticatedMedia(key: string) {
+  const res = await authFetch(getMediaApiUrl(key))
+  if (!res.ok) throw new Error('Media is no longer available')
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  window.open(url, '_blank')
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 function FileCard({
@@ -299,12 +306,32 @@ function FileCard({
      source.mediaType === 'audio' ? 'Audio recording' : 'Attachment')
 
   const [imgError, setImgError] = useState(false)
-  const directUrl = source.messageKey ? getDirectMediaUrl(source.messageKey) : null
+  const directUrl = source.messageKey ? getMediaApiUrl(source.messageKey) : null
+  const [imgUrl, setImgUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isImage || !source.messageKey) return
+    let objectUrl: string | null = null
+    let cancelled = false
+    authFetch(getMediaApiUrl(source.messageKey))
+      .then(res => { if (!res.ok) throw new Error('media unavailable'); return res.blob() })
+      .then(blob => {
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(blob)
+        setImgUrl(objectUrl)
+        setImgError(false)
+      })
+      .catch(() => { if (!cancelled) setImgError(true) })
+    return () => {
+      cancelled = true
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [isImage, source.messageKey])
 
   const handleCardClick = () => {
     if (!source.messageKey) return
-    if (isImage && directUrl) window.open(directUrl, '_blank')
-    else if (!isImage) onDownload(source.messageKey!, source.documentName || undefined)
+    if (isImage) openAuthenticatedMedia(source.messageKey!).catch(() => setImgError(true))
+    else onDownload(source.messageKey!, source.documentName || undefined)
   }
 
   return (
@@ -315,7 +342,7 @@ function FileCard({
         source.messageKey && 'cursor-pointer hover:border-[var(--accent-primary)] hover:shadow-sm'
       )}
     >
-      {/* Image thumbnail — uses direct URL, no auth needed */}
+      {/* Image thumbnail — authenticated fetch exposed through a temporary object URL */}
       {isImage && directUrl && (
         <div className="w-full h-[80px] bg-[var(--bg-surface)] flex items-center justify-center overflow-hidden">
           {imgError ? (
@@ -323,13 +350,15 @@ function FileCard({
               <ImageIcon className="w-5 h-5 text-[var(--text-muted)]" />
               <span className="text-[9px] text-[var(--text-muted)] text-center leading-tight">Expired — re-receive<br/>to reload</span>
             </div>
-          ) : (
+          ) : imgUrl ? (
             <img
-              src={directUrl}
+              src={imgUrl}
               alt={name}
               className="w-full h-full object-cover"
               onError={() => setImgError(true)}
             />
+          ) : (
+            <Loader2 className="w-4 h-4 animate-spin text-[var(--text-muted)]" />
           )}
         </div>
       )}
@@ -354,7 +383,7 @@ function FileCard({
             <div className="flex items-center gap-0.5">
               {isImage && (
                 <button
-                  onClick={(e) => { e.stopPropagation(); window.open(directUrl, '_blank') }}
+                  onClick={(e) => { e.stopPropagation(); openAuthenticatedMedia(source.messageKey!).catch(() => setImgError(true)) }}
                   className="p-1 rounded-md hover:bg-[var(--accent-light)] text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-all"
                   title="Open in new tab"
                 >
@@ -431,7 +460,7 @@ function SourceList({
                 <div className="shrink-0 flex items-center gap-1">
                   {s.mediaType === 'image' && (
                     <button
-                      onClick={() => window.open(getDirectMediaUrl(s.messageKey!), '_blank')}
+                      onClick={() => openAuthenticatedMedia(s.messageKey!).catch(() => {})}
                       className="p-1.5 rounded-lg border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] hover:bg-[var(--accent-light)] text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-all"
                       title="Open image"
                     >
@@ -991,10 +1020,9 @@ export default function SearchPage() {
 
   const downloadMedia = async (key: string, name?: string) => {
     try {
-      // Use direct URL since the media endpoint has no auth requirement
-      // The backend will try: in-memory → disk → re-download from WhatsApp
-      const directUrl = getDirectMediaUrl(key)
-      const r = await fetch(directUrl)
+      // Media is private owner data, so downloads must carry the caller's auth token.
+      // The backend will try: in-memory → disk → re-download from WhatsApp.
+      const r = await authFetch(getMediaApiUrl(key))
       if (!r.ok) {
         const err = await r.json().catch(() => null)
         throw new Error(err?.error || 'Download failed')
