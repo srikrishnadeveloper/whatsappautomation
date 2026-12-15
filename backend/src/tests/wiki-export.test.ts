@@ -292,3 +292,10 @@ test('chat session loading fails closed for unknown or unverifiable ownership', 
   assert.match(source, /conversationStore\.delete\(sessionId\)/);
   assert.equal(/catch \{ conversationStore\.set\(sessionId, \[\]\); \}/.test(source), false);
 });
+
+test('chat writes verify session ownership before mutation', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/ai-chat.ts'), 'utf8');
+  const push = source.slice(source.indexOf('function pushMessage'));
+  assert.match(push, /meta\.userId !== userId/);
+  assert.match(push, /Access denied: session belongs to another user/);
+});

@@ -358,6 +358,9 @@ function pushMessage(sessionId: string, msg: ChatMessage, userId: string): void 
   if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY);
 
   const meta = sessionMetaStore.get(sessionId);
+  if (meta && meta.userId !== userId) {
+    throw new Error('Access denied: session belongs to another user');
+  }
   const isFirstUserMsg = msg.role === 'user' && history.filter(m => m.role === 'user').length === 1;
   const title = (meta?.title && meta.title !== 'New Chat')
     ? meta.title
