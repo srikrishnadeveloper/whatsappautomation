@@ -22,6 +22,9 @@ const ENC_PREFIX = 'enc:';
 function getKey(): Buffer | null {
   const secret = process.env.ENCRYPTION_SECRET;
   if (!secret) return null; // Encryption disabled when no secret configured
+  if (secret.length < 32) {
+    throw new Error('ENCRYPTION_SECRET must be at least 32 characters long');
+  }
   return createHash('sha256').update(secret).digest();
 }
 
@@ -50,7 +53,7 @@ export function encryptContent(plaintext: string): string {
     return ENC_PREFIX + packed;
   } catch (err) {
     console.error('encrypt: failed', err);
-    return plaintext; // Fail open — store plaintext rather than crash
+    throw new Error('Message encryption failed; refusing to store plaintext when encryption is configured');
   }
 }
 

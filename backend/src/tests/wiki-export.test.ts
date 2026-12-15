@@ -10,6 +10,7 @@ import { registrationAllowed } from '../routes/auth-supabase';
 import { extractToken } from '../middleware/auth-supabase';
 import { hybridMessageStore } from '../services/hybrid-message-store';
 import { hybridActionItems } from '../services/hybrid-action-items';
+import { encryptContent, decryptContent } from '../services/encryption';
 
 
 function fixture(): DailySummaryData {
@@ -158,4 +159,25 @@ test('in-memory action item fallback isolates users', async () => {
   assert.equal(await hybridActionItems.delete(created.id, userB), false);
   assert((await hybridActionItems.get(created.id, userA))?.title === 'private task');
   await hybridActionItems.delete(created.id, userA);
+});
+
+
+test('message encryption round-trips and rejects weak secrets', () => {
+  const oldSecret = process.env.ENCRYPTION_SECRET;
+  try {
+    delete process.env.ENCRYPTION_SECRET;
+    assert.equal(encryptContent('plain'), 'plain');
+
+    process.env.ENCRYPTION_SECRET = 'x'.repeat(32);
+    const encrypted = encryptContent('private message');
+    assert.match(encrypted, /^enc:/);
+    assert.equal(encrypted.includes('private message'), false);
+    assert.equal(decryptContent(encrypted), 'private message');
+
+    process.env.ENCRYPTION_SECRET = 'short';
+    assert.throws(() => encryptContent('private message'), /at least 32 characters/);
+  } finally {
+    if (oldSecret === undefined) delete process.env.ENCRYPTION_SECRET;
+    else process.env.ENCRYPTION_SECRET = oldSecret;
+  }
 });
