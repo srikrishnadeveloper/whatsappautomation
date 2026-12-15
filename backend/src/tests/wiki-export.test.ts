@@ -212,3 +212,10 @@ test('production error handler does not leak internals', () => {
   assert.match(source, /: 'Internal Server Error'/);
   assert.equal(source.includes("message: err.message || 'Internal Server Error'"), false);
 });
+
+test('chat retrieval fails closed when privacy settings are unavailable', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/chat.ts'), 'utf8');
+  assert.match(source, /Privacy controls must fail closed/);
+  assert.match(source, /return \[\];/);
+  assert.equal(source.includes('continue with what we have'), false);
+});

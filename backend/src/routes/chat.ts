@@ -134,8 +134,11 @@ async function filterPrivateMessages(
         return true;
       });
     }
-  } catch {
-    // If privacy check fails, continue with what we have
+  } catch (error) {
+    // Privacy controls must fail closed. If the blocked-sender list cannot be
+    // loaded, AI retrieval must not risk exposing messages the user blocked.
+    console.error('Blocked-sender privacy filter failed:', error);
+    return [];
   }
 
   return filtered;
