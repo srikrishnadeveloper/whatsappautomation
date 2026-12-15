@@ -6,11 +6,23 @@
 import { Router, Request, Response } from 'express';
 import { getSupabaseClient, supabaseAdmin, hasSupabaseCredentials } from '../config/supabase';
 import { requireAuth } from '../middleware/auth-supabase';
+import rateLimit from 'express-rate-limit';
 
 const router = Router();
 
+// Credential endpoints are high-value abuse targets even though Supabase performs
+// the actual password verification. Keep attempts tight independent of the broad
+// API limiter so account enumeration/registration spam cannot burst at 1000/min.
+const credentialLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: true, message: 'Too many authentication attempts. Please try again later.' },
+});
+
 // POST /api/auth/register — Create new user (auto-confirmed, seamless login)
-router.post('/register', async (req: Request, res: Response) => {
+router.post('/register', credentialLimiter, async (req: Request, res: Response) => {
   try {
     if (!hasSupabaseCredentials()) {
       return res.status(503).json({ error: true, message: 'Auth service not configured' });
@@ -137,7 +149,7 @@ router.post('/register', async (req: Request, res: Response) => {
 });
 
 // POST /api/auth/login — Sign in and get tokens
-router.post('/login', async (req: Request, res: Response) => {
+router.post('/login', credentialLimiter, async (req: Request, res: Response) => {
   try {
     if (!hasSupabaseCredentials()) {
       return res.status(503).json({ error: true, message: 'Auth service not configured' });
