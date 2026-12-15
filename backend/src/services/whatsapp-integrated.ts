@@ -695,6 +695,37 @@ async function storeMessage(msg: proto.IWebMessageInfo): Promise<string | null> 
       rawCaption ||
       (isDocument ? `[Document: ${docMeta?.fileName}]` : '[Media/No Content]');
 
+    // Build a clean sender name — reject pushName if it's blank / single char (e.g. '.')
+    const rawPush  = (msg.pushName || '').trim();
+    const jid      = msg.key.remoteJid || '';
+    const jidClean = jid.replace(/@s\.whatsapp\.net|@g\.us/gi, '').trim();
+    const validPush = rawPush.length > 1 ? rawPush : null;
+    const sender   = validPush || (/^\d+$/.test(jidClean) ? `+${jidClean}` : jidClean) || 'Unknown';
+    const chatName  = jid || 'Unknown';
+    const isGroup   = chatName.endsWith('@g.us');
+
+    // Privacy gate must run before any media download or Gemini analysis.
+    // Otherwise a blocked sender's image/document bytes would already have
+    // been sent to the AI provider by the time classification was skipped.
+    const isBlocked = await isSenderBlocked(userId, chatName, sessionOwnerJwt ?? undefined);
+    if (isBlocked) {
+      clog.logPrivacyBlocked(sender);
+      const messageData = {
+        sender, chat_name: chatName,
+        timestamp: new Date((msg.messageTimestamp as number) * 1000).toISOString(),
+        content,
+        message_type: Object.keys(msg.message || {})[0] || 'text',
+        classification: 'private' as any,
+        decision: 'none'  as any,
+        priority: 'none'  as any,
+        ai_reasoning: 'Privacy: contact is on your ignore list',
+        metadata: { isGroupMsg: isGroup, fromMe: false, private: true, messageKey: msg.key.id },
+      };
+      await hybridMessageStore.add(messageData, userId, sessionOwnerJwt ?? undefined);
+      log.info('Private message skipped', `From: ${sender} (ignored by privacy settings)`);
+      return null;
+    }
+
     // ── Image → Gemini Vision pipeline ────────────────────────────────────
     let imageAnalysis: Awaited<ReturnType<typeof analyzeImageWithGemini>> | null = null;
     let documentAnalysis: Awaited<ReturnType<typeof analyzeDocumentWithGemini>> | null = null;
@@ -822,37 +853,6 @@ async function storeMessage(msg: proto.IWebMessageInfo): Promise<string | null> 
       }
     }
     
-    // Build a clean sender name — reject pushName if it's blank / single char (e.g. '.')
-    const rawPush  = (msg.pushName || '').trim();
-    const jid      = msg.key.remoteJid || '';
-    const jidClean = jid.replace(/@s\.whatsapp\.net|@g\.us/gi, '').trim();
-    const validPush = rawPush.length > 1 ? rawPush : null;
-    const sender   = validPush || (/^\d+$/.test(jidClean) ? `+${jidClean}` : jidClean) || 'Unknown';
-    const chatName  = jid || 'Unknown';
-    const isGroup   = chatName.endsWith('@g.us');
-
-    // ── Privacy check: skip classification for ignored contacts/groups ──────────
-    // Pass sessionOwnerJwt so the authenticated Supabase client is used and RLS works
-    const isBlocked = await isSenderBlocked(userId, chatName, sessionOwnerJwt ?? undefined);
-    if (isBlocked) {
-      clog.logPrivacyBlocked(sender);
-      // Store for history but mark as private — no AI, no action items
-      const messageData = {
-        sender, chat_name: chatName,
-        timestamp: new Date((msg.messageTimestamp as number) * 1000).toISOString(),
-        content,
-        message_type: Object.keys(msg.message || {})[0] || 'text',
-        classification: 'private' as any,
-        decision: 'none'  as any,
-        priority: 'none'  as any,
-        ai_reasoning: 'Privacy: contact is on your ignore list',
-        metadata: { isGroupMsg: isGroup, fromMe: false, private: true, messageKey: msg.key.id },
-      };
-      await hybridMessageStore.add(messageData, userId, sessionOwnerJwt ?? undefined);
-      log.info('Private message skipped', `From: ${sender} (ignored by privacy settings)`);
-      return null;
-    }
-
     // Classify with AI
     log.info('Classifying message', `From: ${sender}`);
     clog.logClassifyStart(content.length);

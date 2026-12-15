@@ -256,3 +256,14 @@ test('message and action item writes reject malformed field types', () => {
   assert.match(actions, /up to 200 string IDs/);
   assert.equal(actions.includes('hybridActionItems.update(req.params.id, req.body'), false);
 });
+
+test('privacy gate runs before media AI analysis', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/whatsapp-integrated.ts'), 'utf8');
+  const privacyIndex = source.indexOf('const isBlocked = await isSenderBlocked');
+  const imageAiIndex = source.indexOf('analyzeImageWithGemini(imageBuffer');
+  const documentAiIndex = source.indexOf('analyzeDocumentWithGemini(buf');
+  assert.ok(privacyIndex > 0);
+  assert.ok(imageAiIndex > privacyIndex, 'image AI analysis must happen only after privacy gate');
+  assert.ok(documentAiIndex > privacyIndex, 'document AI analysis must happen only after privacy gate');
+  assert.match(source, /Privacy gate must run before any media download or Gemini analysis/);
+});
