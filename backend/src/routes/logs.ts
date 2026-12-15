@@ -5,8 +5,23 @@
 
 import { Router, Request, Response } from 'express';
 import { getRecentLogs, addLogClient, removeLogClient, clearLogs, addLog } from '../services/activity-log';
+import { getSessionOwner } from '../services/whatsapp-integrated';
 
 const router = Router();
+
+// Activity logs include private message previews, AI queries, memory writes,
+// media events, and operational details. They are diagnostics for the single
+// WhatsApp session owner, not a per-user activity feed for every account.
+router.use((req: Request, res: Response, next) => {
+  const owner = getSessionOwner();
+  if (!owner || owner !== req.userId) {
+    return res.status(403).json({
+      success: false,
+      error: 'Activity logs are available only to the WhatsApp session owner'
+    });
+  }
+  next();
+});
 
 // GET /api/logs - Get recent logs
 router.get('/', (req: Request, res: Response) => {

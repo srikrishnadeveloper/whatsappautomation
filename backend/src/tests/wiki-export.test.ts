@@ -118,6 +118,13 @@ test('account deletion sweep covers private user-owned tables', () => {
 });
 
 
+test('activity logs are restricted to the WhatsApp session owner', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/logs.ts'), 'utf8');
+  assert.match(source, /getSessionOwner/);
+  assert.match(source, /owner !== req\.userId/);
+  assert.match(source, /available only to the WhatsApp session owner/);
+});
+
 test('action item SSE broadcasts are isolated by user', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/action-items-hybrid.ts'), 'utf8');
   assert.match(source, /Map<string, Set<Response>>/);
