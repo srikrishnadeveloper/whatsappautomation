@@ -11,6 +11,20 @@ import { getMediaFromCache, redownloadMedia } from '../services/whatsapp-integra
 
 const router = Router();
 
+// A WhatsApp session contains private messages, media, phone-number identity,
+// logs, and control of the linked device. In this single-owner deployment only
+// the authenticated owner may inspect or control it once ownership exists.
+router.use((req: Request, res: Response, next) => {
+  const owner = getSessionOwnerFn ? getSessionOwnerFn() : null;
+  if (owner && owner !== req.userId) {
+    return res.status(423).json({
+      success: false,
+      error: 'WhatsApp session is owned by another user. Wait for them to disconnect.'
+    });
+  }
+  next();
+});
+
 // Import startWhatsApp and stopWhatsApp functions
 let startWhatsAppFn: ((force?: boolean) => Promise<void>) | null = null;
 let stopWhatsAppFn: (() => Promise<void>) | null = null;

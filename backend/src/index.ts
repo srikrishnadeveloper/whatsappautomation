@@ -16,7 +16,7 @@ import path from 'path';
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 // Import auth middleware
-import { requireAuth, optionalAuth } from './middleware/auth-supabase';
+import { requireAuth } from './middleware/auth-supabase';
 
 // Import routes
 import messagesRouter from './routes/messages-hybrid';
@@ -92,7 +92,12 @@ const limiter = rateLimit({
 app.use('/api/', limiter);
 
 // Logging
-app.use(morgan('dev'));
+// Redact bearer tokens supplied in SSE query strings before writing access logs.
+morgan.token('safe-url', (req: any) => {
+  const raw = req.originalUrl || req.url || '';
+  return raw.replace(/([?&]token=)[^&\s]+/g, '$1[redacted]');
+});
+app.use(morgan(':method :safe-url :status :res[content-length] - :response-time ms'));
 
 // Body parsing
 app.use(express.json({ limit: '10mb' }));
@@ -114,7 +119,7 @@ const refreshJwtMiddleware = (req: any, _res: any, next: any) => {
 // ── Public routes (no auth required) ──
 app.use('/api/auth', authRouter);
 app.use('/api/health', healthRouter);
-app.use('/api/whatsapp', optionalAuth, refreshJwtMiddleware, whatsappRouter); // optionalAuth so req.userId is set when token present
+app.use('/api/whatsapp', requireAuth, refreshJwtMiddleware, whatsappRouter);
 
 // ── Protected routes (requireAuth) ──
 app.use('/api/messages', requireAuth, refreshJwtMiddleware, messagesRouter);
