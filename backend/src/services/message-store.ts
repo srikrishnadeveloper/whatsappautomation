@@ -16,6 +16,7 @@ export interface StoredMessage {
   ai_reasoning: string | null;
   created_at: string;
   metadata?: any;
+  user_id?: string;
 }
 
 class MessageStore {

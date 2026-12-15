@@ -18,10 +18,11 @@ class InMemoryMessageStore {
   private messages: Map<string, StoredMessage> = new Map();
   private idCounter: number = 1;
 
-  add(message: Omit<StoredMessage, 'id' | 'created_at'>): StoredMessage {
+  add(message: Omit<StoredMessage, 'id' | 'created_at'>, userId?: string): StoredMessage {
     const id = `msg-${Date.now()}-${this.idCounter++}`;
     const storedMessage: StoredMessage = {
       ...message,
+      user_id: userId || message.user_id,
       id,
       created_at: new Date().toISOString()
     };
@@ -36,8 +37,10 @@ class InMemoryMessageStore {
     return storedMessage;
   }
 
-  get(id: string): StoredMessage | undefined {
-    return this.messages.get(id);
+  get(id: string, userId?: string): StoredMessage | undefined {
+    const message = this.messages.get(id);
+    if (!message || (userId && message.user_id !== userId)) return undefined;
+    return message;
   }
 
   getAll(filters?: {
@@ -47,8 +50,13 @@ class InMemoryMessageStore {
     search?: string;
     limit?: number;
     offset?: number;
+    userId?: string;
   }): { data: StoredMessage[]; total: number } {
     let messages = Array.from(this.messages.values()).reverse();
+
+    if (filters?.userId) {
+      messages = messages.filter(m => m.user_id === filters.userId);
+    }
 
     if (filters?.classification) {
       messages = messages.filter(m => m.classification === filters.classification);
@@ -88,20 +96,23 @@ class InMemoryMessageStore {
     return { data: messages, total };
   }
 
-  update(id: string, updates: Partial<StoredMessage>): StoredMessage | null {
+  update(id: string, updates: Partial<StoredMessage>, userId?: string): StoredMessage | null {
     const message = this.messages.get(id);
-    if (!message) return null;
+    if (!message || (userId && message.user_id !== userId)) return null;
     const updated = { ...message, ...updates };
     this.messages.set(id, updated);
     return updated;
   }
 
-  delete(id: string): boolean {
+  delete(id: string, userId?: string): boolean {
+    const message = this.messages.get(id);
+    if (!message || (userId && message.user_id !== userId)) return false;
     return this.messages.delete(id);
   }
 
-  getStats(): any {
-    const messages = Array.from(this.messages.values());
+  getStats(userId?: string): any {
+    let messages = Array.from(this.messages.values());
+    if (userId) messages = messages.filter(m => m.user_id === userId);
     const stats = {
       total: messages.length,
       byClassification: {} as Record<string, number>,
@@ -127,15 +138,34 @@ class InMemoryMessageStore {
     return stats;
   }
 
-  clear(): void {
-    this.messages.clear();
+  clear(userId?: string): number {
+    if (!userId) {
+      const count = this.messages.size;
+      this.messages.clear();
+      return count;
+    }
+    let count = 0;
+    for (const [id, message] of this.messages.entries()) {
+      if (message.user_id === userId) {
+        this.messages.delete(id);
+        count++;
+      }
+    }
+    return count;
   }
 
-  /** Return all raw messages for flushing to Supabase, then clear the map */
-  drainAll(): StoredMessage[] {
-    const all = Array.from(this.messages.values());
-    this.messages.clear();
-    return all;
+  /** Drain rows that can be flushed with this user's JWT. */
+  drainForUser(userId: string): StoredMessage[] {
+    const selected: StoredMessage[] = [];
+    for (const [id, message] of this.messages.entries()) {
+      // Ownerless rows were captured before the first authenticated request;
+      // the first data owner is the only safe identity that can claim them.
+      if (!message.user_id || message.user_id === userId) {
+        selected.push(message);
+        this.messages.delete(id);
+      }
+    }
+    return selected;
   }
 
   get size(): number {
@@ -189,7 +219,7 @@ class HybridMessageStore {
       }
     }
 
-    const result = this.inMemoryStore.add(message);
+    const result = this.inMemoryStore.add(message, userId);
     console.log(`📦 Message saved to IN-MEMORY (ID: ${result.id}) - Will be lost on restart!`);
     return result;
   }
@@ -219,7 +249,7 @@ class HybridMessageStore {
       }
     }
 
-    return this.inMemoryStore.get(id);
+    return this.inMemoryStore.get(id, userId);
   }
 
   async getAll(filters?: {
@@ -258,7 +288,7 @@ class HybridMessageStore {
       }
     }
     
-    return this.inMemoryStore.update(id, updates);
+    return this.inMemoryStore.update(id, updates, userId);
   }
 
   async delete(id: string, userId?: string, jwt?: string): Promise<boolean> {
@@ -272,7 +302,7 @@ class HybridMessageStore {
       }
     }
     
-    return this.inMemoryStore.delete(id);
+    return this.inMemoryStore.delete(id, userId);
   }
 
   async getStats(userId?: string, jwt?: string): Promise<any> {
@@ -286,22 +316,22 @@ class HybridMessageStore {
       }
     }
     
-    return this.inMemoryStore.getStats();
+    return this.inMemoryStore.getStats(userId);
   }
 
-  async clear(userId?: string, jwt?: string): Promise<void> {
+  async clear(userId?: string, jwt?: string): Promise<number> {
     await this.initialize();
     
     if (this.useSupabase && this.supabaseStore && userId) {
       try {
         await this.supabaseStore.clear(userId, jwt);
-        return;
+        return 0;
       } catch (error: any) {
         console.error('Supabase clear failed:', error.message);
       }
     }
     
-    this.inMemoryStore.clear();
+    return this.inMemoryStore.clear(userId);
   }
 
   async clearAll(userId?: string, jwt?: string): Promise<number> {
@@ -319,9 +349,9 @@ class HybridMessageStore {
     }
     
     // In-memory clear
-    const messages = this.inMemoryStore.getAll({ limit: 10000 });
+    const messages = this.inMemoryStore.getAll({ limit: 10000, userId });
     const count = messages.total;
-    this.inMemoryStore.clear();
+    this.inMemoryStore.clear(userId);
     console.log(`🗑️ Cleared ${count} messages from in-memory`);
     return count;
   }
@@ -338,7 +368,7 @@ class HybridMessageStore {
     await this.initialize();
     if (!this.useSupabase || !this.supabaseStore) return 0;
 
-    const pending = this.inMemoryStore.drainAll();
+    const pending = this.inMemoryStore.drainForUser(userId);
     if (pending.length === 0) return 0;
 
     console.log(`🔄 Flushing ${pending.length} in-memory messages to Supabase...`);
@@ -353,7 +383,7 @@ class HybridMessageStore {
         flushed++;
       } catch (err: any) {
         // Put unflushed messages back
-        this.inMemoryStore.add(msg);
+        this.inMemoryStore.add(msg, msg.user_id || userId);
         console.error(`⚠️ Flush failed for message ${msg.id}: ${err.message}`);
       }
     }

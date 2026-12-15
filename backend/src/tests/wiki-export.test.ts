@@ -8,6 +8,8 @@ import type { DailySummaryData } from '../services/daily-summary';
 
 import { registrationAllowed } from '../routes/auth-supabase';
 import { extractToken } from '../middleware/auth-supabase';
+import { hybridMessageStore } from '../services/hybrid-message-store';
+import { hybridActionItems } from '../services/hybrid-action-items';
 
 
 function fixture(): DailySummaryData {
@@ -112,4 +114,48 @@ test('account deletion sweep covers private user-owned tables', () => {
   assert(USER_DATA_TABLES.includes('privacy_blocked_senders'));
   assert(USER_DATA_TABLES.includes('gmail_sync_state'));
   assert(USER_DATA_TABLES.includes('whatsapp_sessions'));
+});
+
+
+test('action item SSE broadcasts are isolated by user', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/action-items-hybrid.ts'), 'utf8');
+  assert.match(source, /Map<string, Set<Response>>/);
+  assert.match(source, /broadcast\(userId: string \| undefined/);
+  assert.match(source, /sseClients\.get\(userId\)/);
+  assert.equal(source.includes('sseClients.forEach'), false);
+});
+
+test('in-memory message fallback isolates users', async () => {
+  const suffix = Date.now().toString();
+  const userA = `mem-user-a-${suffix}`;
+  const userB = `mem-user-b-${suffix}`;
+  const created = await hybridMessageStore.add({
+    sender: 'Tester', chat_name: null, timestamp: new Date().toISOString(), content: 'private A',
+    message_type: 'text', classification: null, decision: null, priority: null, ai_reasoning: null, metadata: {},
+  }, userA);
+
+  assert.equal((await hybridMessageStore.getAll({ userId: userB, limit: 10000 })).total, 0);
+  assert.equal(await hybridMessageStore.get(created.id, userB), undefined);
+  assert.equal(await hybridMessageStore.update(created.id, { priority: 'high' }, userB), null);
+  assert.equal(await hybridMessageStore.delete(created.id, userB), false);
+  assert((await hybridMessageStore.get(created.id, userA))?.content === 'private A');
+  await hybridMessageStore.delete(created.id, userA);
+});
+
+test('in-memory action item fallback isolates users', async () => {
+  const suffix = Date.now().toString();
+  const userA = `act-user-a-${suffix}`;
+  const userB = `act-user-b-${suffix}`;
+  const created = await hybridActionItems.add({
+    messageId: null, title: 'private task', description: null, sender: 'Tester', chatName: null,
+    priority: 'medium', status: 'pending', category: 'other', dueDate: null, dueTime: null,
+    tags: [], originalMessage: null, aiConfidence: null, completedAt: null,
+  }, userA);
+
+  assert.equal((await hybridActionItems.getAll({ userId: userB, limit: 10000 })).total, 0);
+  assert.equal(await hybridActionItems.get(created.id, userB), undefined);
+  assert.equal(await hybridActionItems.update(created.id, { title: 'stolen' }, userB), null);
+  assert.equal(await hybridActionItems.delete(created.id, userB), false);
+  assert((await hybridActionItems.get(created.id, userA))?.title === 'private task');
+  await hybridActionItems.delete(created.id, userA);
 });

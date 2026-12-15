@@ -23,6 +23,7 @@ export interface ActionItem {
   createdAt: string;
   updatedAt: string;
   completedAt: string | null;
+  userId?: string;
 }
 
 export interface ActionItemStats {
@@ -42,11 +43,12 @@ class InMemoryActionItemsStore {
   private items: Map<string, ActionItem> = new Map();
   private idCounter: number = 1;
 
-  async add(item: Omit<ActionItem, 'id' | 'createdAt' | 'updatedAt'>): Promise<ActionItem> {
+  async add(item: Omit<ActionItem, 'id' | 'createdAt' | 'updatedAt'>, userId?: string): Promise<ActionItem> {
     const id = `action-${Date.now()}-${this.idCounter++}`;
     const now = new Date().toISOString();
     const actionItem: ActionItem = {
       ...item,
+      userId: userId || item.userId,
       id,
       createdAt: now,
       updatedAt: now
@@ -55,8 +57,10 @@ class InMemoryActionItemsStore {
     return actionItem;
   }
 
-  async get(id: string): Promise<ActionItem | undefined> {
-    return this.items.get(id);
+  async get(id: string, userId?: string): Promise<ActionItem | undefined> {
+    const item = this.items.get(id);
+    if (!item || (userId && item.userId !== userId)) return undefined;
+    return item;
   }
 
   async getAll(filters?: {
@@ -68,8 +72,13 @@ class InMemoryActionItemsStore {
     dueAfter?: string;
     limit?: number;
     offset?: number;
+    userId?: string;
   }): Promise<{ data: ActionItem[]; total: number }> {
     let items = Array.from(this.items.values());
+
+    if (filters?.userId) {
+      items = items.filter(i => i.userId === filters.userId);
+    }
 
     if (filters?.status) {
       items = items.filter(i => i.status === filters.status);
@@ -98,9 +107,9 @@ class InMemoryActionItemsStore {
     return { data: items, total };
   }
 
-  async update(id: string, updates: Partial<ActionItem>): Promise<ActionItem | null> {
+  async update(id: string, updates: Partial<ActionItem>, userId?: string): Promise<ActionItem | null> {
     const item = this.items.get(id);
-    if (!item) return null;
+    if (!item || (userId && item.userId !== userId)) return null;
     const updated = { 
       ...item, 
       ...updates, 
@@ -110,13 +119,15 @@ class InMemoryActionItemsStore {
     return updated;
   }
 
-  async delete(id: string): Promise<boolean> {
+  async delete(id: string, userId?: string): Promise<boolean> {
+    const item = this.items.get(id);
+    if (!item || (userId && item.userId !== userId)) return false;
     return this.items.delete(id);
   }
 
-  async complete(id: string): Promise<ActionItem | null> {
+  async complete(id: string, userId?: string): Promise<ActionItem | null> {
     const item = this.items.get(id);
-    if (!item) return null;
+    if (!item || (userId && item.userId !== userId)) return null;
     const now = new Date().toISOString();
     const updated = { 
       ...item, 
@@ -128,8 +139,9 @@ class InMemoryActionItemsStore {
     return updated;
   }
 
-  async getStats(): Promise<ActionItemStats> {
-    const items = Array.from(this.items.values());
+  async getStats(userId?: string): Promise<ActionItemStats> {
+    let items = Array.from(this.items.values());
+    if (userId) items = items.filter(i => i.userId === userId);
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
@@ -160,6 +172,22 @@ class InMemoryActionItemsStore {
     });
 
     return stats;
+  }
+
+  async clear(userId?: string): Promise<number> {
+    if (!userId) {
+      const count = this.items.size;
+      this.items.clear();
+      return count;
+    }
+    let count = 0;
+    for (const [id, item] of this.items.entries()) {
+      if (item.userId === userId) {
+        this.items.delete(id);
+        count++;
+      }
+    }
+    return count;
   }
 }
 
@@ -206,7 +234,7 @@ class HybridActionItemsStore {
       }
     }
     
-    const result = await this.inMemoryStore.add(item);
+    const result = await this.inMemoryStore.add(item, userId);
     console.log(`📦 Action item saved to IN-MEMORY (ID: ${result.id}) - Will be lost on restart!`);
     return result;
   }
@@ -253,7 +281,7 @@ class HybridActionItemsStore {
       originalMessage: content,
       aiConfidence: 0.5,
       completedAt: null,
-    });
+    }, userId);
   }
 
   async get(id: string, userId?: string, jwt?: string): Promise<ActionItem | undefined> {
@@ -267,7 +295,7 @@ class HybridActionItemsStore {
       }
     }
     
-    return this.inMemoryStore.get(id);
+    return this.inMemoryStore.get(id, userId);
   }
 
   async getAll(filters?: {
@@ -306,7 +334,7 @@ class HybridActionItemsStore {
       }
     }
     
-    return this.inMemoryStore.update(id, updates);
+    return this.inMemoryStore.update(id, updates, userId);
   }
 
   async delete(id: string, userId?: string, jwt?: string): Promise<boolean> {
@@ -320,7 +348,7 @@ class HybridActionItemsStore {
       }
     }
     
-    return this.inMemoryStore.delete(id);
+    return this.inMemoryStore.delete(id, userId);
   }
 
   async complete(id: string, userId?: string, jwt?: string): Promise<ActionItem | null> {
@@ -334,7 +362,7 @@ class HybridActionItemsStore {
       }
     }
     
-    return this.inMemoryStore.complete(id);
+    return this.inMemoryStore.complete(id, userId);
   }
 
   async getStats(userId?: string, jwt?: string): Promise<ActionItemStats> {
@@ -348,7 +376,7 @@ class HybridActionItemsStore {
       }
     }
     
-    return this.inMemoryStore.getStats();
+    return this.inMemoryStore.getStats(userId);
   }
 
   async clearAll(userId?: string, jwt?: string): Promise<number> {
@@ -366,9 +394,9 @@ class HybridActionItemsStore {
     }
     
     // In-memory clear
-    const items = await this.inMemoryStore.getAll({ limit: 10000 });
+    const items = await this.inMemoryStore.getAll({ limit: 10000, userId });
     const count = items.total;
-    this.inMemoryStore = new InMemoryActionItemsStore();
+    await this.inMemoryStore.clear(userId);
     console.log(`🗑️ Cleared ${count} action items from in-memory`);
     return count;
   }

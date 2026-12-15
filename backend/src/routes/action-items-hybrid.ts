@@ -9,13 +9,29 @@ import { hybridActionItems } from '../services/hybrid-action-items';
 
 const router = Router();
 
-// SSE clients for real-time updates (keyed by userId)
-const sseClients: Set<Response> = new Set();
+// SSE clients for real-time updates, isolated by authenticated user.
+const sseClients = new Map<string, Set<Response>>();
 
-function broadcast(event: string, data: any) {
+function addSseClient(userId: string, client: Response) {
+  const clients = sseClients.get(userId) || new Set<Response>();
+  clients.add(client);
+  sseClients.set(userId, clients);
+}
+
+function removeSseClient(userId: string, client: Response) {
+  const clients = sseClients.get(userId);
+  if (!clients) return;
+  clients.delete(client);
+  if (!clients.size) sseClients.delete(userId);
+}
+
+function broadcast(userId: string | undefined, event: string, data: any) {
+  if (!userId) return;
   const message = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-  sseClients.forEach(client => {
-    try { client.write(message); } catch { sseClients.delete(client); }
+  const clients = sseClients.get(userId);
+  if (!clients) return;
+  clients.forEach(client => {
+    try { client.write(message); } catch { removeSseClient(userId, client); }
   });
 }
 
@@ -36,16 +52,16 @@ router.get('/stream', async (req: Request, res: Response) => {
     console.error('Error getting stats for SSE:', error);
   }
 
-  sseClients.add(res);
+  addSseClient(req.userId!, res);
 
   const heartbeat = setInterval(() => {
     try { res.write(`event: ping\ndata: ${JSON.stringify({ time: Date.now() })}\n\n`); }
-    catch { clearInterval(heartbeat); sseClients.delete(res); }
+    catch { clearInterval(heartbeat); removeSseClient(req.userId!, res); }
   }, 30000);
 
   req.on('close', () => {
     clearInterval(heartbeat);
-    sseClients.delete(res);
+    removeSseClient(req.userId!, res);
   });
 });
 
@@ -113,7 +129,7 @@ router.post('/', async (req: Request, res: Response) => {
       aiConfidence: null, status: 'pending', completedAt: null
     }, req.userId, req.supabaseToken);
 
-    broadcast('created', item);
+    broadcast(req.userId, 'created', item);
     res.status(201).json({ success: true, data: item, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
@@ -125,7 +141,7 @@ router.patch('/:id', async (req: Request, res: Response) => {
   try {
     const item = await hybridActionItems.update(req.params.id, req.body, req.userId, req.supabaseToken);
     if (!item) return res.status(404).json({ success: false, error: 'Action item not found' });
-    broadcast('updated', item);
+    broadcast(req.userId, 'updated', item);
     res.json({ success: true, data: item, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
@@ -137,7 +153,7 @@ router.post('/:id/complete', async (req: Request, res: Response) => {
   try {
     const item = await hybridActionItems.complete(req.params.id, req.userId, req.supabaseToken);
     if (!item) return res.status(404).json({ success: false, error: 'Action item not found' });
-    broadcast('updated', item);
+    broadcast(req.userId, 'updated', item);
     res.json({ success: true, data: item, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
@@ -148,7 +164,7 @@ router.post('/:id/complete', async (req: Request, res: Response) => {
 router.delete('/clear', async (req: Request, res: Response) => {
   try {
     const count = await hybridActionItems.clearAll(req.userId, req.supabaseToken);
-    broadcast('cleared', { count });
+    broadcast(req.userId, 'cleared', { count });
     res.json({ success: true, message: `Cleared ${count} action items`, count, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
@@ -160,7 +176,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
   try {
     const success = await hybridActionItems.delete(req.params.id, req.userId, req.supabaseToken);
     if (!success) return res.status(404).json({ success: false, error: 'Action item not found' });
-    broadcast('deleted', { id: req.params.id });
+    broadcast(req.userId, 'deleted', { id: req.params.id });
     res.json({ success: true, message: 'Action item deleted' });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
@@ -177,7 +193,7 @@ router.post('/bulk/complete', async (req: Request, res: Response) => {
     const failed: string[] = [];
     for (const id of ids) {
       const result = await hybridActionItems.complete(id, req.userId, req.supabaseToken);
-      if (result) { completed.push(id); broadcast('updated', result); }
+      if (result) { completed.push(id); broadcast(req.userId, 'updated', result); }
       else { failed.push(id); }
     }
     res.json({ success: true, completed, failed });
@@ -196,7 +212,7 @@ router.post('/bulk/delete', async (req: Request, res: Response) => {
     const failed: string[] = [];
     for (const id of ids) {
       const result = await hybridActionItems.delete(id, req.userId, req.supabaseToken);
-      if (result) { deleted.push(id); broadcast('deleted', { id }); }
+      if (result) { deleted.push(id); broadcast(req.userId, 'deleted', { id }); }
       else { failed.push(id); }
     }
     res.json({ success: true, deleted, failed });
