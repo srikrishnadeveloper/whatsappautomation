@@ -56,7 +56,7 @@ export default function Layout() {
         if (json.success) {
           setWaStatus(json.data)
         }
-      } catch (err) {}
+      } catch { /* best-effort background operation */ }
     }
     fetchStatus()
     const interval = setInterval(fetchStatus, 5000)
@@ -69,7 +69,7 @@ export default function Layout() {
       try {
         const data = JSON.parse(event.data)
         setWaStatus(data)
-      } catch (err) {}
+      } catch { /* best-effort background operation */ }
     }
     eventSource.onerror = () => eventSource.close()
     return () => eventSource.close()

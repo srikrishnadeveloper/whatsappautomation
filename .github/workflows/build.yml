@@ -35,4 +35,5 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/frontend/package-lock.json
       - run: npm ci
+      - run: npm run lint
       - run: npm run build

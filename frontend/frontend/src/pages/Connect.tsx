@@ -237,7 +237,7 @@ export default function Connect() {
                 return url
               })
             }
-          } catch (err) {}
+          } catch { /* best-effort background operation */ }
         }
         loadQr()
         const interval = setInterval(loadQr, 55000)
@@ -256,14 +256,14 @@ export default function Connect() {
       const res = await authFetch(`${API_BASE}/logs`)
       const json = await res.json()
       if (json.success) setLogs(json.data)
-    } catch (err) {}
+    } catch { /* best-effort background operation */ }
   }, [])
 
   const clearLogs = async () => {
     try {
       await authFetch(`${API_BASE}/logs`, { method: 'DELETE' })
       setLogs([])
-    } catch (err) {}
+    } catch { /* best-effort background operation */ }
   }
 
   const handleConnect = async () => {
@@ -312,7 +312,7 @@ export default function Connect() {
             // Server responded but with error - wait and retry
             await new Promise(resolve => setTimeout(resolve, 3000))
           }
-        } catch (err) {
+        } catch {
           clearTimeout(timeoutId)
           if (attempts < maxAttempts) {
             // Wait before retrying
@@ -363,7 +363,7 @@ export default function Connect() {
               return // Success! Exit the function
             }
           }
-        } catch (err) {
+        } catch {
           // Ignore fetch errors during polling
         }
         
@@ -400,7 +400,7 @@ export default function Connect() {
     try {
       await authFetch(`${API_BASE}/whatsapp/stop`, { method: 'POST' })
       await fetchStatus()
-    } catch (err) {} finally {
+    } catch { /* best-effort background operation */ } finally {
       setActionLoading(false)
     }
   }
@@ -411,7 +411,7 @@ export default function Connect() {
     try {
       await authFetch(`${API_BASE}/whatsapp/logout`, { method: 'POST' })
       await fetchStatus()
-    } catch (err) {} finally {
+    } catch { /* best-effort background operation */ } finally {
       setActionLoading(false)
     }
   }
@@ -439,7 +439,7 @@ export default function Connect() {
     try {
       await authFetch(`${API_BASE}/whatsapp/stop`, { method: 'POST' })
       await fetchStatus()
-    } catch (err) {} finally {
+    } catch { /* best-effort background operation */ } finally {
       setActionLoading(false)
     }
   }
@@ -495,7 +495,7 @@ export default function Connect() {
           ...data,
           messagesProcessed: data.messagesProcessed || prev.messagesProcessed
         }))
-      } catch (err) {}
+      } catch { /* best-effort background operation */ }
     }
 
     eventSource.onerror = () => {

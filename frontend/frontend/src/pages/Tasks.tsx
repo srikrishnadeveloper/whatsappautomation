@@ -254,7 +254,7 @@ export default function Tasks() {
         if (data.messagesProcessed > 0) {
           loadTasks()
         }
-      } catch (err) {}
+      } catch { /* best-effort background operation */ }
     }
 
     eventSource.onerror = () => {

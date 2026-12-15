@@ -206,7 +206,7 @@ function relativeTime(iso: string): string {
   if (diffMins < 2)                         return 'just now'
   if (d.toDateString() === now.toDateString()) return timeStr             // today → "10:30 AM"
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1)
-  if (d.toDateString() === yesterday.toDateString()) return `Yest\ ${timeStr}` // "Yest 10:30 AM"
+  if (d.toDateString() === yesterday.toDateString()) return `Yest ${timeStr}` // "Yest 10:30 AM"
   if (diffMs < 7 * 86_400_000) {                                           // this week
     const dow = d.toLocaleDateString([], { weekday: 'short' })
     return `${dow} ${timeStr}`

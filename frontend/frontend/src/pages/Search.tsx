@@ -785,7 +785,7 @@ export default function SearchPage() {
         const d = await r.json()
         if (d.success) setMessages(d.data.messages || [])
       }
-    } catch {}
+    } catch { /* best-effort background operation */ }
   }, [currentSessionId])
 
   /* Create a new session */
@@ -803,7 +803,7 @@ export default function SearchPage() {
           setError(null)
         }
       }
-    } catch {}
+    } catch { /* best-effort background operation */ }
   }, [])
 
   /* Delete a session — A2 fix: switchSession called OUTSIDE state updater */
@@ -823,7 +823,7 @@ export default function SearchPage() {
           setCurrentSessionId(null)
         }
       }
-    } catch {}
+    } catch { /* best-effort background operation */ }
   }, [currentSessionId, sessions, switchSession])
 
   /* Rename a session */
@@ -843,7 +843,7 @@ export default function SearchPage() {
         body: JSON.stringify({ title }),
       })
       setSessions(p => p.map(s => s.sessionId === sessionId ? { ...s, title } : s))
-    } catch {}
+    } catch { /* best-effort background operation */ }
     setRenamingSessionId(null)
   }, [renameText])
 
@@ -1012,7 +1012,7 @@ export default function SearchPage() {
   const clearChat = async () => {
     if (!confirm('Clear all messages in this chat?')) return
     if (currentSessionId) {
-      try { await authFetch(`${API_BASE}/chat/history?sessionId=${currentSessionId}`, { method: 'DELETE' }) } catch {}
+      try { await authFetch(`${API_BASE}/chat/history?sessionId=${currentSessionId}`, { method: 'DELETE' }) } catch { /* best-effort background operation */ }
     }
     setMessages([])
     setError(null)
@@ -1095,7 +1095,7 @@ export default function SearchPage() {
             } else if (chunk.delta) {
               setMessages(p => p.map(m => m.id === streamMsgId ? { ...m, content: m.content + chunk.delta } : m))
             }
-          } catch {}
+          } catch { /* best-effort background operation */ }
         }
       }
     } catch (err: unknown) {

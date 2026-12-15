@@ -47,7 +47,7 @@ interface CachedGmailTokens {
 
 /** Persist Google OAuth tokens to localStorage immediately — backend-independent */
 function cacheGmailTokens(userId: string, tokens: CachedGmailTokens) {
-  try { localStorage.setItem(gmailCacheKey(userId), JSON.stringify(tokens)); } catch {}
+  try { localStorage.setItem(gmailCacheKey(userId), JSON.stringify(tokens)); } catch { /* best-effort background operation */ }
 }
 
 /** Read cached Google tokens for a user */
@@ -60,7 +60,7 @@ export function readCachedGmailTokens(userId: string): CachedGmailTokens | null 
 
 /** Remove cached tokens after successful backend save or on disconnect */
 export function clearCachedGmailTokens(userId: string) {
-  try { localStorage.removeItem(gmailCacheKey(userId)); } catch {}
+  try { localStorage.removeItem(gmailCacheKey(userId)); } catch { /* best-effort background operation */ }
 }
 
 function mapSupabaseUser(sbUser: SupabaseUser): User {
