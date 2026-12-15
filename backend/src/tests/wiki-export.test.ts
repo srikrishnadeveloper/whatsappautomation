@@ -6,6 +6,7 @@ import { buildWikiMarkdown, redactSensitive, wikiPathForDate } from '../services
 import type { DailySummaryData } from '../services/daily-summary';
 
 import { registrationAllowed } from '../routes/auth-supabase';
+import { extractToken } from '../middleware/auth-supabase';
 
 
 function fixture(): DailySummaryData {
@@ -92,4 +93,12 @@ test('registration is closed unless explicitly enabled or allowlisted', () => {
     if (oldList === undefined) delete process.env.ALLOWED_REGISTRATION_EMAILS;
     else process.env.ALLOWED_REGISTRATION_EMAILS = oldList;
   }
+});
+
+test('query-string tokens only authenticate SSE endpoints', () => {
+  const req = (url: string) => ({ headers: {}, query: { token: 'abc' }, originalUrl: url, url } as any);
+  assert.equal(extractToken(req('/api/actions/stream?token=abc')), 'abc');
+  assert.equal(extractToken(req('/api/whatsapp/events?token=abc')), 'abc');
+  assert.equal(extractToken(req('/api/messages?token=abc')), null);
+  assert.equal(extractToken(req('/api/actions/streamextra?token=abc')), null);
 });

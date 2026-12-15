@@ -24,16 +24,19 @@ declare global {
 /**
  * Extract token from Authorization header or query param (for SSE)
  */
-function extractToken(req: Request): string | null {
+export function extractToken(req: Request): string | null {
   // Check Authorization header first
   const authHeader = req.headers.authorization;
   if (authHeader?.startsWith('Bearer ')) {
     return authHeader.substring(7);
   }
 
-  // Fallback: check query param (used by EventSource for SSE)
+  // Fallback: check query param only on SSE endpoints used by EventSource.
+  // Bearer tokens in query strings are easier to leak through browser history,
+  // analytics, and infrastructure logs, so they must not authenticate every API.
   const queryToken = req.query.token as string;
-  if (queryToken) {
+  const path = (req.originalUrl || req.url || '').split('?')[0];
+  if (queryToken && /\/(stream|events)$/.test(path)) {
     return queryToken;
   }
 
