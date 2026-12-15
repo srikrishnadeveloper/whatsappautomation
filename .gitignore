@@ -61,8 +61,7 @@ coverage/
 # Bower dependency directory
 bower_components
 
-# Lock files (keep yarn.lock, ignore others)
-package-lock.json
+# Lock files are committed for reproducible npm installs
 
 # Vercel
 .vercel

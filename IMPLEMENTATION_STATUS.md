@@ -47,7 +47,7 @@
   SUPABASE_URL=https://houtddtglcbvlsdzwrnl.supabase.co
   SUPABASE_ANON_KEY=eyJhbGci...
   SUPABASE_SERVICE_ROLE_KEY=<need to retrieve>
-  GOOGLE_AI_API_KEY=AIzaSyAGGWCZRWYvhtqm7uogd9j5t8hP8FgwKrU
+  GOOGLE_AI_API_KEY=<retrieve-from-google-ai-studio>
   PORT=8080
   ```
 - [ ] **Set environment variables on Vercel** (frontend):
