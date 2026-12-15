@@ -35,9 +35,9 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
-// localStorage key for cached Google tokens (survives backend downtime)
-const gmailCacheKey = (userId: string) => `ml_gmail_tokens_${userId}`;
-
+// Google OAuth tokens are powerful bearer credentials. Keep retry copies only in
+// memory so a persistent XSS artifact or another browser user cannot recover a
+// Gmail refresh token from localStorage after logout/browser restart.
 interface CachedGmailTokens {
   accessToken: string;
   refreshToken: string | null;
@@ -45,22 +45,31 @@ interface CachedGmailTokens {
   savedAt: number;
 }
 
-/** Persist Google OAuth tokens to localStorage immediately — backend-independent */
-function cacheGmailTokens(userId: string, tokens: CachedGmailTokens) {
-  try { localStorage.setItem(gmailCacheKey(userId), JSON.stringify(tokens)); } catch { /* best-effort background operation */ }
-}
+const gmailMemoryCache = new Map<string, CachedGmailTokens>();
 
-/** Read cached Google tokens for a user */
-export function readCachedGmailTokens(userId: string): CachedGmailTokens | null {
+/** Remove tokens persisted by older versions of the app. */
+function purgeLegacyGmailTokenStorage() {
   try {
-    const raw = localStorage.getItem(gmailCacheKey(userId));
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+    Object.keys(localStorage)
+      .filter(key => key.startsWith('ml_gmail_tokens_'))
+      .forEach(key => localStorage.removeItem(key));
+  } catch { /* best-effort privacy cleanup */ }
 }
 
-/** Remove cached tokens after successful backend save or on disconnect */
+/** Queue Google OAuth tokens in memory while a backend save is pending. */
+function cacheGmailTokens(userId: string, tokens: CachedGmailTokens) {
+  gmailMemoryCache.set(userId, { ...tokens });
+}
+
+/** Read queued Google tokens for a user. */
+export function readCachedGmailTokens(userId: string): CachedGmailTokens | null {
+  const cached = gmailMemoryCache.get(userId);
+  return cached ? { ...cached } : null;
+}
+
+/** Remove queued tokens after successful backend save or on disconnect. */
 export function clearCachedGmailTokens(userId: string) {
-  try { localStorage.removeItem(gmailCacheKey(userId)); } catch { /* best-effort background operation */ }
+  gmailMemoryCache.delete(userId);
 }
 
 function mapSupabaseUser(sbUser: SupabaseUser): User {
@@ -85,7 +94,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
    * Push Gmail tokens to the backend.
    * Accepts either a fresh Supabase Session (has provider_token) or a
    * CachedGmailTokens object read from localStorage.
-   * ALWAYS writes to localStorage first so tokens survive a backend outage.
+   * ALWAYS writes to memory while a backend save is pending.
    */
   const saveProviderTokens = useCallback(async (
     sessionOrCached: Session | CachedGmailTokens,
@@ -107,7 +116,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         googleEmail: sessionOrCached.user?.email || null,
         expiresIn: 3600,
       };
-      // 1️⃣ Cache in localStorage FIRST — independent of backend availability
+      // 1️⃣ Queue in memory while backend availability is uncertain
       if (userId) {
         cacheGmailTokens(userId, {
           accessToken: sessionOrCached.provider_token,
@@ -136,17 +145,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
       });
       if (res.ok) {
         console.log('Gmail tokens saved to backend');
-        // 3️⃣ Clear localStorage cache — backend is now the canonical store
+        // 3️⃣ Clear the in-memory queue — backend is now the canonical encrypted store
         if (userId) clearCachedGmailTokens(userId);
       }
     } catch {
-      // Backend offline — tokens are safely in localStorage, will auto-retry on next load
-      console.warn('Backend offline — Gmail tokens queued in localStorage');
+      // Backend offline — tokens remain queued in memory and retry on auth events
+      console.warn('Backend offline — Gmail tokens queued in memory for retry');
     }
   }, []);
 
   // Listen for auth state changes
   useEffect(() => {
+    purgeLegacyGmailTokenStorage();
+
     // Get initial session
     supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
       if (currentSession?.user) {
@@ -156,7 +167,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           // Fresh Google token available (just redirected from OAuth) — save it
           saveProviderTokens(currentSession);
         } else {
-          // No provider_token in current Supabase session — retry any queued localStorage tokens
+          // No provider_token in current Supabase session — retry any queued in-memory tokens
           const cached = readCachedGmailTokens(currentSession.user.id);
           if (cached) {
             console.log('📧 Retrying queued Gmail token save...');
@@ -177,7 +188,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
             // Fresh Google token from OAuth redirect — save it
             saveProviderTokens(newSession);
           } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-            // Retry localStorage-cached tokens on every sign-in / token refresh
+            // Retry in-memory tokens on every sign-in / token refresh
             const cached = readCachedGmailTokens(newSession.user.id);
             if (cached) {
               console.log('📧 Retrying queued Gmail token save on auth event...');
