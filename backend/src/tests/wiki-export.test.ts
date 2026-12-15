@@ -318,3 +318,10 @@ test('privacy block list writes fail closed and validate jid formats', () => {
   assert.match(route, /Valid bounded jid and display_name values are required/);
   assert.equal(/catch \{\s*memAdd/.test(service), false);
 });
+
+test('request body limits are bounded and general API quota is tighter', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/index.ts'), 'utf8');
+  assert.match(source, /JSON_BODY_LIMIT \|\| '1mb'/);
+  assert.match(source, /URLENCODED_BODY_LIMIT \|\| '1mb'/);
+  assert.match(source, /max: 300/);
+});

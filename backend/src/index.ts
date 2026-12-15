@@ -92,7 +92,7 @@ app.use(cors({
 // Rate limiting
 const limiter = rateLimit({
   windowMs: 1 * 60 * 1000,
-  max: 1000,
+  max: 300,
   message: { success: false, error: 'Too many requests, please slow down' }
 });
 app.use('/api/', limiter);
@@ -106,8 +106,8 @@ morgan.token('safe-url', (req: any) => {
 app.use(morgan(':method :safe-url :status :res[content-length] - :response-time ms'));
 
 // Body parsing
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: process.env.URLENCODED_BODY_LIMIT || '1mb' }));
 
 // Compression
 app.use(compression());
