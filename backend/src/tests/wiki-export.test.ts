@@ -235,3 +235,20 @@ test('AI search applies blocked sender privacy filtering', () => {
   assert.equal((source.match(/filterPrivateMessages\(messages, userId, req\.supabaseToken\)/g) || []).length >= 4, true);
   assert.match(filter, /Privacy controls must fail closed/);
 });
+
+test('clear routes precede parameterized deletes', () => {
+  for (const file of ['messages-hybrid.ts', 'action-items-hybrid.ts']) {
+    const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes', file), 'utf8');
+    assert.ok(source.indexOf("router.delete('/clear'") < source.indexOf("router.delete('/:id'"), `${file} clear route must be registered before :id`);
+  }
+});
+
+test('message and action item writes reject malformed field types', () => {
+  const messages = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/messages-hybrid.ts'), 'utf8');
+  const actions = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/action-items-hybrid.ts'), 'utf8');
+  assert.match(messages, /sender and content must be non-empty strings/);
+  assert.match(messages, /At most 500 messages can be imported at once/);
+  assert.match(actions, /Invalid action item update types/);
+  assert.match(actions, /up to 200 string IDs/);
+  assert.equal(actions.includes('hybridActionItems.update(req.params.id, req.body'), false);
+});

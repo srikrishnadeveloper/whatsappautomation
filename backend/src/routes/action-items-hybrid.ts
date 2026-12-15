@@ -9,6 +9,23 @@ import { hybridActionItems } from '../services/hybrid-action-items';
 
 const router = Router();
 
+function isNonEmptyString(value: unknown, maxLength = 1000): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength;
+}
+
+function optionalString(value: unknown, maxLength = 1000): boolean {
+  return value === undefined || value === null || (typeof value === 'string' && value.length <= maxLength);
+}
+
+function validTags(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.length <= 25 && value.every(tag => typeof tag === 'string' && tag.length <= 100));
+}
+
+function validEnum(value: unknown, allowed: string[]): boolean {
+  return value === undefined || (typeof value === 'string' && allowed.includes(value));
+}
+
+
 // SSE clients for real-time updates, isolated by authenticated user.
 const sseClients = new Map<string, Set<Response>>();
 
@@ -114,7 +131,12 @@ router.get('/:id', async (req: Request, res: Response) => {
 router.post('/', async (req: Request, res: Response) => {
   try {
     const { title, description, priority, category, dueDate, dueTime, tags } = req.body;
-    if (!title) return res.status(400).json({ success: false, error: 'Title is required' });
+    if (!isNonEmptyString(title, 500)) return res.status(400).json({ success: false, error: 'Title must be a non-empty string' });
+    if (!optionalString(description, 5000) || !validEnum(priority, ['urgent', 'high', 'medium', 'low']) ||
+        !validEnum(category, ['work', 'study', 'personal', 'urgent', 'other']) ||
+        !optionalString(dueDate, 50) || !optionalString(dueTime, 50) || !validTags(tags)) {
+      return res.status(400).json({ success: false, error: 'Invalid action item field types' });
+    }
 
     const item = await hybridActionItems.add({
       messageId: null, title,
@@ -139,7 +161,24 @@ router.post('/', async (req: Request, res: Response) => {
 // Update action item
 router.patch('/:id', async (req: Request, res: Response) => {
   try {
-    const item = await hybridActionItems.update(req.params.id, req.body, req.userId, req.supabaseToken);
+    const updates = req.body;
+    const filteredUpdates: any = {};
+    for (const field of ['title', 'description', 'priority', 'category', 'dueDate', 'dueTime', 'tags', 'status']) {
+      if (updates[field] !== undefined) filteredUpdates[field] = updates[field];
+    }
+    if (Object.keys(filteredUpdates).length === 0) {
+      return res.status(400).json({ success: false, error: 'No valid fields to update' });
+    }
+    if ((filteredUpdates.title !== undefined && !isNonEmptyString(filteredUpdates.title, 500)) ||
+        !optionalString(filteredUpdates.description, 5000) ||
+        !validEnum(filteredUpdates.priority, ['urgent', 'high', 'medium', 'low']) ||
+        !validEnum(filteredUpdates.category, ['work', 'study', 'personal', 'urgent', 'other']) ||
+        !validEnum(filteredUpdates.status, ['pending', 'in_progress', 'completed', 'cancelled']) ||
+        !optionalString(filteredUpdates.dueDate, 50) || !optionalString(filteredUpdates.dueTime, 50) ||
+        !validTags(filteredUpdates.tags)) {
+      return res.status(400).json({ success: false, error: 'Invalid action item update types' });
+    }
+    const item = await hybridActionItems.update(req.params.id, filteredUpdates, req.userId, req.supabaseToken);
     if (!item) return res.status(404).json({ success: false, error: 'Action item not found' });
     broadcast(req.userId, 'updated', item);
     res.json({ success: true, data: item, storage: hybridActionItems.getStorageType() });
@@ -187,7 +226,9 @@ router.delete('/:id', async (req: Request, res: Response) => {
 router.post('/bulk/complete', async (req: Request, res: Response) => {
   try {
     const { ids } = req.body;
-    if (!Array.isArray(ids)) return res.status(400).json({ success: false, error: 'ids must be an array' });
+    if (!Array.isArray(ids) || ids.length > 200 || !ids.every(id => typeof id === 'string' && id.length <= 200)) {
+      return res.status(400).json({ success: false, error: 'ids must be an array of up to 200 string IDs' });
+    }
 
     const completed: string[] = [];
     const failed: string[] = [];
@@ -206,7 +247,9 @@ router.post('/bulk/complete', async (req: Request, res: Response) => {
 router.post('/bulk/delete', async (req: Request, res: Response) => {
   try {
     const { ids } = req.body;
-    if (!Array.isArray(ids)) return res.status(400).json({ success: false, error: 'ids must be an array' });
+    if (!Array.isArray(ids) || ids.length > 200 || !ids.every(id => typeof id === 'string' && id.length <= 200)) {
+      return res.status(400).json({ success: false, error: 'ids must be an array of up to 200 string IDs' });
+    }
 
     const deleted: string[] = [];
     const failed: string[] = [];

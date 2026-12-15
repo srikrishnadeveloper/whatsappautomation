@@ -9,6 +9,15 @@ import { hybridMessageStore } from '../services/hybrid-message-store';
 
 const router = Router();
 
+function isNonEmptyString(value: unknown, maxLength = 1000): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength;
+}
+
+function optionalString(value: unknown, maxLength = 1000): boolean {
+  return value === undefined || value === null || (typeof value === 'string' && value.length <= maxLength);
+}
+
+
 // GET /api/messages - List all messages with filtering
 router.get('/', async (req, res) => {
   try {
@@ -82,8 +91,14 @@ router.post('/', async (req, res) => {
       classification, decision, priority, ai_reasoning, metadata
     } = req.body;
 
-    if (!sender || !content) {
-      return res.status(400).json({ success: false, error: 'sender and content are required' });
+    if (!isNonEmptyString(sender, 200) || !isNonEmptyString(content, 20000)) {
+      return res.status(400).json({ success: false, error: 'sender and content must be non-empty strings' });
+    }
+    if (!optionalString(chat_name, 300) || !optionalString(message_type, 50) ||
+        !optionalString(classification, 100) || !optionalString(decision, 100) ||
+        !optionalString(priority, 50) || !optionalString(ai_reasoning, 5000) ||
+        (metadata !== undefined && (metadata === null || typeof metadata !== 'object' || Array.isArray(metadata)))) {
+      return res.status(400).json({ success: false, error: 'Invalid message field types' });
     }
 
     const newMsg = await hybridMessageStore.add({
@@ -106,7 +121,12 @@ router.patch('/:id', async (req, res) => {
     const allowedFields = ['classification', 'decision', 'priority', 'notion_page_id', 'ai_reasoning'];
     const filteredUpdates: any = {};
     for (const field of allowedFields) {
-      if (updates[field] !== undefined) filteredUpdates[field] = updates[field];
+      if (updates[field] !== undefined) {
+        if (!optionalString(updates[field], field === 'ai_reasoning' ? 5000 : 500)) {
+          return res.status(400).json({ success: false, error: `Invalid type for ${field}` });
+        }
+        filteredUpdates[field] = updates[field];
+      }
     }
 
     if (Object.keys(filteredUpdates).length === 0) {
@@ -158,8 +178,12 @@ router.post('/bulk', async (req, res) => {
     }
 
     const results = [];
+    if (messages.length > 500) {
+      return res.status(400).json({ success: false, error: 'At most 500 messages can be imported at once' });
+    }
+
     for (const msg of messages) {
-      if (msg.sender && msg.content) {
+      if (msg && typeof msg === 'object' && isNonEmptyString(msg.sender, 200) && isNonEmptyString(msg.content, 20000)) {
         const newMsg = await hybridMessageStore.add({
           sender: msg.sender, chat_name: msg.chat_name,
           timestamp: msg.timestamp || new Date().toISOString(),
