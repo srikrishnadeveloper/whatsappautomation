@@ -13,12 +13,7 @@ import Register from './pages/Register'
 
 function App() {
   return (
-    <BrowserRouter
-      future={{
-        v7_startTransition: true,
-        v7_relativeSplatPath: true
-      }}
-    >
+    <BrowserRouter>
       <AuthProvider>
         <Routes>
           {/* Public Routes */}
