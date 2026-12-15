@@ -2,19 +2,22 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
-import Dashboard from './pages/Dashboard'
-import Settings from './pages/Settings'
-import Connect from './pages/Connect'
-import Tasks from './pages/Tasks'
-import ActionItems from './pages/ActionItems'
-import Search from './pages/Search'
-import Login from './pages/Login'
-import Register from './pages/Register'
+import { lazy, Suspense } from 'react'
+
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Settings = lazy(() => import('./pages/Settings'))
+const Connect = lazy(() => import('./pages/Connect'))
+const Tasks = lazy(() => import('./pages/Tasks'))
+const ActionItems = lazy(() => import('./pages/ActionItems'))
+const Search = lazy(() => import('./pages/Search'))
+const Login = lazy(() => import('./pages/Login'))
+const Register = lazy(() => import('./pages/Register'))
 
 function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-gray-500">Loading…</div>}>
         <Routes>
           {/* Public Routes */}
           <Route path="/login" element={<Login />} />
@@ -36,6 +39,7 @@ function App() {
             <Route path="settings" element={<Settings />} />
           </Route>
         </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   )
