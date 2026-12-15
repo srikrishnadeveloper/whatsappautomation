@@ -145,6 +145,8 @@ test('in-memory message fallback isolates users', async () => {
   assert.equal((await hybridMessageStore.getAll({ userId: userB, limit: 10000 })).total, 0);
   assert.equal(await hybridMessageStore.get(created.id, userB), undefined);
   assert.equal(await hybridMessageStore.update(created.id, { priority: 'high' }, userB), null);
+  const attemptedOwnershipChange = await hybridMessageStore.update(created.id, { user_id: userB } as any, userA);
+  assert.equal(attemptedOwnershipChange?.user_id, userA);
   assert.equal(await hybridMessageStore.delete(created.id, userB), false);
   assert((await hybridMessageStore.get(created.id, userA))?.content === 'private A');
   await hybridMessageStore.delete(created.id, userA);
@@ -163,6 +165,8 @@ test('in-memory action item fallback isolates users', async () => {
   assert.equal((await hybridActionItems.getAll({ userId: userB, limit: 10000 })).total, 0);
   assert.equal(await hybridActionItems.get(created.id, userB), undefined);
   assert.equal(await hybridActionItems.update(created.id, { title: 'stolen' }, userB), null);
+  const attemptedOwnershipChange = await hybridActionItems.update(created.id, { userId: userB } as any, userA);
+  assert.equal(attemptedOwnershipChange?.userId, userA);
   assert.equal(await hybridActionItems.delete(created.id, userB), false);
   assert((await hybridActionItems.get(created.id, userA))?.title === 'private task');
   await hybridActionItems.delete(created.id, userA);

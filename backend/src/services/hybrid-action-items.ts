@@ -110,9 +110,10 @@ class InMemoryActionItemsStore {
   async update(id: string, updates: Partial<ActionItem>, userId?: string): Promise<ActionItem | null> {
     const item = this.items.get(id);
     if (!item || (userId && item.userId !== userId)) return null;
+    const { id: _id, userId: _userId, createdAt: _createdAt, ...safeUpdates } = updates as any;
     const updated = { 
       ...item, 
-      ...updates, 
+      ...safeUpdates,
       updatedAt: new Date().toISOString() 
     };
     this.items.set(id, updated);

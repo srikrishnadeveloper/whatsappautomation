@@ -99,7 +99,8 @@ class InMemoryMessageStore {
   update(id: string, updates: Partial<StoredMessage>, userId?: string): StoredMessage | null {
     const message = this.messages.get(id);
     if (!message || (userId && message.user_id !== userId)) return null;
-    const updated = { ...message, ...updates };
+    const { id: _id, user_id: _userId, created_at: _createdAt, ...safeUpdates } = updates as any;
+    const updated = { ...message, ...safeUpdates };
     this.messages.set(id, updated);
     return updated;
   }
