@@ -54,7 +54,10 @@ router.post('/save-tokens', async (req: Request, res: Response) => {
     });
   } catch (err: any) {
     console.error('Save Gmail tokens error:', err.message);
-    res.status(500).json({ error: true, message: 'Failed to save Gmail tokens' });
+    res.status(500).json({
+      error: true,
+      message: err.message?.includes('ENCRYPTION_SECRET') ? err.message : 'Failed to save Gmail tokens'
+    });
   }
 });
 

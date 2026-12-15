@@ -8,6 +8,7 @@ import { getSupabaseClient, createAuthenticatedClient } from '../config/supabase
 import { classifyWithAI, classifyWithRules } from './ai-classifier';
 import log from './activity-log';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { encryptContent, decryptContent, isEncryptionEnabled } from './encryption';
 
 /**
  * Get the best available DB client.
@@ -23,6 +24,25 @@ function getDbClient(userToken?: string): SupabaseClient {
 
 const GMAIL_API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const ENCRYPTED_PREFIX = 'enc:';
+
+function encryptOAuthToken(value: string | null): string | null {
+  if (!value) return value;
+  const secret = process.env.ENCRYPTION_SECRET || '';
+  if (!isEncryptionEnabled() || secret.length < 32) {
+    throw new Error('ENCRYPTION_SECRET must be at least 32 characters before Gmail tokens can be stored');
+  }
+  return encryptContent(value);
+}
+
+function decryptOAuthToken(value: string | null): string | null {
+  if (!value) return value;
+  const decrypted = decryptContent(value);
+  if (decrypted.startsWith(ENCRYPTED_PREFIX) || decrypted === '[Encrypted — key mismatch]') {
+    throw new Error('Stored Gmail token cannot be decrypted. Check ENCRYPTION_SECRET.');
+  }
+  return decrypted;
+}
 
 // Google OAuth client credentials (set via env)
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
@@ -55,8 +75,8 @@ export async function saveGmailTokens(
 
   const { error } = await db.from('gmail_tokens').upsert({
     user_id: userId,
-    access_token: accessToken,
-    refresh_token: refreshToken,
+    access_token: encryptOAuthToken(accessToken),
+    refresh_token: encryptOAuthToken(refreshToken),
     token_expiry: tokenExpiry,
     scopes: 'https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.labels',
     google_email: googleEmail,
@@ -82,16 +102,19 @@ export async function getValidAccessToken(userId: string, userToken?: string): P
 
   if (error || !tokenRow) return null;
 
+  const accessToken = decryptOAuthToken(tokenRow.access_token);
+  const refreshToken = decryptOAuthToken(tokenRow.refresh_token);
+
   // Check if token is still valid (with 5 min buffer)
   if (tokenRow.token_expiry) {
     const expiry = new Date(tokenRow.token_expiry).getTime();
     if (Date.now() < expiry - 5 * 60 * 1000) {
-      return tokenRow.access_token;
+      return accessToken;
     }
   }
 
   // Try to refresh
-  if (tokenRow.refresh_token && GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
+  if (refreshToken && GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
     try {
       console.log('🔄 Gmail: attempting token refresh...');
       const res = await fetch(GOOGLE_TOKEN_URL, {
@@ -100,7 +123,7 @@ export async function getValidAccessToken(userId: string, userToken?: string): P
         body: new URLSearchParams({
           client_id: GOOGLE_CLIENT_ID,
           client_secret: GOOGLE_CLIENT_SECRET,
-          refresh_token: tokenRow.refresh_token,
+          refresh_token: refreshToken,
           grant_type: 'refresh_token',
         }),
       });
@@ -110,7 +133,7 @@ export async function getValidAccessToken(userId: string, userToken?: string): P
         await saveGmailTokens(
           userId,
           data.access_token,
-          tokenRow.refresh_token, // keep existing refresh token
+          refreshToken, // keep existing refresh token
           data.expires_in,
           tokenRow.google_email,
           userToken  // pass user JWT so RLS allows the update
@@ -126,7 +149,7 @@ export async function getValidAccessToken(userId: string, userToken?: string): P
     }
   } else {
     console.warn('⚠️ Gmail: cannot refresh — missing', 
-      !tokenRow.refresh_token ? 'refresh_token' : '',
+      !refreshToken ? 'refresh_token' : '',
       !GOOGLE_CLIENT_ID ? 'CLIENT_ID' : '',
       !GOOGLE_CLIENT_SECRET ? 'CLIENT_SECRET' : ''
     );
@@ -134,7 +157,7 @@ export async function getValidAccessToken(userId: string, userToken?: string): P
 
   // Return existing token as last resort (it might still work)
   console.warn('⚠️ Gmail: returning expired token as last resort');
-  return tokenRow.access_token;
+  return accessToken;
 }
 
 /**
