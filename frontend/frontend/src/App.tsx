@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { Navigate, BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
@@ -7,7 +7,6 @@ import { lazy, Suspense } from 'react'
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Connect = lazy(() => import('./pages/Connect'))
-const Tasks = lazy(() => import('./pages/Tasks'))
 const ActionItems = lazy(() => import('./pages/ActionItems'))
 const Search = lazy(() => import('./pages/Search'))
 const Analytics = lazy(() => import('./pages/Analytics'))
@@ -33,8 +32,8 @@ function App() {
             <Route index element={<Connect />} />
             <Route path="connect" element={<Connect />} />
             <Route path="dashboard" element={<Dashboard />} />
-            <Route path="tasks" element={<Tasks />} />
-            <Route path="actions" element={<ActionItems />} />
+            <Route path="tasks" element={<ActionItems />} />
+            <Route path="actions" element={<Navigate to="/tasks" replace />} />
             <Route path="search" element={<Search />} />
             <Route path="analytics" element={<Analytics />} />
             <Route path="gmail" element={<Dashboard />} />

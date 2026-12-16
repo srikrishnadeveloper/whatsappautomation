@@ -68,7 +68,7 @@ router.get('/timeline', async (req, res) => {
     messages
       .filter((m: any) => m.created_at >= daysAgo || m.timestamp >= daysAgo)
       .forEach((m: any) => {
-        const dateStr = m.created_at || m.timestamp;
+        const dateStr = m.timestamp || m.created_at;
         const date = dateStr.split('T')[0];
         if (!timeline[date]) {
           timeline[date] = { total: 0, work: 0, study: 0, ignore: 0 };

@@ -187,6 +187,11 @@ app.listen(PORT, async () => {
   log.success('Server Started', `API running at http://localhost:${PORT}`);
   log.info('Frontend URL', process.env.FRONTEND_URL || 'http://localhost:5173');
 
+  if (process.env.DEMO_BYPASS === '1' && process.env.NODE_ENV !== 'production') {
+    const { seedDemoData } = await import('./services/demo-seed');
+    await seedDemoData();
+  }
+
   const encryptionSecret = process.env.ENCRYPTION_SECRET || '';
   if (!encryptionSecret) {
     log.warning('Encryption Disabled', 'ENCRYPTION_SECRET is not set; WhatsApp, Gmail, memory, and chat data will be stored without field-level encryption');

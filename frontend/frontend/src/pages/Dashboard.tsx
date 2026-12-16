@@ -44,6 +44,7 @@ interface WAMessage {
   decision?: string
   priority?: string
   created_at: string
+  timestamp?: string
   message_type?: string
   metadata?: {
     suggestedTask?: string
@@ -180,7 +181,7 @@ function toInboxItem(msg: WAMessage): InboxItem {
     classification: msg.classification || null,
     decision:       msg.decision || null,
     priority:       msg.priority || null,
-    timestamp:      msg.created_at,
+    timestamp:      msg.timestamp || msg.created_at,
     isRead:         true,
     hasAttachments: mediaType === 'document',
     mediaType,
@@ -285,7 +286,7 @@ function ExpandedWA({ msg }: { msg: WAMessage }) {
       <div className="flex flex-wrap gap-2 text-xs text-[var(--text-muted)]">
         <span>From: {formatContact(msg.sender, msg.chat_name)}</span>
         <span>&middot;</span>
-        <span>{new Date(msg.created_at).toLocaleString()}</span>
+        <span>{new Date(msg.timestamp || msg.created_at).toLocaleString()}</span>
       </div>
       {/* Media / document card  — shown for all non-text messages */}
       {hasMedia ? (

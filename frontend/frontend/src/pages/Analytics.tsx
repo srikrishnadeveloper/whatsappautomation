@@ -78,7 +78,7 @@ export default function Analytics() {
         authFetch(`${API_BASE}/stats`),
         authFetch(`${API_BASE}/stats/timeline?days=${days}`),
         authFetch(`${API_BASE}/stats/top-senders?limit=8`),
-        authFetch(`${API_BASE}/action-items/stats`),
+        authFetch(`${API_BASE}/actions/stats`),
       ])
       if (!statsRes.ok) throw new Error(`Stats failed (${statsRes.status})`)
       const statsJson = await statsRes.json()
@@ -176,7 +176,7 @@ export default function Analytics() {
                 const other = point.total - point.work - point.study - point.ignore
                 const scale = 100 / maxTimelineTotal
                 return (
-                  <div key={point.date} className="flex-1 flex flex-col justify-end gap-px group relative" title={`${point.date}: ${point.total} messages`}>
+                  <div key={point.date} className="flex-1 h-full flex flex-col justify-end gap-px group relative" title={`${point.date}: ${point.total} messages`}>
                     {point.work > 0 && <div style={{ height: `${point.work * scale}%`, background: '#3b82f6' }} className="rounded-sm" />}
                     {point.study > 0 && <div style={{ height: `${point.study * scale}%`, background: '#8b5cf6' }} className="rounded-sm" />}
                     {other > 0 && <div style={{ height: `${other * scale}%`, background: '#10b981' }} className="rounded-sm" />}

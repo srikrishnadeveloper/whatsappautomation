@@ -211,8 +211,9 @@ VITE_API_URL=http://localhost:3001
 For screenshots, design review, or portfolio walkthroughs without Google/WhatsApp credentials, opt into the explicit local demo mode on both processes:
 
 ```bash
-# backend
-DEMO_BYPASS=1 npm run dev
+# backend — FRONTEND_URL must exactly match the frontend origin or the
+# browser's API calls fail CORS even though curl succeeds
+FRONTEND_URL=http://localhost:5173 DEMO_BYPASS=1 npm run dev
 
 # frontend/frontend, with VITE_DEMO_BYPASS=1 in .env
 npm run dev
