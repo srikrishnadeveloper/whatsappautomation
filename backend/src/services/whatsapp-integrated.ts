@@ -23,7 +23,7 @@ import pino from 'pino';
 import { updateWhatsAppState, getWhatsAppState } from '../routes/whatsapp';
 import { hybridMessageStore } from './hybrid-message-store';
 import { hybridActionItems } from './hybrid-action-items';
-import { classifyWithAI, initGemini, analyzeImageWithGemini, analyzeDocumentWithGemini } from './ai-classifier';
+import { classifyWithAI, initGemini, analyzeImageWithGemini, analyzeDocumentWithGemini, analyzeAudioWithGemini } from './ai-classifier';
 import { isSenderBlocked } from './privacy-settings';
 import { useSupabaseAuthState } from './supabase-auth-state';
 import { supabase } from '../config/supabase';
@@ -768,6 +768,7 @@ async function storeMessage(msg: proto.IWebMessageInfo): Promise<string | null> 
     // ── Image → Gemini Vision pipeline ────────────────────────────────────
     let imageAnalysis: Awaited<ReturnType<typeof analyzeImageWithGemini>> | null = null;
     let documentAnalysis: Awaited<ReturnType<typeof analyzeDocumentWithGemini>> | null = null;
+    let audioAnalysis: Awaited<ReturnType<typeof analyzeAudioWithGemini>> | null = null;
 
     if (isImage && whatsappSocket) {
       try {
@@ -886,6 +887,21 @@ async function storeMessage(msg: proto.IWebMessageInfo): Promise<string | null> 
               log.warning('📄 Document analysis failed', docAnalysisErr.message);
               // Keep the default content (document name placeholder)
             }
+          }
+
+          // ── Voice note → Gemini transcription pipeline ───────────────────
+          if (isAudio) {
+            try {
+              audioAnalysis = await analyzeAudioWithGemini(buf, mimeType);
+              if (audioAnalysis.transcript) {
+                content = audioAnalysis.combinedContent;
+                log.success('🎙️ Voice note transcribed',
+                  `transcript="${audioAnalysis.transcript.slice(0, 60)}"`);
+              }
+            } catch (audioAnalysisErr: any) {
+              log.warning('🎙️ Voice note transcription failed', audioAnalysisErr.message);
+              // Keep the default placeholder content — classification continues
+            }
           }        }
       } catch (mediaErr: any) {
         log.warning('📦 Media cache failed', mediaErr.message);
@@ -923,6 +939,16 @@ async function storeMessage(msg: proto.IWebMessageInfo): Promise<string | null> 
             extractedText:   imageAnalysis.extractedText,
             hasActionable:   imageAnalysis.hasActionableContent,
             mimeType:        imageAnalysis.mimeType,
+          }
+        } : {}),
+        // Voice note transcription data (present only for audio messages)
+        ...(audioAnalysis && audioAnalysis.transcript ? {
+          audioAnalysis: {
+            transcript:        audioAnalysis.transcript,
+            summary:           audioAnalysis.summary,
+            language:          audioAnalysis.language,
+            hasActionable:     audioAnalysis.hasActionableContent,
+            mimeType:          audioAnalysis.mimeType,
           }
         } : {}),
         // Document metadata (present only for document messages)

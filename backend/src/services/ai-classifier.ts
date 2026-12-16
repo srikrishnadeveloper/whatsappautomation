@@ -181,6 +181,132 @@ ${caption ? `\nCaption from sender: "${caption}"` : ''}`;
 }
 
 // ============================================
+// GEMINI AUDIO TRANSCRIPTION — voice notes
+// ============================================
+
+/** Result from transcribing a voice note with Gemini */
+export interface AudioAnalysisResult {
+  transcript: string;         // Spoken words, verbatim where possible
+  summary: string;            // 1-2 sentence summary
+  combinedContent: string;    // Combined text for classification/search
+  hasActionableContent: boolean;
+  suggestedCategory: string;
+  language: string;           // Detected language, e.g. "ta", "en", "ta+en"
+  mimeType: string;
+}
+
+/**
+ * Transcribe and analyze a voice note via Gemini's native audio support.
+ * WhatsApp voice notes are typically audio/ogg (opus); Gemini accepts ogg,
+ * mp3, wav, aac and flac inline. Long recordings are capped by size.
+ */
+export async function analyzeAudioWithGemini(
+  audioBuffer: Buffer,
+  mimeType: string = 'audio/ogg'
+): Promise<AudioAnalysisResult> {
+  // Gemini wants the bare mime type without codec parameters.
+  const cleanMime = (mimeType || 'audio/ogg').split(';')[0].trim() || 'audio/ogg';
+  const fallback: AudioAnalysisResult = {
+    transcript: '',
+    summary: 'Voice note received (transcription pending)',
+    combinedContent: '[Voice note - transcription unavailable]',
+    hasActionableContent: false,
+    suggestedCategory: 'casual',
+    language: 'unknown',
+    mimeType: cleanMime,
+  };
+
+  if (!visionModel) {
+    clog.logFallback('Vision model not initialized — skipping audio transcription');
+    return fallback;
+  }
+
+  // Skip very large audio (>15 MB — roughly 15+ minutes of opus voice)
+  if (audioBuffer.length > 15 * 1024 * 1024) {
+    log.info('🎙️ Voice note too large for transcription', `${(audioBuffer.length / 1024 / 1024).toFixed(1)} MB — skipping`);
+    return fallback;
+  }
+
+  const supported = ['audio/ogg', 'audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac', 'audio/flac', 'audio/mp4', 'audio/m4a', 'audio/x-m4a'];
+  if (!supported.includes(cleanMime)) {
+    log.info('🎙️ Unsupported audio type for transcription', cleanMime);
+    return fallback;
+  }
+
+  try {
+    const base64 = audioBuffer.toString('base64');
+    const audioPart = {
+      inlineData: {
+        data: base64,
+        mimeType: cleanMime,
+      },
+    } as any;
+
+    const prompt = `You are transcribing a voice note received in a WhatsApp chat. The audio may be in any language, including Tamil, English, or code-switched Tamil-English.
+
+Return ONLY valid JSON:
+{
+  "transcript": "Verbatim transcription of everything spoken. Preserve the original language(s) — write Tamil speech in Tamil script and English speech in Latin letters. Do not translate.",
+  "summary": "A 1-2 sentence summary of what the speaker wants or says, in English.",
+  "language": "primary language code, e.g. \"ta\", \"en\", \"ta+en\", \"hi\"",
+  "hasActionableContent": true or false,
+  "suggestedCategory": "work|study|personal|urgent|casual|spam"
+}
+
+Rules:
+- Transcribe exactly what is said; do not invent content
+- If parts are unintelligible, mark them as [unclear]
+- hasActionableContent = true if: tasks, deadlines, requests, meetings, instructions, important information
+- If the audio is silent or unintelligible, return an empty transcript`;
+
+    const result = await visionModel.generateContent([prompt, audioPart]);
+    const response = await result.response;
+    const text = response.text();
+
+    visionCallCount++;
+
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      log.warning('Gemini audio response unparseable', text.slice(0, 200));
+      return fallback;
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    const transcript: string = parsed.transcript || '';
+    const summary: string = parsed.summary || '';
+    const language: string = parsed.language || 'unknown';
+    const hasActionable: boolean = !!parsed.hasActionableContent;
+    const suggestedCat: string = parsed.suggestedCategory || 'casual';
+
+    if (!transcript.trim()) {
+      return { ...fallback, summary: summary || fallback.summary };
+    }
+
+    const parts: string[] = [];
+    parts.push(`Voice note transcript: ${transcript}`);
+    if (summary) parts.push(`Summary: ${summary}`);
+    const combinedContent = parts.join('\n');
+
+    log.success('🎙️ Voice note transcribed',
+      `lang=${language} | len=${transcript.length} | actionable=${hasActionable} [vision #${visionCallCount}]`);
+
+    return {
+      transcript,
+      summary,
+      combinedContent,
+      hasActionableContent: hasActionable,
+      suggestedCategory: suggestedCat,
+      language,
+      mimeType: cleanMime,
+    };
+  } catch (error: any) {
+    clog.logPipelineError('Gemini Audio', error.message);
+    log.warning('🎙️ Voice note transcription failed', error.message);
+    return fallback;
+  }
+}
+
+// ============================================
 // GEMINI DOCUMENT ANALYSIS — PDF / text docs
 // ============================================
 
