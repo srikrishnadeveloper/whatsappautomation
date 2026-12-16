@@ -188,6 +188,18 @@ export default function Analytics() {
                 )
               })}
             </div>
+            {/* x-axis date labels — sparse enough to stay readable at 30 bars */}
+            <div className="flex gap-1 mt-1">
+              {timeline.map((point, i) => {
+                const step = days <= 7 ? 1 : days <= 14 ? 2 : 5
+                const show = i % step === 0 || i === timeline.length - 1
+                return (
+                  <div key={point.date} className="flex-1 text-center text-[9px] text-[var(--text-muted)] leading-none">
+                    {show ? `${Number(point.date.slice(8))}/${Number(point.date.slice(5, 7))}` : ''}
+                  </div>
+                )
+              })}
+            </div>
             <div className="flex gap-4 mt-2 text-[10px] text-[var(--text-muted)]">
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm" style={{ background: '#3b82f6' }} /> Work</span>
               <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm" style={{ background: '#8b5cf6' }} /> Study</span>

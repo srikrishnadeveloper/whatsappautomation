@@ -79,14 +79,22 @@ router.get('/timeline', async (req, res) => {
         if (m.classification === 'ignore') timeline[date].ignore++;
       });
 
+    // Return a continuous day series across the whole requested range.
+    // Days without messages must be present as zero bars: omitting them
+    // visually compresses the axis and makes sparse activity look consecutive.
+    // Keys use the same UTC-date derivation as the grouping above.
+    const span = Math.max(1, Math.min(90, Number(days) || 7));
+    const series: Array<{ date: string; total: number; work: number; study: number; ignore: number }> = [];
+    const todayUtc = new Date().toISOString().split('T')[0];
+    const end = new Date(`${todayUtc}T00:00:00.000Z`).getTime();
+    for (let i = span - 1; i >= 0; i--) {
+      const key = new Date(end - i * 86400000).toISOString().split('T')[0];
+      series.push({ date: key, ...(timeline[key] || { total: 0, work: 0, study: 0, ignore: 0 }) });
+    }
+
     res.json({
       success: true,
-      data: Object.entries(timeline)
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([date, counts]) => ({
-          date,
-          ...counts
-        })),
+      data: series,
       storage: hybridMessageStore.getStorageType()
     });
   } catch (error: any) {
