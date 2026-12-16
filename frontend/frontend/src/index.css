@@ -210,7 +210,7 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Focus States */
 *:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-primary);
   outline-offset: 1px;
 }
 
@@ -255,19 +255,19 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 14px;
   color: var(--text-primary);
   background: var(--bg-primary);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--border-medium);
   border-radius: 4px;
   transition: border-color var(--transition-fast);
 }
 
 .notion-input:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-muted);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-light);
 }
 
 .notion-input::placeholder {
-  color: var(--text-placeholder);
+  color: var(--text-muted);
 }
 
 .notion-checkbox {
@@ -288,8 +288,8 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .notion-checkbox.checked {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
 }
 
 .notion-row {

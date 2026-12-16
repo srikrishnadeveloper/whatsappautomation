@@ -412,7 +412,7 @@ export default function ActionItems() {
                 'inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors',
                 active
                   ? 'border-indigo-400 bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400'
-                  : 'border-[var(--border-color)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]'
+                  : 'border-[var(--border-medium)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]'
               )}>
                 <button onClick={() => applySavedSearch(sv)} className="font-medium">{sv.name}</button>
                 <button onClick={() => deleteSavedSearch(sv.name)} className="opacity-60 hover:opacity-100" aria-label={`Delete saved search ${sv.name}`}>&times;</button>
@@ -421,7 +421,7 @@ export default function ActionItems() {
           })}
           <button
             onClick={saveCurrentSearch}
-            className="text-xs px-2 py-1 rounded-full border border-dashed border-[var(--border-color)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+            className="text-xs px-2 py-1 rounded-full border border-dashed border-[var(--border-medium)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
           >
             + Save current
           </button>
@@ -516,7 +516,7 @@ export default function ActionItems() {
 
       {/* Bulk action bar */}
       {selectMode && selectedIds.size > 0 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-4 py-2 rounded-lg shadow-lg border border-[var(--border-color)] bg-[var(--bg-primary)]">
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-4 py-2 rounded-lg shadow-lg border border-[var(--border-medium)] bg-[var(--bg-primary)]">
           <span className="text-sm text-[var(--text-primary)]">{selectedIds.size} selected</span>
           <button onClick={bulkComplete} disabled={bulkBusy} className="notion-btn text-sm flex items-center gap-1">
             {bulkBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
@@ -533,7 +533,7 @@ export default function ActionItems() {
       {/* Add Modal */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
-          <div className="bg-[var(--bg-primary)] border border-[var(--border-color)] rounded-lg shadow-lg w-full max-w-md mx-4">
+          <div className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-full max-w-md mx-4">
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--divider)]">
               <h3 className="font-medium text-[var(--text-primary)]">New Action Item</h3>
               <button onClick={() => setShowAddModal(false)} className="p-1 hover:bg-[var(--bg-hover)] rounded">

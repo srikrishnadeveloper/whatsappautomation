@@ -41,7 +41,7 @@ export default function Login() {
         <button
           onClick={handleGoogleLogin}
           disabled={isGoogleLoading}
-          className="w-full py-3 px-4 bg-white dark:bg-gray-800 border border-[var(--border-color)] rounded-lg font-medium text-sm hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 flex items-center justify-center gap-3 transition-colors shadow-sm"
+          className="w-full py-3 px-4 bg-white dark:bg-gray-800 border border-[var(--border-medium)] rounded-lg font-medium text-sm hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 flex items-center justify-center gap-3 transition-colors shadow-sm"
         >
           {isGoogleLoading ? (
             <Loader2 className="w-4 h-4 animate-spin" />
