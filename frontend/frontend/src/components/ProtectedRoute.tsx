@@ -32,6 +32,8 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
     );
   }
 
+  if (import.meta.env.VITE_DEMO_BYPASS === '1') return <>{children}</>;
+
   // Redirect to login if not authenticated
   if (!user) {
     // Save the attempted location so we can redirect after login

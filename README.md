@@ -206,6 +206,19 @@ VITE_SUPABASE_ANON_KEY=your_anon_key
 VITE_API_URL=http://localhost:3001
 ```
 
+### Credential-free local UI demo
+
+For screenshots, design review, or portfolio walkthroughs without Google/WhatsApp credentials, opt into the explicit local demo mode on both processes:
+
+```bash
+# backend
+DEMO_BYPASS=1 npm run dev
+
+# frontend/frontend, with VITE_DEMO_BYPASS=1 in .env
+npm run dev
+```
+
+The backend then authenticates requests as a non-sensitive `demo-user` and serves the existing in-memory mock message data. This bypass is only for local review; never enable `DEMO_BYPASS` or `VITE_DEMO_BYPASS` in production.
 
 ### Optional: JOS wiki export
 

@@ -42,6 +42,12 @@ export function extractToken(req: Request): string | null {
  * Sets req.userId and req.user on success
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  if (process.env.DEMO_BYPASS === '1') {
+    req.userId = 'demo-user';
+    req.user = { id: 'demo-user', email: 'demo@mindline.local', fullName: 'Demo User' };
+    next();
+    return;
+  }
   if (!hasSupabaseCredentials()) {
     res.status(503).json({ error: true, message: 'Auth service not configured' });
     return;
