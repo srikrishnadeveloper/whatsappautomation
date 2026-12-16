@@ -926,7 +926,7 @@ function searchByKeywords(keywords: string[], messages: MessageData[], limit = 3
 // The candidate list is ordered oldest→newest for the AI prompt and padded
 // with recent-but-unmatched messages; neither property is acceptable when the
 // list itself is presented to the user as "relevant messages".
-function rankForFallback(keywords: string[], messages: MessageData[]): MessageData[] {
+export function rankForFallback(keywords: string[], messages: MessageData[]): MessageData[] {
   const scored: Array<{ msg: MessageData; hits: number }> = [];
   for (const m of messages) {
     const blob = [
