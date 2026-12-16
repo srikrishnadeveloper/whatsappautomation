@@ -86,6 +86,9 @@
 - Custom-designed checkboxes for satisfying completions
 - Convert action items to tasks via a clean modal
 - Due date tracking and display
+- **Tags & filtering** — editable tags per task with one-click tag filtering
+- **Calendar view** — tasks organized by due date
+- **Exports** — CSV, JSON, and `.ics` calendar-file export; saved searches
 
 ### 🔍 AI Search & Discovery
 - **Natural language semantic search** across all messages
@@ -120,12 +123,13 @@
 
 | Page | Route | Description |
 |:-----|:------|:------------|
-| **Dashboard** | `/dashboard` | Stat cards, recent tasks, classification breakdown, quick actions |
-| **Messages** | `/messages` | Searchable message list with category/priority/decision filters |
-| **Action Items** | `/action-items` | Extracted tasks with confidence scores and convert-to-task flow |
-| **Tasks** | `/tasks` | Full task board with Today/Upcoming/Later sections |
-| **Connect** | `/connect` | WhatsApp QR scanner, connection status, live activity log |
-| **Settings** | `/settings` | System status, user preferences, account info, danger zone |
+| **Connect** | `/connect` | WhatsApp QR pairing, connection status, live activity log |
+| **Dashboard** | `/dashboard` | Message inbox with search, filters, and Gmail sync |
+| **Tasks** | `/tasks` | Action items board: priorities, tags, due dates, calendar view, bulk actions, CSV/JSON/.ics export |
+| **Search** | `/search` | AI-powered natural-language search across messages and tasks |
+| **Analytics** | `/analytics` | Message volume, classification breakdown, top senders, completion rates |
+| **Digest** | `/digest` | Daily summary: narrative, highlights, stats, 7-day activity strip |
+| **Settings** | `/settings` | Privacy controls, wiki export, system status, account info |
 | **Login** | `/login` | Email/password authentication |
 | **Register** | `/register` | Account creation with validation |
 
