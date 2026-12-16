@@ -83,7 +83,8 @@ export default function ActionItems() {
     description: '',
     priority: 'medium' as const,
     category: 'other' as const,
-    dueDate: ''
+    dueDate: '',
+    tags: ''
   })
 
   const fetchItems = useCallback(async () => {
@@ -180,13 +181,16 @@ export default function ActionItems() {
       const res = await authFetch(`${API_BASE}/actions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newItem)
+        body: JSON.stringify({
+          ...newItem,
+          tags: newItem.tags.split(',').map((t: string) => t.trim()).filter(Boolean).slice(0, 12),
+        })
       })
       if (res.ok) {
         const json = await res.json()
         setItems(prev => [json.data, ...prev])
         setShowAddModal(false)
-        setNewItem({ title: '', description: '', priority: 'medium', category: 'other', dueDate: '' })
+        setNewItem({ title: '', description: '', priority: 'medium', category: 'other', dueDate: '', tags: '' })
         fetchStats()
       }
     } catch (err) {
@@ -240,6 +244,22 @@ export default function ActionItems() {
       exitSelectMode()
     } finally {
       setBulkBusy(false)
+    }
+  }
+
+  const editTags = async (item: ActionItem, tags: string[]) => {
+    try {
+      const res = await authFetch(`${API_BASE}/actions/${item.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tags })
+      })
+      if (res.ok) {
+        const json = await res.json()
+        setItems(prev => prev.map(i => i.id === item.id ? json.data : i))
+      }
+    } catch (err) {
+      console.error('Failed to update tags:', err)
     }
   }
 
@@ -399,6 +419,7 @@ export default function ActionItems() {
                     selectMode={selectMode}
                     selected={selectedIds.has(item.id)}
                     onToggleSelect={() => toggleSelect(item.id)}
+                    onEditTags={(tags) => editTags(item, tags)}
                   />
                 ))}
               </div>
@@ -492,6 +513,16 @@ export default function ActionItems() {
                   className="notion-input w-full"
                 />
               </div>
+              <div>
+                <label className="block text-xs text-[var(--text-muted)] mb-1">Tags</label>
+                <input
+                  type="text"
+                  placeholder="Comma-separated, e.g. college, urgent, amma"
+                  value={newItem.tags}
+                  onChange={(e) => setNewItem({ ...newItem, tags: e.target.value })}
+                  className="notion-input w-full"
+                />
+              </div>
             </div>
             <div className="flex justify-end gap-2 px-4 py-3 border-t border-[var(--divider)]">
               <button onClick={() => setShowAddModal(false)} className="notion-btn">
@@ -518,6 +549,7 @@ function ActionItemRow({
   selectMode = false,
   selected = false,
   onToggleSelect,
+  onEditTags,
 }: {
   item: ActionItem
   expanded: boolean
@@ -527,6 +559,7 @@ function ActionItemRow({
   selectMode?: boolean
   selected?: boolean
   onToggleSelect?: () => void
+  onEditTags?: (tags: string[]) => void
 }) {
   const isCompleted = item.status === 'completed'
   const overdue = isOverdue(item.dueDate) && !isCompleted
@@ -572,6 +605,11 @@ function ActionItemRow({
             {formatDueDate(item.dueDate)}
           </span>
         )}
+        {item.tags?.slice(0, 3).map(tag => (
+          <span key={tag} className="hidden md:inline px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-medium">
+            #{tag}
+          </span>
+        ))}
         {item.sender && (
           <span className="hidden sm:block max-w-[100px] truncate">
             {item.sender}
@@ -601,6 +639,24 @@ function ActionItemRow({
           )}
           {item.sender && (
             <p>From: {item.sender} {item.chatName && item.chatName !== item.sender && `in ${item.chatName}`}</p>
+          )}
+          {onEditTags && (
+            <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+              {(item.tags || []).map(tag => (
+                <span key={tag} className="px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-medium">
+                  #{tag}
+                </span>
+              ))}
+              <button
+                onClick={() => {
+                  const input = prompt('Edit tags (comma-separated)', (item.tags || []).join(', '))
+                  if (input !== null) onEditTags(input.split(',').map(t => t.trim()).filter(Boolean).slice(0, 12))
+                }}
+                className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] underline underline-offset-2"
+              >
+                Edit tags
+              </button>
+            </div>
           )}
         </div>
       )}
