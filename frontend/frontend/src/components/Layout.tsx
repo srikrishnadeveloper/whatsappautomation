@@ -51,6 +51,34 @@ export default function Layout() {
     if (user) startDeadlineReminders()
   }, [user])
 
+  // Keyboard shortcuts — power-user navigation. Ignored while typing in
+  // inputs/textareas or with modifier keys held.
+  useEffect(() => {
+    const shortcuts: Record<string, string> = {
+      'i': '/dashboard',
+      't': '/tasks',
+      'a': '/analytics',
+      'c': '/search',
+      's': '/settings',
+      'w': '/',
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target as HTMLElement
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable) {
+        // '/' inside non-input contexts focuses search; inside inputs let them type
+        return
+      }
+      const dest = shortcuts[e.key.toLowerCase()]
+      if (dest) {
+        e.preventDefault()
+        navigate(dest)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navigate])
+
   const handleLogout = async () => {
     await logout()
     navigate('/login')
