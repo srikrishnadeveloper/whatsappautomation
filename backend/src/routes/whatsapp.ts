@@ -9,13 +9,14 @@ import { EventEmitter } from 'events';
 import { subscribeToLogs, unsubscribeFromLogs } from '../services/console-logger';
 import { getMediaFromCache, redownloadMedia } from '../services/whatsapp-integrated';
 
+import { isDemoMode } from '../utils/demo-mode';
 const router = Router();
 
 // A WhatsApp session contains private messages, media, phone-number identity,
 // logs, and control of the linked device. In this single-owner deployment only
 // the authenticated owner may inspect or control it once ownership exists.
 router.use((req: Request, res: Response, next) => {
-  if (process.env.DEMO_BYPASS === '1') return next();
+  if (isDemoMode()) return next();
   const owner = getSessionOwnerFn ? getSessionOwnerFn() : null;
   if (owner && owner !== req.userId) {
     return res.status(423).json({
@@ -134,13 +135,13 @@ function demoWhatsAppState(): WhatsAppState {
 router.get('/status', (req: Request, res: Response) => {
   res.json({
     success: true,
-    data: process.env.DEMO_BYPASS === '1' ? demoWhatsAppState() : whatsappState
+    data: isDemoMode() ? demoWhatsAppState() : whatsappState
   });
 });
 
 // POST /api/whatsapp/start - Start WhatsApp (trigger connection)
 router.post('/start', async (req: Request, res: Response) => {
-  if (process.env.DEMO_BYPASS === '1') {
+  if (isDemoMode()) {
     return res.json({ success: true, message: 'Demo WhatsApp session is already connected', data: demoWhatsAppState() });
   }
 
@@ -347,7 +348,7 @@ router.get('/events', (req: Request, res: Response) => {
   res.setHeader('X-Accel-Buffering', 'no');
 
   // Send initial state
-  res.write(`data: ${JSON.stringify(process.env.DEMO_BYPASS === '1' ? demoWhatsAppState() : whatsappState)}\n\n`);
+  res.write(`data: ${JSON.stringify(isDemoMode() ? demoWhatsAppState() : whatsappState)}\n\n`);
 
   // Add to clients
   sseClients.add(res);
@@ -422,7 +423,7 @@ function createDemoPdf(): Buffer {
 }
 
 function getDemoMedia(messageKey: string) {
-  if (process.env.DEMO_BYPASS !== '1') return null;
+  if (!isDemoMode()) return null;
   if (messageKey === 'demo-wa-ride-audio') {
     const buffer = createDemoWav();
     return { buffer, mimeType: 'audio/wav', fileName: 'weekend-ride-voice-note.wav', size: buffer.length };

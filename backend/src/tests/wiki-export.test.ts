@@ -493,20 +493,31 @@ test('chat streaming aborts on response close rather than request completion', (
   assert.equal(source.includes("req.on('close', () => abortCtrl.abort())"), false);
 });
 
+test('demo mode is centralized behind the production guard', () => {
+  const helper = readFileSync(path.resolve(__dirname, '..', '..', 'src/utils/demo-mode.ts'), 'utf8');
+  assert.match(helper, /NODE_ENV !== 'production'/);
+  // No route/service may check DEMO_BYPASS directly — a stray env var in a
+  // production deployment must never weaken auth or ownership locks.
+  for (const rel of ['src/routes/whatsapp.ts', 'src/routes/logs.ts', 'src/routes/gmail.ts', 'src/services/hybrid-message-store.ts', 'src/services/hybrid-action-items.ts', 'src/services/demo-data.ts', 'src/index.ts', 'src/middleware/auth-supabase.ts']) {
+    const source = readFileSync(path.resolve(__dirname, '..', '..', rel), 'utf8');
+    assert.equal(source.includes("process.env.DEMO_BYPASS"), false, `${rel} must use isDemoMode()`);
+  }
+});
+
 test('explicit demo mode isolates stores and disables real connector startup', () => {
   const messages = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/hybrid-message-store.ts'), 'utf8');
   const actions = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/hybrid-action-items.ts'), 'utf8');
   const index = readFileSync(path.resolve(__dirname, '..', '..', 'src/index.ts'), 'utf8');
   const demo = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/demo-data.ts'), 'utf8');
-  assert.match(messages, /DEMO_BYPASS === '1'[\s\S]*?isolated in-memory messages/);
-  assert.match(actions, /DEMO_BYPASS === '1'[\s\S]*?isolated in-memory action items/);
+  assert.match(messages, /isDemoMode\(\)[\s\S]*?isolated in-memory messages/);
+  assert.match(actions, /isDemoMode\(\)[\s\S]*?isolated in-memory action items/);
   assert.match(index, /real WhatsApp auto-connect is disabled/);
   assert.match(demo, /credential-free local review/);
 });
 
 test('demo cors allows loopback dev ports without weakening production vercel rules', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/index.ts'), 'utf8');
-  assert.match(source, /DEMO_BYPASS === '1'[\s\S]*?url\.hostname === 'localhost'/);
+  assert.match(source, /isDemoMode\(\)[\s\S]*?url\.hostname === 'localhost'/);
   assert.match(source, /host\.endsWith\('\.vercel\.app'\)[\s\S]*?startsWith\('whatsappautomation-'\)/);
 });
 
@@ -531,11 +542,11 @@ test('explicit demo media fixtures remain local deterministic review artifacts',
   assert.match(source, /Demo mode serves tiny deterministic local fixtures/);
   assert.match(source, /demo-wa-ride-audio/);
   assert.match(source, /demo-wa-retro-doc/);
-  assert.match(source, /process\.env\.DEMO_BYPASS !== '1'[\s\S]*?return null/);
+  assert.match(source, /!isDemoMode\(\)[\s\S]*?return null/);
 });
 
 test('explicit demo mode can read non-sensitive seeded activity logs', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/logs.ts'), 'utf8');
-  assert.match(source, /DEMO_BYPASS === '1'[\s\S]*?return next\(\)/);
+  assert.match(source, /isDemoMode\(\)[\s\S]*?return next\(\)/);
   assert.match(source, /Activity logs are available only to the WhatsApp session owner/);
 });

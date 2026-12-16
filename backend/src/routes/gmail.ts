@@ -14,6 +14,7 @@ import {
   disconnectGmail,
   getGmailProfile,
 } from '../services/gmail-service';
+import { isDemoMode } from '../utils/demo-mode';
 import { triggerUserSync } from '../services/gmail-auto-sync';
 import { getDemoGmailMessages } from '../services/demo-data';
 
@@ -99,7 +100,7 @@ router.post('/sync', async (req: Request, res: Response) => {
     const userId = req.userId!;
     const maxMessages = boundedInt(req.body.maxMessages, 25, 1, 100);
 
-    if (process.env.DEMO_BYPASS === '1') {
+    if (isDemoMode()) {
       return res.json({
         success: true,
         data: { synced: 0, total: getDemoGmailMessages().length, demo: true, message: 'Demo Gmail dataset is already current' },
@@ -141,7 +142,7 @@ router.get('/messages', async (req: Request, res: Response) => {
       return res.status(400).json({ error: true, message: 'Query filters must be scalar strings' });
     }
 
-    if (process.env.DEMO_BYPASS === '1') {
+    if (isDemoMode()) {
       let rows = getDemoGmailMessages();
       if (classification) rows = rows.filter(message => message.classification === classification);
       if (decision) rows = rows.filter(message => message.decision === decision);
@@ -187,7 +188,7 @@ router.get('/messages', async (req: Request, res: Response) => {
 router.get('/stats', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
-    const stats = process.env.DEMO_BYPASS === '1'
+    const stats = isDemoMode()
       ? demoGmailStats()
       : await getGmailStats(userId, req.supabaseToken);
 
@@ -203,7 +204,7 @@ router.get('/stats', async (req: Request, res: Response) => {
 router.get('/status', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
-    const status = process.env.DEMO_BYPASS === '1'
+    const status = isDemoMode()
       ? {
           connected: true,
           email: 'demo@mindline.local',
@@ -240,7 +241,7 @@ router.post('/check-new', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
     // Light sync — only 10 messages
-    if (process.env.DEMO_BYPASS === '1') {
+    if (isDemoMode()) {
       return res.json({ success: true, data: { newMessages: 0, total: getDemoGmailMessages().length, demo: true } });
     }
     const result = await triggerUserSync(userId, req.supabaseToken);

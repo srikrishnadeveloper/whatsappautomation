@@ -7,6 +7,7 @@ import { Request, Response, NextFunction } from 'express';
 import { getSupabaseClient, hasSupabaseCredentials } from '../config/supabase';
 
 // Extend Express Request type
+import { isDemoMode } from '../utils/demo-mode';
 declare global {
   namespace Express {
     interface Request {
@@ -44,7 +45,7 @@ export function extractToken(req: Request): string | null {
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   // Demo bypass is for local UI review only. Refuse to honor it in production
   // so a misconfigured deployment can never expose the API unauthenticated.
-  if (process.env.DEMO_BYPASS === '1' && process.env.NODE_ENV !== 'production') {
+  if (isDemoMode()) {
     req.userId = 'demo-user';
     req.user = { id: 'demo-user', email: 'demo@mindline.local', fullName: 'Demo User' };
     next();

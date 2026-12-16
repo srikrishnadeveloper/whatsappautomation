@@ -8,6 +8,7 @@ import { hasSupabaseCredentials } from '../config/supabase';
 import { encryptContent, decryptContent, isEncryptionEnabled } from './encryption';
 import { PendingWriteQueue, PendingWrite } from './pending-writes';
 
+import { isDemoMode } from '../utils/demo-mode';
 const messageWriteQueue = new PendingWriteQueue('pending-message-writes.json', 'message');
 
 // Use a distinctive wrapper key: user-influenced metadata may itself contain
@@ -269,7 +270,7 @@ class HybridMessageStore {
     if (this.initialized) return;
     this.initialized = true;
 
-    if (process.env.DEMO_BYPASS === '1') {
+    if (isDemoMode()) {
       console.log('📦 Hybrid Store: Using isolated in-memory messages for demo mode');
       this.useSupabase = false;
       return;

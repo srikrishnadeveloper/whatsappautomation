@@ -7,13 +7,14 @@ import { Router, Request, Response } from 'express';
 import { getRecentLogs, addLogClient, removeLogClient, clearLogs, addLog } from '../services/activity-log';
 import { getSessionOwner } from '../services/whatsapp-integrated';
 
+import { isDemoMode } from '../utils/demo-mode';
 const router = Router();
 
 // Activity logs include private message previews, AI queries, memory writes,
 // media events, and operational details. They are diagnostics for the single
 // WhatsApp session owner, not a per-user activity feed for every account.
 router.use((req: Request, res: Response, next) => {
-  if (process.env.DEMO_BYPASS === '1') return next();
+  if (isDemoMode()) return next();
   const owner = getSessionOwner();
   if (!owner || owner !== req.userId) {
     return res.status(403).json({

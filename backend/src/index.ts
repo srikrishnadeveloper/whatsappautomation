@@ -12,6 +12,7 @@ import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
+import { isDemoMode } from './utils/demo-mode';
 
 // Load environment variables from backend .env only
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -79,7 +80,7 @@ app.use(cors({
     // Credential-free demo mode is loopback-only in practice. Allow any local
     // loopback dev-server port so POST/SSE browser requests are not dependent
     // on the exact Vite port that happened to be free.
-    if (process.env.DEMO_BYPASS === '1') {
+    if (isDemoMode()) {
       try {
         const url = new URL(origin);
         if (url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')) {
@@ -242,7 +243,7 @@ app.listen(PORT, async () => {
   console.log('  GET  /api/gmail/*      - Gmail integration (auth)');
   console.log('');
 
-  if (process.env.DEMO_BYPASS === '1') {
+  if (isDemoMode()) {
     await seedDemoData();
   }
 
@@ -259,7 +260,7 @@ app.listen(PORT, async () => {
   }
 
   // Auto-start WhatsApp if enabled
-  if (process.env.DEMO_BYPASS === '1') {
+  if (isDemoMode()) {
     log.info('WhatsApp Demo Mode', 'Using seeded local demo data; real WhatsApp auto-connect is disabled');
   } else if (AUTO_START_WHATSAPP) {
     const owner = getSessionOwner();
@@ -279,7 +280,7 @@ app.listen(PORT, async () => {
   }
 
   // Start Gmail auto-sync scheduler
-  if (process.env.DEMO_BYPASS !== '1') {
+  if (!isDemoMode()) {
     startGmailAutoSync();
   }
 });

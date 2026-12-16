@@ -10,6 +10,7 @@ import { hybridMessageStore } from './hybrid-message-store';
 import { hybridActionItems } from './hybrid-action-items';
 import log from './activity-log';
 
+import { isDemoMode } from '../utils/demo-mode';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function daysAgo(days: number, hour = 10, minute = 0): string {
@@ -76,7 +77,7 @@ export function getDemoGmailMessages() {
 }
 
 export async function seedDemoData(userId = 'demo-user'): Promise<boolean> {
-  if (process.env.DEMO_BYPASS !== '1') return false;
+  if (!isDemoMode()) return false;
 
   const existing = await hybridMessageStore.getAll({ limit: 1, userId });
   if (existing.total > 0) return false;

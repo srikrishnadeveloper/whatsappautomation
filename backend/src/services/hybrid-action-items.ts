@@ -6,6 +6,7 @@
 import { hasSupabaseCredentials } from '../config/supabase';
 import { PendingWriteQueue, PendingWrite } from './pending-writes';
 
+import { isDemoMode } from '../utils/demo-mode';
 const actionItemWriteQueue = new PendingWriteQueue('pending-actionitem-writes.json', 'action-item');
 
 export interface ActionItem {
@@ -218,7 +219,7 @@ class HybridActionItemsStore {
     if (this.initialized) return;
     this.initialized = true;
 
-    if (process.env.DEMO_BYPASS === '1') {
+    if (isDemoMode()) {
       console.log('📦 Hybrid Store: Using isolated in-memory action items for demo mode');
       this.useSupabase = false;
       return;
