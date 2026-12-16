@@ -15,7 +15,7 @@ import clsx from 'clsx'
 import { API_BASE, authFetch } from '../services/api'
 import { connectAuthSSE } from '../services/authSSE'
 import { downloadIcs } from '../utils/ics'
-import { localDateString } from '../utils/dates'
+import { localDateString, parseLocalDate } from '../utils/dates'
 
 interface ActionItem {
   id: string
@@ -60,7 +60,7 @@ function formatDueDate(dueDate: string | null): string {
   
   if (dueDate === today) return 'Today'
   if (dueDate === tomorrow) return 'Tomorrow'
-  return new Date(dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return parseLocalDate(dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
 function isOverdue(dueDate: string | null): boolean {
