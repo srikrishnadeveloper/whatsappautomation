@@ -179,6 +179,7 @@ class SupabaseActionItemsService extends EventEmitter {
     priority?: string;
     category?: string;
     search?: string;
+    tag?: string;
     dueBefore?: string;
     dueAfter?: string;
     limit?: number;
@@ -200,8 +201,9 @@ class SupabaseActionItemsService extends EventEmitter {
     // Encrypted original-message/description fields cannot be searched by
     // PostgREST. For search requests, scan a bounded recent window after
     // applying structured filters, decrypt in memory, and paginate the matches.
-    if (filters?.search) {
-      const search = filters.search.toLowerCase();
+    if (filters?.search || filters?.tag) {
+      const search = (filters?.search || '').toLowerCase();
+      const tag = (filters?.tag || '').toLowerCase();
       let scanQuery = this.getDb(filters?.jwt)
         .from('action_items')
         .select('*')
@@ -220,12 +222,16 @@ class SupabaseActionItemsService extends EventEmitter {
 
       const matches = (scanRows || [])
         .map(row => this.rowToActionItem(row))
-        .filter(item =>
-          item.title.toLowerCase().includes(search) ||
-          item.sender.toLowerCase().includes(search) ||
-          (item.description || '').toLowerCase().includes(search) ||
-          item.originalMessage.toLowerCase().includes(search)
-        );
+        .filter(item => {
+          if (tag && !(Array.isArray(item.tags) && item.tags.some(t => typeof t === 'string' && t.toLowerCase() === tag))) return false;
+          if (!search) return true;
+          return (
+            item.title.toLowerCase().includes(search) ||
+            item.sender.toLowerCase().includes(search) ||
+            (item.description || '').toLowerCase().includes(search) ||
+            item.originalMessage.toLowerCase().includes(search)
+          );
+        });
 
       return {
         data: matches.slice(offset, offset + limit),

@@ -97,6 +97,12 @@ class InMemoryActionItemsStore {
       const tag = filters.tag.toLowerCase();
       items = items.filter(i => Array.isArray(i.tags) && i.tags.some(t => typeof t === 'string' && t.toLowerCase() === tag));
     }
+    if (filters?.dueBefore) {
+      items = items.filter(i => i.dueDate && i.dueDate <= (filters.dueBefore as string));
+    }
+    if (filters?.dueAfter) {
+      items = items.filter(i => i.dueDate && i.dueDate >= (filters.dueAfter as string));
+    }
     if (filters?.search) {
       const search = filters.search.toLowerCase();
       items = items.filter(i => 
