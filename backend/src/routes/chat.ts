@@ -38,6 +38,15 @@ import { hybridActionItems } from '../services/hybrid-action-items';
 import { filterPrivateMessages } from '../services/privacy-filter';
 import log from '../services/activity-log';
 
+/** Access-control failures are client errors, not server faults: a blanket 500
+ * both misleads monitoring and implies the server is broken when it is
+ * correctly refusing a forged or stale session id. */
+function sendChatError(res: Response, error: any, logMessage: string): void {
+  const denied = typeof error?.message === 'string' && error.message.startsWith('Access denied');
+  if (!denied) log.error(logMessage, error?.message);
+  res.status(denied ? 403 : 500).json({ success: false, error: error?.message ?? 'Unknown error' });
+}
+
 const router = Router();
 
 const boundedString = (value: unknown, maxLength = 1000): value is string =>
@@ -225,7 +234,7 @@ router.get('/models', async (req: Request, res: Response) => {
       },
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
@@ -254,7 +263,7 @@ router.put('/model', async (req: Request, res: Response) => {
     log.info('Model changed', `User ${userId} → ${modelId}`);
     res.json({ success: true, data: { modelId } });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
@@ -360,7 +369,7 @@ router.post('/', async (req: Request, res: Response) => {
     res.json({ success: true, data: chatResponse });
   } catch (error: any) {
     log.error('AI Chat error', error.message);
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
@@ -469,7 +478,7 @@ router.post('/stream', async (req: Request, res: Response) => {
   } catch (error: any) {
     log.error('AI Chat stream error', error.message);
     if (!res.headersSent) {
-      res.status(500).json({ success: false, error: error.message });
+      sendChatError(res, error, 'Chat route error');
     } else {
       res.write(`data: ${JSON.stringify({ done: true, error: error.message })}\n\n`);
       res.end();
@@ -487,7 +496,7 @@ router.get('/sessions', async (req: Request, res: Response) => {
     const sessions = await listSessionsFromDb(userId);
     res.json({ success: true, data: sessions });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
@@ -505,7 +514,7 @@ router.post('/sessions', async (req: Request, res: Response) => {
     const session = createSession(userId, validTitle(title) ? title.trim() : 'New Chat');
     res.json({ success: true, data: session });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
@@ -520,7 +529,7 @@ router.delete('/sessions/:id', async (req: Request, res: Response) => {
     if (!ok) return res.status(403).json({ success: false, error: 'Session not found or access denied' });
     res.json({ success: true });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
@@ -537,7 +546,7 @@ router.patch('/sessions/:id', async (req: Request, res: Response) => {
     if (!ok) return res.status(403).json({ success: false, error: 'Session not found or access denied' });
     res.json({ success: true });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
@@ -562,8 +571,7 @@ router.get('/history', async (req: Request, res: Response) => {
       data: { sessionId, messages: history, messageCount: history.length },
     });
   } catch (error: any) {
-    log.error('Chat history error', error.message);
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat history error');
   }
 });
 
@@ -585,7 +593,7 @@ router.delete('/history', async (req: Request, res: Response) => {
     res.json({ success: true, message: 'Conversation cleared' });
   } catch (error: any) {
     log.error('Clear chat history error', error.message);
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
@@ -602,7 +610,7 @@ router.get('/memory', async (req: Request, res: Response) => {
     res.json({ success: true, data: { facts, count: facts.length } });
   } catch (error: any) {
     log.error('Get memory error', error.message);
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
@@ -621,7 +629,7 @@ router.post('/memory', async (req: Request, res: Response) => {
     res.json({ success: true, message: `Saved: ${key} = ${value}` });
   } catch (error: any) {
     log.error('Save memory error', error.message);
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
@@ -647,7 +655,7 @@ router.delete('/memory', async (req: Request, res: Response) => {
     }
   } catch (error: any) {
     log.error('Delete memory error', error.message);
-    res.status(500).json({ success: false, error: error.message });
+    sendChatError(res, error, 'Chat route error');
   }
 });
 
