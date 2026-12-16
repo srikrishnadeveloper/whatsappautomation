@@ -11,6 +11,7 @@
 import { createHash } from 'crypto';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import log from './activity-log';
+import { isDemoMode } from '../utils/demo-mode';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY;
 
@@ -117,7 +118,7 @@ function preFilterMessages(
 // Initialize Gemini for search
 export function initSearchAI() {
   if (!GEMINI_API_KEY) {
-    log.warning('Gemini API key not found', 'AI search disabled');
+    if (!isDemoMode()) log.warning('Gemini API key not found', 'AI search disabled');
     return false;
   }
 

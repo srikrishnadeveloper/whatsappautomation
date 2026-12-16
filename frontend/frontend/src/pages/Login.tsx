@@ -18,6 +18,29 @@ export default function Login() {
     setTimeout(() => setIsGoogleLoading(false), 5000);
   };
 
+  // Demo mode must never send reviewers into the real OAuth flow — the demo
+  // backend has no real Supabase project behind it, so Google sign-in
+  // dead-ends on a placeholder domain. Offer a direct entrance instead.
+  if (import.meta.env.VITE_DEMO_BYPASS === '1') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] px-4">
+        <div className="w-full max-w-xs text-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
+            <span className="text-2xl text-white font-bold">M</span>
+          </div>
+          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Mindline demo</h1>
+          <p className="text-sm text-[var(--text-secondary)] mt-1 mb-6">You're reviewing a seeded demo workspace — no sign-in needed.</p>
+          <a
+            href="/"
+            className="block w-full py-3 px-4 bg-indigo-600 text-white rounded-lg font-medium text-sm hover:bg-indigo-700 transition-colors shadow-sm"
+          >
+            Enter the demo
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] px-4">
       <div className="w-full max-w-xs">

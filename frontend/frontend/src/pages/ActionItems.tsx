@@ -401,12 +401,14 @@ export default function ActionItems() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="notion-input pl-9 w-full"
+            style={{ paddingLeft: '2.25rem' }}
           />
         </div>
         <select
           value={filter}
           onChange={(e) => setFilter(e.target.value as any)}
           className="notion-input text-sm"
+          style={{ width: 'auto' }}
         >
           <option value="all">All</option>
           <option value="pending">Pending</option>
@@ -417,6 +419,7 @@ export default function ActionItems() {
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value)}
           className="notion-input text-sm"
+          style={{ width: 'auto' }}
         >
           <option value="all">All Priority</option>
           <option value="urgent">Urgent</option>

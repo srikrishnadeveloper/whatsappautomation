@@ -1435,7 +1435,7 @@ export default function SearchPage() {
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={onKey}
-              placeholder="Ask anything about your messages\u2026"
+              placeholder="Ask anything about your messages…"
               rows={1}
               className="flex-1 px-4 py-2.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-1 focus:ring-[var(--accent-primary)]/20 transition-all resize-none"
               style={{ minHeight: 42, maxHeight: 120 }}

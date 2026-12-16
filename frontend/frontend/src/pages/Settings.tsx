@@ -18,8 +18,11 @@ interface HealthStatus {
   status: string
   timestamp: string
   services: {
-    supabase: boolean
-    gemini: boolean
+    // The API reports these as strings ('ok'/'error'/'not configured' and
+    // 'configured'/'not configured') — booleans here hid that truthiness bug
+    // where 'not configured' still rendered as connected/active.
+    supabase: string
+    gemini: string
     whatsapp: string
   }
 }
@@ -279,21 +282,21 @@ export default function Settings() {
           <div className="flex items-center gap-2">
             <span className={clsx(
               'w-2 h-2 rounded-full',
-              health?.services.gemini ? 'bg-green-500' : 'bg-gray-400'
+              health?.services.gemini === 'configured' ? 'bg-green-500' : 'bg-gray-400'
             )} />
             <span className="text-[var(--text-primary)]">AI (Gemini)</span>
             <span className="text-[var(--text-muted)]">
-              {health?.services.gemini ? 'Active' : 'Inactive'}
+              {health?.services.gemini === 'configured' ? 'Active' : 'Inactive'}
             </span>
           </div>
           <div className="flex items-center gap-2">
             <span className={clsx(
               'w-2 h-2 rounded-full',
-              health?.services.supabase ? 'bg-green-500' : 'bg-gray-400'
+              health?.services.supabase === 'ok' ? 'bg-green-500' : 'bg-gray-400'
             )} />
             <span className="text-[var(--text-primary)]">Database</span>
             <span className="text-[var(--text-muted)]">
-              {health?.services.supabase ? 'Connected' : 'Disconnected'}
+              {health?.services.supabase === 'ok' ? 'Connected' : health?.services.supabase === 'error' ? 'Error' : 'Local storage'}
             </span>
           </div>
         </div>

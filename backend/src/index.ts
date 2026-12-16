@@ -216,7 +216,7 @@ app.listen(PORT, async () => {
 
   const encryptionSecret = process.env.ENCRYPTION_SECRET || '';
   if (!encryptionSecret) {
-    log.warning('Encryption Disabled', 'ENCRYPTION_SECRET is not set; WhatsApp, Gmail, memory, and chat data will be stored without field-level encryption');
+    if (!isDemoMode()) log.warning('Encryption Disabled', 'ENCRYPTION_SECRET is not set; WhatsApp, Gmail, memory, and chat data will be stored without field-level encryption');
   } else if (encryptionSecret.length < 32) {
     log.error('Weak Encryption Configuration', 'ENCRYPTION_SECRET must be at least 32 characters; encrypted writes will fail closed');
   }

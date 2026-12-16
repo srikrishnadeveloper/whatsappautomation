@@ -20,6 +20,7 @@ import { randomUUID } from 'crypto';
 import log from './activity-log';
 import { supabase } from '../config/supabase';
 import { encryptContent, decryptContent } from './encryption';
+import { isDemoMode } from '../utils/demo-mode';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY;
 
@@ -463,7 +464,7 @@ export async function clearChatHistory(sessionId: string, userId?: string): Prom
 
 export function initChatAI(): boolean {
   if (!GEMINI_API_KEY) {
-    log.warning('Gemini API key not found', 'AI Chat disabled');
+    if (!isDemoMode()) log.warning('Gemini API key not found', 'AI Chat disabled');
     return false;
   }
   try {

@@ -10,6 +10,7 @@ import log from './activity-log';
 import clog from './console-logger';
 import { classifyMessage as ruleBasedClassify, makeDecision } from '../classifier/rule-based';
 import { initMLClassifier, classifyWithML, isMLClassifierReady, getMLClassifierStatus } from '../classifier/ml';
+import { isDemoMode } from '../utils/demo-mode';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY;
 
@@ -26,7 +27,7 @@ let visionCallCount = 0;
 // Initialize Gemini
 export function initGemini() {
   if (!GEMINI_API_KEY) {
-    log.warning('Gemini API key not found', 'Using rule-based classification only');
+    if (!isDemoMode()) log.warning('Gemini API key not found', 'Using rule-based classification only');
     return false;
   }
 
