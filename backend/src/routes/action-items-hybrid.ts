@@ -27,31 +27,10 @@ function validEnum(value: unknown, allowed: string[]): boolean {
   return value === undefined || (typeof value === 'string' && allowed.includes(value));
 }
 
-// SSE clients for real-time updates, isolated by authenticated user.
-const sseClients = new Map<string, Set<Response>>();
-
-function addSseClient(userId: string, client: Response) {
-  const clients = sseClients.get(userId) || new Set<Response>();
-  clients.add(client);
-  sseClients.set(userId, clients);
-}
-
-function removeSseClient(userId: string, client: Response) {
-  const clients = sseClients.get(userId);
-  if (!clients) return;
-  clients.delete(client);
-  if (!clients.size) sseClients.delete(userId);
-}
-
-function broadcast(userId: string | undefined, event: string, data: any) {
-  if (!userId) return;
-  const message = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-  const clients = sseClients.get(userId);
-  if (!clients) return;
-  clients.forEach(client => {
-    try { client.write(message); } catch { removeSseClient(userId, client); }
-  });
-}
+// SSE registry now lives in services/action-events so non-HTTP writers (the
+// WhatsApp command loop) can broadcast too — same clients, same isolation.
+import { addSseClient, removeSseClient, broadcastActionEvent as broadcast } from '../services/action-events';
+import { spawnNextRecurrence } from '../services/recurrence-spawn';
 
 // SSE endpoint for real-time updates (auth via ?token= query param)
 router.get('/stream', async (req: Request, res: Response) => {
@@ -200,44 +179,6 @@ router.post('/', async (req: Request, res: Response) => {
 });
 
 
-// Completing a recurring item spawns its next instance, due one interval after
-// the original schedule (rolled forward past today). Shared by both completion
-// paths — the /complete endpoint and PATCH status transitions, which is what
-// the UI actually uses. Spawning must never fail the completion itself.
-async function spawnNextRecurrence(item: any, userId?: string, jwt?: string) {
-  if (!item?.recurrence) return null;
-  try {
-    // Uncompleting and re-completing must not duplicate the series: if a
-    // pending instance with the same title and recurrence already exists,
-    // the next occurrence is already on the list.
-    const existing = await hybridActionItems.getAll({ status: 'pending', userId, jwt });
-    const dupe = existing?.data?.find((candidate: any) =>
-      candidate.id !== item.id && candidate.title === item.title && candidate.recurrence === item.recurrence);
-    if (dupe) return null;
-    const spawned = await hybridActionItems.add({
-      messageId: item.messageId,
-      title: item.title,
-      description: item.description,
-      priority: item.priority,
-      category: item.category,
-      dueDate: nextRecurrenceDueDate(item.dueDate, item.recurrence),
-      dueTime: item.dueTime,
-      recurrence: item.recurrence,
-      tags: item.tags || [],
-      sender: item.sender || 'Manual',
-      chatName: item.chatName || null,
-      originalMessage: item.originalMessage || item.title,
-      aiConfidence: item.aiConfidence ?? null,
-      status: 'pending',
-      completedAt: null,
-    } as any, userId, jwt);
-    if (spawned) broadcast(userId, 'created', spawned);
-    return spawned;
-  } catch (spawnError: any) {
-    console.error('Recurrence spawn failed:', spawnError.message);
-    return null;
-  }
-}
 
 // Update action item
 router.patch('/:id', async (req: Request, res: Response) => {
@@ -266,6 +207,7 @@ router.patch('/:id', async (req: Request, res: Response) => {
     let spawned: any = null;
     if (filteredUpdates.status === 'completed') {
       spawned = await spawnNextRecurrence(item, req.userId, req.supabaseToken);
+      if (spawned) broadcast(req.userId, 'created', spawned);
     }
     res.json({ success: true, data: item, spawned, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
@@ -281,6 +223,7 @@ router.post('/:id/complete', async (req: Request, res: Response) => {
     broadcast(req.userId, 'updated', item);
 
     const spawned = await spawnNextRecurrence(item, req.userId, req.supabaseToken);
+    if (spawned) broadcast(req.userId, 'created', spawned);
 
     res.json({ success: true, data: item, spawned, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {

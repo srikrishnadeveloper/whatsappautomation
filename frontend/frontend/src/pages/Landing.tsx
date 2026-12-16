@@ -133,6 +133,11 @@ export default function Landing() {
               title: 'Gmail integration',
               body: 'The same extraction pipeline runs over your inbox — action items from email and chat in one place.',
             },
+            {
+              icon: MessageSquare,
+              title: 'WhatsApp-native commands',
+              body: 'Message yourself "done groceries" or "tasks" and manage your list without leaving WhatsApp — recurring tasks reschedule themselves.',
+            },
           ].map(({ icon: Icon, title, body }) => (
             <div
               key={title}

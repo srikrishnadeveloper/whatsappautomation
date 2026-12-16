@@ -134,9 +134,11 @@ test('activity logs are restricted to the WhatsApp session owner', () => {
 });
 
 test('action item SSE broadcasts are isolated by user', () => {
-  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/action-items-hybrid.ts'), 'utf8');
+  // The registry lives in the service layer so non-HTTP writers (the WhatsApp
+  // command loop) broadcast through the same isolation boundary.
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/action-events.ts'), 'utf8');
   assert.match(source, /Map<string, Set<Response>>/);
-  assert.match(source, /broadcast\(userId: string \| undefined/);
+  assert.match(source, /broadcastActionEvent\(userId: string \| undefined/);
   assert.match(source, /sseClients\.get\(userId\)/);
   assert.equal(source.includes('sseClients.forEach'), false);
 });

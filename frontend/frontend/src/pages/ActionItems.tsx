@@ -93,6 +93,9 @@ export default function ActionItems() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
+  const [cmdHintDismissed, setCmdHintDismissed] = useState(() => {
+    try { return !!localStorage.getItem('mindline_cmd_hint_dismissed') } catch { return true }
+  })
   const [newItem, setNewItem] = useState({
     title: '',
     description: '',
@@ -387,6 +390,24 @@ export default function ActionItems() {
         </div>
       </div>
       
+      {/* WhatsApp command discovery — one-time dismissible hint */}
+      {!cmdHintDismissed && (
+        <div className="mb-4 flex items-start gap-2 rounded-lg border border-[var(--border-light)] bg-[var(--bg-secondary)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
+          <span className="flex-1">
+            Tip: message yourself on WhatsApp to manage tasks without opening this app —
+            <span className="font-mono"> tasks</span> lists what's pending,
+            <span className="font-mono"> done &lt;name&gt;</span> completes one.
+          </span>
+          <button
+            onClick={() => { localStorage.setItem('mindline_cmd_hint_dismissed', '1'); setCmdHintDismissed(true); }}
+            className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            aria-label="Dismiss tip"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Subtitle stats */}
       {stats && (
         <p className="text-sm text-[var(--text-muted)] mb-6">

@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCommand, matchTask, formatTaskList, isSelfChat } from '../services/whatsapp-commands';
+
+test('parseCommand recognizes list commands', () => {
+  assert.equal(parseCommand('tasks').kind, 'list');
+  assert.equal(parseCommand('Tasks').kind, 'list');
+  assert.equal(parseCommand('list').kind, 'list');
+  assert.equal(parseCommand('todo').kind, 'list');
+});
+
+test('parseCommand recognizes help', () => {
+  assert.equal(parseCommand('help').kind, 'help');
+  assert.equal(parseCommand('commands').kind, 'help');
+});
+
+test('parseCommand extracts done query preserving original case', () => {
+  const parsed = parseCommand('done Submit Report');
+  assert.equal(parsed.kind, 'done');
+  assert.equal(parsed.query, 'Submit Report');
+});
+
+test('parseCommand ignores non-commands and oversize input', () => {
+  assert.equal(parseCommand('remember to buy milk').kind, null);
+  assert.equal(parseCommand('done').kind, null); // no query — must not match every task
+  assert.equal(parseCommand('x'.repeat(600)).kind, null);
+  assert.equal(parseCommand('').kind, null);
+});
+
+test('matchTask prefers unique substring matches', () => {
+  const items = [
+    { id: '1', title: 'Submit the expense report' },
+    { id: '2', title: 'Buy groceries' },
+  ];
+  assert.equal(matchTask(items, 'groceries')?.id, '2');
+  assert.equal(matchTask(items, 'expense')?.id, '1');
+});
+
+test('matchTask exact title wins among multiple substring hits', () => {
+  const items = [
+    { id: '1', title: 'Call amma' },
+    { id: '2', title: 'Call amma about the trip' },
+  ];
+  assert.equal(matchTask(items, 'call amma')?.id, '1');
+});
+
+test('matchTask returns null on ambiguous or missing matches — wrong completion is worse', () => {
+  const items = [
+    { id: '1', title: 'Call amma' },
+    { id: '2', title: 'Call amma about the trip' },
+  ];
+  assert.equal(matchTask(items, 'call'), null); // ambiguous substring
+  assert.equal(matchTask(items, 'dentist'), null); // no match
+  assert.equal(matchTask([], 'anything'), null);
+});
+
+test('matchTask word-overlap fallback catches reordered phrasing', () => {
+  const items = [{ id: '1', title: 'Submit expense report friday' }];
+  assert.equal(matchTask(items, 'expense report submit')?.id, '1');
+});
+
+test('isSelfChat only trusts the owner number in a direct chat', () => {
+  assert.equal(isSelfChat('919999999999@s.whatsapp.net', '919999999999:5@s.whatsapp.net'), true);
+  assert.equal(isSelfChat('918888888888@s.whatsapp.net', '919999999999:5@s.whatsapp.net'), false);
+  assert.equal(isSelfChat('12345@g.us', '919999999999:5@s.whatsapp.net'), false); // never groups
+  assert.equal(isSelfChat(null, '919999999999'), false);
+  assert.equal(isSelfChat('919999999999@s.whatsapp.net', null), false);
+});
+
+test('formatTaskList handles empty and populated lists', () => {
+  assert.match(formatTaskList([]), /No pending tasks/);
+  const out = formatTaskList([
+    { title: 'A task', dueDate: null, recurrence: 'daily' },
+    { title: 'Overdue one', dueDate: '2020-01-01' },
+  ]);
+  assert.match(out, /A task/);
+  assert.match(out, /overdue/);
+  assert.match(out, /🔁daily/);
+});

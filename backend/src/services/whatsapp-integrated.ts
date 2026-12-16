@@ -33,6 +33,7 @@ import { systemState } from './system-state';
 import { encryptBinaryContent, decryptBinaryContent, isBinaryEncrypted, isEncryptionEnabled } from './encryption';
 import * as fs from 'fs';
 import * as path from 'path';
+import { parseCommand, executeCommand, isSelfChat } from './whatsapp-commands';
 
 // ── Session persistence ──────────────────────────────────────────────────────
 const SESSION_DIR = path.join(__dirname, '../../_IGNORE_session');
@@ -1040,6 +1041,22 @@ async function storeMessage(msg: proto.IWebMessageInfo): Promise<string | null> 
 
 // Start WhatsApp client using Baileys
 // force=true bypasses throttling for user-initiated actions
+// Send a text message to the owner's own self-chat — the only destination the
+// command loop is allowed to write to. Never throws: a failed reply must not
+// break message ingestion or connection handling.
+export async function sendSelfChatMessage(jid: string, text: string): Promise<boolean> {
+  try {
+    // Reply to exactly the jid the command arrived on — reconstructing the
+    // self-chat address from the account id breaks on lid-format accounts.
+    if (!whatsappSocket || !text || !jid) return false;
+    await whatsappSocket.sendMessage(jid, { text });
+    return true;
+  } catch (error: any) {
+    console.error('Self-chat reply failed:', error.message);
+    return false;
+  }
+}
+
 export async function startWhatsApp(force: boolean = false): Promise<void> {
   const now = Date.now();
   const currentState = getWhatsAppState();
@@ -1642,6 +1659,31 @@ export async function startWhatsApp(force: boolean = false): Promise<void> {
         if (!isFromMe) {
           await storeMessage(msg);
         } else {
+          // Self-chat commands close the task loop without opening the web
+          // app. Only the owner's own "message yourself" chat, only their own
+          // messages — never groups or other people's chats. A recognized
+          // command is consumed here so it never becomes extracted task noise.
+          try {
+            // Only live ('notify') messages execute commands: 'append' events
+            // are historical catch-up sync, and running a stale "done x" hours
+            // late would complete tasks the user may have already recreated.
+            if (type === 'notify' && isSelfChat(msg.key.remoteJid, userPhone)) {
+              const parsed = parseCommand(content);
+              if (parsed.kind) {
+                const ownerId = getSessionOwner() || currentUserId;
+                if (ownerId) {
+                  const replyJid = msg.key.remoteJid as string;
+                  executeCommand(parsed, ownerId)
+                    .then((result) => { if (result.reply) return sendSelfChatMessage(replyJid, result.reply); })
+                    .catch((cmdError: any) => console.error('Command dispatch failed:', cmdError.message));
+                  continue; // consume the command — skip storage/classification
+                }
+              }
+            }
+          } catch (cmdError: any) {
+            // Command detection must never break ingestion
+            console.error('Command detection failed:', cmdError.message);
+          }
           // Store own messages without classification for context
           clog.logOwnMessage(content);
           await storeOwnMessage(msg, currentUserId);
