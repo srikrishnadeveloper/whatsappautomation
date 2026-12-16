@@ -77,7 +77,7 @@ app.use(cors({
     // Allow only this project's Vercel preview URLs, never every *.vercel.app site.
     try {
       const host = new URL(origin).hostname;
-      if (host.endsWith('.vercel.app') && host.split('.')[0].startsWith('whatsappautomation')) {
+      if (host.endsWith('.vercel.app') && host.split('.')[0].startsWith('whatsappautomation-')) {
         return callback(null, true);
       }
     } catch {

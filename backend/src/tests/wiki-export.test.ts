@@ -325,3 +325,10 @@ test('request body limits are bounded and general API quota is tighter', () => {
   assert.match(source, /URLENCODED_BODY_LIMIT \|\| '1mb'/);
   assert.match(source, /max: 300/);
 });
+
+
+test('vercel preview cors requires project separator prefix', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/index.ts'), 'utf8');
+  assert.match(source, /startsWith\('whatsappautomation-'\)/);
+  assert.doesNotMatch(source, /startsWith\('whatsappautomation'\)/);
+});
