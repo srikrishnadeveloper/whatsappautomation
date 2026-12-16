@@ -186,7 +186,14 @@ app.listen(PORT, async () => {
   clog.logStartupBanner(PORT);
   log.success('Server Started', `API running at http://localhost:${PORT}`);
   log.info('Frontend URL', process.env.FRONTEND_URL || 'http://localhost:5173');
-  
+
+  const encryptionSecret = process.env.ENCRYPTION_SECRET || '';
+  if (!encryptionSecret) {
+    log.warning('Encryption Disabled', 'ENCRYPTION_SECRET is not set; WhatsApp, Gmail, memory, and chat data will be stored without field-level encryption');
+  } else if (encryptionSecret.length < 32) {
+    log.error('Weak Encryption Configuration', 'ENCRYPTION_SECRET must be at least 32 characters; encrypted writes will fail closed');
+  }
+
   console.log('');
   console.log('🚀 WhatsApp Task Manager v2.0 - Supabase Edition');
   console.log('━'.repeat(50));
