@@ -4,6 +4,9 @@
  */
 
 import { hasSupabaseCredentials } from '../config/supabase';
+import { PendingWriteQueue, PendingWrite } from './pending-writes';
+
+const actionItemWriteQueue = new PendingWriteQueue('pending-actionitem-writes.json', 'action-item');
 
 export interface ActionItem {
   id: string;
@@ -231,7 +234,11 @@ class HybridActionItemsStore {
         console.log(`💾 Action item SAVED to Supabase (ID: ${result.id})`);
         return result;
       } catch (error: any) {
-        console.error('❌ Supabase action item save failed (will retry next time):', error.message);
+        console.error('❌ Supabase action item save failed — queued for background retry:', error.message);
+        if (userId) {
+          actionItemWriteQueue.enqueue({ ...item, title: item.title || 'Untitled' }, userId, jwt);
+          this.startRetryLoop();
+        }
       }
     }
     
@@ -257,24 +264,15 @@ class HybridActionItemsStore {
   ): Promise<ActionItem | null> {
     await this.initialize();
 
-    if (this.useSupabase && this.supabaseStore) {
-      try {
-        return await this.supabaseStore.createFromMessage(messageId, content, sender, chatName, classification, userId, jwt);
-      } catch (error: any) {
-        console.error('❌ Supabase createFromMessage failed:', error.message);
-      }
-    }
-
-    // Fallback: create in-memory
     if (classification.decision === 'ignore') return null;
-    return this.inMemoryStore.add({
+    const fallbackItem = {
       messageId,
       title: classification.suggestedTask || content.substring(0, 80),
       description: content.length > 100 ? content : null,
       sender,
       chatName,
       priority: (classification.priority as any) || 'medium',
-      status: 'pending',
+      status: 'pending' as const,
       category: (classification.category as any) || 'other',
       dueDate: null,
       dueTime: null,
@@ -282,7 +280,29 @@ class HybridActionItemsStore {
       originalMessage: content,
       aiConfidence: 0.5,
       completedAt: null,
-    }, userId);
+    };
+
+    if (this.useSupabase && this.supabaseStore) {
+      try {
+        return await this.supabaseStore.createFromMessage(messageId, content, sender, chatName, classification, userId, jwt);
+      } catch (error: any) {
+        console.error('❌ Supabase createFromMessage failed — queued for background retry:', error.message);
+        if (userId) {
+          actionItemWriteQueue.enqueue({ ...fallbackItem, title: fallbackItem.title || 'Untitled' }, userId, jwt);
+          this.startRetryLoop();
+        }
+      }
+    }
+
+    return this.inMemoryStore.add(fallbackItem, userId);
+  }
+
+  private startRetryLoop() {
+    actionItemWriteQueue.startRetryLoop(async (write: PendingWrite) => {
+      if (!this.supabaseStore) throw new Error('Supabase unavailable');
+      await this.supabaseStore.create(write.payload, write.userId, write.jwt);
+      return true;
+    });
   }
 
   async get(id: string, userId?: string, jwt?: string): Promise<ActionItem | undefined> {

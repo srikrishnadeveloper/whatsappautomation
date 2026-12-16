@@ -5,62 +5,10 @@
 
 import { StoredMessage } from './message-store';
 import { hasSupabaseCredentials } from '../config/supabase';
-import { encryptContent, decryptContent, isEncryptionEnabled, encryptBinaryContent, decryptBinaryContent } from './encryption';
-import fs from 'fs';
-import path from 'path';
+import { encryptContent, decryptContent, isEncryptionEnabled } from './encryption';
+import { PendingWriteQueue, PendingWrite } from './pending-writes';
 
-// ---- Write-behind retry queue ---------------------------------------------
-// When a Supabase write fails transiently (JWT refresh gap, network blip,
-// Supabase downtime), the message must not silently degrade to volatile
-// in-memory storage. Queue it encrypted on disk and retry in the background;
-// on success the row lands in Supabase exactly once (existsByMessageKey
-// dedupe protects against double-insert after ambiguous failures).
-interface PendingWrite {
-  message: any;
-  userId: string;
-  jwt?: string;
-  enqueuedAt: number;
-  attempts: number;
-}
-
-const PENDING_DIR = path.join(__dirname, '../../_IGNORE_session');
-const PENDING_FILE = path.join(PENDING_DIR, 'pending-message-writes.json');
-const MAX_RETRY_AGE_MS = 24 * 60 * 60 * 1000;
-const pendingWrites: PendingWrite[] = [];
-let retryTimerStarted = false;
-
-function persistPendingWrites() {
-  try {
-    if (!fs.existsSync(PENDING_DIR)) fs.mkdirSync(PENDING_DIR, { recursive: true });
-    fs.writeFileSync(PENDING_FILE, encryptBinaryContent(Buffer.from(JSON.stringify(pendingWrites), 'utf-8')));
-  } catch (error: any) {
-    console.error('Pending-write queue persist failed:', error.message);
-  }
-}
-
-function loadPendingWrites() {
-  try {
-    if (!fs.existsSync(PENDING_FILE)) return;
-    const decrypted = decryptBinaryContent(fs.readFileSync(PENDING_FILE));
-    if (!decrypted) return;
-    const parsed = JSON.parse(decrypted.toString('utf-8'));
-    if (Array.isArray(parsed)) {
-      for (const entry of parsed) {
-        if (entry && entry.message && entry.userId) pendingWrites.push(entry);
-      }
-      if (pendingWrites.length) {
-        console.log(`📥 Resumed ${pendingWrites.length} pending message write(s) from disk`);
-      }
-    }
-  } catch (error: any) {
-    console.error('Pending-write queue load failed:', error.message);
-  }
-}
-
-function enqueuePendingWrite(message: any, userId: string, jwt?: string) {
-  pendingWrites.push({ message, userId, jwt, enqueuedAt: Date.now(), attempts: 0 });
-  persistPendingWrites();
-}
+const messageWriteQueue = new PendingWriteQueue('pending-message-writes.json', 'message');
 
 // Use a distinctive wrapper key: user-influenced metadata may itself contain
 // a generic "enc" field, which must not be mistaken for the encrypted envelope.
@@ -310,8 +258,6 @@ class InMemoryMessageStore {
   }
 }
 
-loadPendingWrites();
-
 // Create the hybrid store — tries Supabase first, falls back to in-memory
 class HybridMessageStore {
   private inMemoryStore = new InMemoryMessageStore();
@@ -354,7 +300,7 @@ class HybridMessageStore {
         console.error('❌ Supabase save failed — queued for background retry:', error.message);
         // Don't permanently disable Supabase – transient errors (JWT expiry, network) should not kill persistence.
         // Queue the encrypted form so the retry writes exactly what the first attempt would have.
-        enqueuePendingWrite(msgToStore, userId, jwt);
+        messageWriteQueue.enqueue(msgToStore, userId, jwt);
         this.startRetryLoop();
       }
     }
@@ -365,55 +311,19 @@ class HybridMessageStore {
   }
 
   private startRetryLoop() {
-    if (retryTimerStarted) return;
-    retryTimerStarted = true;
-    const timer = setInterval(() => { this.processPendingWrites().catch(() => {}); }, 60 * 1000);
-    timer.unref?.();
-    // Also try almost immediately — many failures are sub-minute blips.
-    setTimeout(() => { this.processPendingWrites().catch(() => {}); }, 10 * 1000).unref?.();
+    messageWriteQueue.startRetryLoop(async (write: PendingWrite) => {
+      if (!this.supabaseStore) throw new Error('Supabase unavailable');
+      // Skip duplicates: an ambiguous earlier failure may have actually written the row.
+      const key = write.payload?.metadata?.messageKey;
+      if (key) {
+        const exists = await this.supabaseStore.existsByMessageKey(key, write.userId, write.jwt).catch(() => false);
+        if (exists) return true;
+      }
+      await this.supabaseStore.add(write.payload, write.userId, write.jwt);
+      return true;
+    });
   }
 
-  private async processPendingWrites() {
-    if (!pendingWrites.length || !this.supabaseStore) return;
-    // Snapshot — the queue may grow while awaiting.
-    const batch = pendingWrites.splice(0, pendingWrites.length);
-    const remaining: PendingWrite[] = [];
-    let flushed = false;
-
-    for (const write of batch) {
-      if (Date.now() - write.enqueuedAt > MAX_RETRY_AGE_MS) {
-        console.error(`🗑️ Dropping pending write after 24h of failed retries (user: ${write.userId}) — message is lost from durable storage`);
-        continue;
-      }
-      try {
-        // Skip duplicates: an ambiguous earlier failure may have actually written the row.
-        const key = write.message?.metadata?.messageKey;
-        if (key) {
-          const exists = await this.supabaseStore.existsByMessageKey(key, write.userId, write.jwt).catch(() => false);
-          if (exists) {
-            flushed = true;
-            continue;
-          }
-        }
-        await this.supabaseStore.add(write.message, write.userId, write.jwt);
-        flushed = true;
-        console.log(`✅ Pending message write flushed to Supabase (user: ${write.userId}, attempts: ${write.attempts + 1})`);
-      } catch (error: any) {
-        write.attempts += 1;
-        remaining.push(write);
-        if (write.attempts === 1 || write.attempts % 30 === 0) {
-          console.error(`Pending write retry ${write.attempts} failed:`, error.message);
-        }
-      }
-    }
-
-    if (flushed || remaining.length !== batch.length) {
-      pendingWrites.unshift(...remaining);
-      persistPendingWrites();
-    } else {
-      pendingWrites.unshift(...remaining);
-    }
-  }
 
   async existsByMessageKey(messageKey: string, userId?: string, jwt?: string): Promise<boolean> {
     await this.initialize();
