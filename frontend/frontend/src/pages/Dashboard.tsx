@@ -618,15 +618,35 @@ export default function Dashboard() {
   const [search,        setSearch]        = useState('')
   const [expandedId,    setExpandedId]    = useState<string | null>(null)
   const [readIds,       setReadIds]       = useState<Set<string>>(new Set())
+  const [waHasMore,     setWaHasMore]     = useState(false)
+  const [loadingMore,   setLoadingMore]   = useState(false)
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const fetchWA = useCallback(async () => {
+  const fetchWA = useCallback(async (offset = 0, append = false) => {
     try {
-      const res  = await authFetch(`${API_BASE}/messages?limit=100`)
+      const res  = await authFetch(`${API_BASE}/messages?limit=100&offset=${offset}`)
       const json = await res.json()
-      if (json.success) setWaMessages(json.data || [])
+      if (json.success) {
+        const incoming: WAMessage[] = json.data || []
+        setWaMessages(prev => {
+          if (!append) return incoming
+          // Dedupe by id — new messages arriving during pagination shift offsets
+          const seen = new Set(prev.map(m => m.id))
+          return [...prev, ...incoming.filter(m => !seen.has(m.id))]
+        })
+        setWaHasMore(!!json.pagination?.hasMore)
+      }
     } catch { /* silent */ }
   }, [])
+
+  const loadMoreWA = useCallback(async () => {
+    setLoadingMore(true)
+    try {
+      await fetchWA(waMessages.length, true)
+    } finally {
+      setLoadingMore(false)
+    }
+  }, [fetchWA, waMessages.length])
 
   const fetchGmail = useCallback(async () => {
     try {
@@ -1140,6 +1160,20 @@ export default function Dashboard() {
               </div>
             )
           })}
+        </div>
+      )}
+
+      {/* Load older WhatsApp messages */}
+      {waHasMore && filter !== 'gmail' && !search && (
+        <div className="flex justify-center pt-2">
+          <button
+            onClick={loadMoreWA}
+            disabled={loadingMore}
+            className="notion-btn flex items-center gap-1.5 text-sm"
+          >
+            {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            Load older messages
+          </button>
         </div>
       )}
 
