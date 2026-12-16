@@ -279,9 +279,28 @@ router.get('/user', requireAuth, async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/auth/logout — Logout (stateless — just acknowledge)
-router.post('/logout', (req: Request, res: Response) => {
-  res.json({ success: true, message: 'Logged out' });
+// POST /api/auth/logout — revoke the caller's Supabase session when possible.
+// Frontend clients also sign out locally, but a stateless acknowledgement alone
+// would leave access/refresh tokens usable after a user explicitly logged out.
+router.post('/logout', requireAuth, async (req: Request, res: Response) => {
+  if (!hasSupabaseServiceRole() || !supabaseAdmin) {
+    return res.json({
+      success: true,
+      serverSideRevocation: false,
+      message: 'Logged out locally. Configure SUPABASE_SERVICE_ROLE_KEY for server-side token revocation.',
+    });
+  }
+
+  try {
+    const { error } = await supabaseAdmin.auth.admin.signOut(req.supabaseToken!, 'global');
+    if (error) {
+      return res.status(500).json({ error: true, message: 'Token revocation failed' });
+    }
+    return res.json({ success: true, serverSideRevocation: true, message: 'Logged out' });
+  } catch (err: any) {
+    console.error('Logout revocation error:', err.message);
+    return res.status(500).json({ error: true, message: 'Token revocation failed' });
+  }
 });
 
 // PUT /api/auth/profile — Update profile (requires auth)
