@@ -275,6 +275,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const clearError = useCallback(() => setError(null), []);
 
+  // Sign out when any API call reports the session as expired/revoked
+  // server-side. Without this, an expired-beyond-refresh session leaves the
+  // app in a broken state where every request silently 401s.
+  useEffect(() => {
+    const onExpired = () => {
+      console.warn('Session expired — signing out');
+      logout();
+    };
+    window.addEventListener('auth:expired', onExpired);
+    return () => window.removeEventListener('auth:expired', onExpired);
+  }, [logout]);
+
   const value = {
     user,
     session,

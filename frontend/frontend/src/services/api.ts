@@ -39,14 +39,42 @@ export function getAccessToken(): string | null {
   }
 }
 
+// Get the freshest access token, asking the Supabase client first so an
+// expired token is transparently refreshed instead of failing with 401.
+// Falls back to the raw localStorage snapshot when the client has no session.
+async function getFreshAuthHeaders(): Promise<Record<string, string>> {
+  try {
+    const { supabase } = await import('../config/supabase');
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.access_token) {
+      return { 'Authorization': `Bearer ${data.session.access_token}` };
+    }
+  } catch {
+    // fall through to the stored snapshot
+  }
+  return getAuthHeaders();
+}
+
 // Helper for authenticated fetch
 export async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
-  const authHeaders = getAuthHeaders();
-  const headers = {
-    ...authHeaders,       // default auth headers first
-    ...options.headers,   // explicit headers override (e.g. fresh token after OAuth)
-  };
-  return fetch(url, { ...options, headers });
+  // Explicit caller headers (e.g. a fresh token right after OAuth) override;
+  // otherwise use the freshest token, which the Supabase client refreshes
+  // transparently when expired.
+  const callerHeaders = new Headers(options.headers);
+  const authHeaders = callerHeaders.has('Authorization') ? {} : await getFreshAuthHeaders();
+  const headers = new Headers({ ...authHeaders });
+  callerHeaders.forEach((value, key) => headers.set(key, value));
+
+  const response = await fetch(url, { ...options, headers });
+
+  // A 401 on a request that carried a token means the session is no longer
+  // valid server-side (expired beyond refresh, revoked, or user deleted).
+  // Notify the app so it can sign out cleanly instead of silently failing
+  // every subsequent request.
+  if (response.status === 401 && headers.has('Authorization')) {
+    window.dispatchEvent(new Event('auth:expired'));
+  }
+  return response;
 }
 
 export interface Message {
