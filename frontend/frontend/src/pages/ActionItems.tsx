@@ -101,7 +101,7 @@ export default function ActionItems() {
 
   const persistSearches = (next: { name: string; search: string; filter: string; priority: string }[]) => {
     setSavedSearches(next)
-    try { localStorage.setItem('mindline-saved-searches', JSON.stringify(next)) } catch {}
+    try { localStorage.setItem('mindline-saved-searches', JSON.stringify(next)) } catch { /* storage may be unavailable */ }
   }
 
   const [namingSearch, setNamingSearch] = useState(false)
