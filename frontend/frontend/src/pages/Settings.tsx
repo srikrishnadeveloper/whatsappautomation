@@ -49,6 +49,8 @@ export default function Settings() {
   const [wikiIncludeTasks, setWikiIncludeTasks] = useState(false)
   const [wikiExporting, setWikiExporting] = useState<'download' | 'write' | null>(null)
   const [wikiExportMessage, setWikiExportMessage] = useState<string | null>(null)
+  const [dataExporting, setDataExporting] = useState<string | null>(null)
+  const [dataExportMessage, setDataExportMessage] = useState<string | null>(null)
 
   // Privacy state
   const [blockedSenders, setBlockedSenders] = useState<BlockedSender[]>([])
@@ -212,6 +214,33 @@ export default function Settings() {
     }
   }
 
+  const exportData = async (kind: 'messages' | 'action-items', format: 'csv' | 'json') => {
+    const key = `${kind}-${format}`
+    setDataExporting(key)
+    setDataExportMessage(null)
+    try {
+      const res = await authFetch(`${API_BASE}/${kind}/export?format=${format}`)
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}))
+        throw new Error(json.error || `Export failed (${res.status})`)
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${kind}-${new Date().toISOString().slice(0, 10)}.${format}`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      setDataExportMessage(`${kind === 'messages' ? 'Messages' : 'Action items'} exported as ${format.toUpperCase()}.`)
+    } catch (err: any) {
+      setDataExportMessage(err.message || 'Export failed')
+    } finally {
+      setDataExporting(null)
+    }
+  }
+
   // Use whatsappState for accurate connection status
   const isWhatsAppConnected = whatsappState?.status === 'connected'
 
@@ -359,6 +388,40 @@ export default function Settings() {
           <span className="w-2 h-2 rounded-full bg-green-500 shrink-0" />
           <p className="text-sm text-[var(--text-primary)]">Auto-connect enabled — WhatsApp reconnects automatically on startup and after disconnections.</p>
         </div>
+      </section>
+
+      <div className="divider" />
+
+      {/* Data Export */}
+      <section className="mb-8">
+        <div className="flex items-center gap-2 mb-1">
+          <Download className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+          <h2 className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Export Your Data</h2>
+        </div>
+        <p className="text-xs text-[var(--text-muted)] mb-3">
+          Download a full copy of your messages or action items. CSV exports are formula-injection safe.
+        </p>
+        <div className="grid grid-cols-2 gap-2">
+          <button onClick={() => exportData('messages', 'csv')} disabled={dataExporting !== null} className="notion-btn flex items-center gap-1 text-sm">
+            {dataExporting === 'messages-csv' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+            Messages CSV
+          </button>
+          <button onClick={() => exportData('messages', 'json')} disabled={dataExporting !== null} className="notion-btn flex items-center gap-1 text-sm">
+            {dataExporting === 'messages-json' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+            Messages JSON
+          </button>
+          <button onClick={() => exportData('action-items', 'csv')} disabled={dataExporting !== null} className="notion-btn flex items-center gap-1 text-sm">
+            {dataExporting === 'action-items-csv' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+            Tasks CSV
+          </button>
+          <button onClick={() => exportData('action-items', 'json')} disabled={dataExporting !== null} className="notion-btn flex items-center gap-1 text-sm">
+            {dataExporting === 'action-items-json' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+            Tasks JSON
+          </button>
+        </div>
+        {dataExportMessage && (
+          <p className="text-xs text-[var(--text-muted)] mt-2">{dataExportMessage}</p>
+        )}
       </section>
 
       <div className="divider" />

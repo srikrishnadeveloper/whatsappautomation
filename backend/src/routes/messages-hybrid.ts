@@ -58,6 +58,57 @@ router.get('/', async (req, res) => {
   }
 });
 
+// CSV cell escaping — quotes inside the value are doubled; values that
+// begin with a spreadsheet formula character are prefixed with a single
+// quote so a hostile sender cannot smuggle formula execution into a
+// victim's exported spreadsheet.
+function csvCell(value: unknown): string {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+// GET /api/messages/export - Download all of the user's messages as CSV or JSON
+router.get('/export', async (req, res) => {
+  try {
+    const format = req.query.format === 'csv' ? 'csv' : 'json';
+    const MAX_ROWS = 10000;
+
+    const result = await hybridMessageStore.getAll({
+      limit: MAX_ROWS,
+      offset: 0,
+      userId: req.userId,
+      jwt: req.supabaseToken
+    });
+
+    const rows = result.data || [];
+    const stamp = new Date().toISOString().slice(0, 10);
+
+    if (format === 'csv') {
+      const header = ['id', 'timestamp', 'sender', 'chat_name', 'classification', 'decision', 'priority', 'message_type', 'content'];
+      const lines = [header.join(',')];
+      for (const m of rows as any[]) {
+        lines.push([
+          m.id, m.timestamp || m.created_at || '', m.sender, m.chat_name,
+          m.classification, m.decision, m.priority, m.message_type, m.content,
+        ].map(csvCell).join(','));
+      }
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="messages-${stamp}.csv"`);
+      return res.send(lines.join('\n'));
+    }
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="messages-${stamp}.json"`);
+    res.json({ exportedAt: new Date().toISOString(), count: rows.length, truncated: result.total > rows.length, messages: rows });
+  } catch (error: any) {
+    console.error('Error exporting messages:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // GET /api/messages/stats - Get message statistics
 router.get('/stats', async (req, res) => {
   try {

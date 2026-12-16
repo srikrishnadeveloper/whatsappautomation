@@ -106,6 +106,50 @@ router.get('/', async (req: Request, res: Response) => {
   }
 });
 
+function csvCell(value: unknown): string {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+// GET /api/action-items/export - Download the user's action items as CSV or JSON
+router.get('/export', async (req: Request, res: Response) => {
+  try {
+    const format = req.query.format === 'csv' ? 'csv' : 'json';
+    const result = await hybridActionItems.getAll({
+      limit: 10000,
+      userId: req.userId,
+      jwt: req.supabaseToken
+    });
+
+    const rows = result.data || [];
+    const stamp = new Date().toISOString().slice(0, 10);
+
+    if (format === 'csv') {
+      const header = ['id', 'title', 'description', 'status', 'priority', 'category', 'due_date', 'due_time', 'created_at', 'completed_at'];
+      const lines = [header.join(',')];
+      for (const item of rows as any[]) {
+        lines.push([
+          item.id, item.title, item.description, item.status, item.priority, item.category,
+          item.due_date || item.dueDate || '', item.due_time || item.dueTime || '',
+          item.created_at || '', item.completed_at || '',
+        ].map(csvCell).join(','));
+      }
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="action-items-${stamp}.csv"`);
+      return res.send(lines.join('\n'));
+    }
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="action-items-${stamp}.json"`);
+    res.json({ exportedAt: new Date().toISOString(), count: rows.length, truncated: result.total > rows.length, actionItems: rows });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // Get stats
 router.get('/stats', async (req: Request, res: Response) => {
   try {
