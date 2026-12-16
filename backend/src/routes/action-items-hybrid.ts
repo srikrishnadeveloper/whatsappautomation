@@ -30,7 +30,7 @@ function validEnum(value: unknown, allowed: string[]): boolean {
 // SSE registry now lives in services/action-events so non-HTTP writers (the
 // WhatsApp command loop) can broadcast too — same clients, same isolation.
 import { addSseClient, removeSseClient, broadcastActionEvent as broadcast } from '../services/action-events';
-import { spawnNextRecurrence } from '../services/recurrence-spawn';
+import { spawnNextRecurrence, despawnOnUncomplete } from '../services/recurrence-spawn';
 
 // SSE endpoint for real-time updates (auth via ?token= query param)
 router.get('/stream', async (req: Request, res: Response) => {
@@ -209,7 +209,12 @@ router.patch('/:id', async (req: Request, res: Response) => {
       spawned = await spawnNextRecurrence(item, req.userId, req.supabaseToken);
       if (spawned) broadcast(req.userId, 'created', spawned);
     }
-    res.json({ success: true, data: item, spawned, storage: hybridActionItems.getStorageType() });
+    let despawned: string[] = [];
+    if (filteredUpdates.status === 'pending') {
+      despawned = await despawnOnUncomplete(item, req.userId, req.supabaseToken);
+      for (const removedId of despawned) broadcast(req.userId, 'deleted', { id: removedId });
+    }
+    res.json({ success: true, data: item, spawned, despawned, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }

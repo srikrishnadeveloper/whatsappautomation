@@ -31,9 +31,31 @@ export async function spawnNextRecurrence(item: any, userId?: string, jwt?: stri
       aiConfidence: item.aiConfidence ?? null,
       status: 'pending',
       completedAt: null,
+      spawnedFromId: item.id,
     } as any, userId, jwt);
   } catch (spawnError: any) {
     console.error('Recurrence spawn failed:', spawnError.message);
     return null;
+  }
+}
+
+// Undo coherence: un-completing a recurring item should retract the instance it
+// spawned, or the list shows the series twice. Only untouched spawns are
+// removed (created and never edited) — a spawn the user has since modified is
+// their own data now and is left alone.
+export async function despawnOnUncomplete(item: any, userId?: string, jwt?: string): Promise<string[]> {
+  if (!item?.recurrence) return [];
+  try {
+    const pending = await hybridActionItems.getAll({ status: 'pending', userId, jwt });
+    const removed: string[] = [];
+    for (const candidate of pending?.data || []) {
+      if (candidate.spawnedFromId !== item.id) continue;
+      if (candidate.createdAt !== candidate.updatedAt) continue; // user touched it — hands off
+      if (await hybridActionItems.delete(candidate.id, userId, jwt)) removed.push(candidate.id);
+    }
+    return removed;
+  } catch (despawnError: any) {
+    console.error('Recurrence despawn failed:', despawnError.message);
+    return [];
   }
 }

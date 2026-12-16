@@ -44,3 +44,26 @@ test('month and year boundaries advance correctly', () => {
   assert.equal(nextRecurrenceDueDate('2026-12-31', 'daily', now), '2027-01-01');
   assert.equal(nextRecurrenceDueDate('2026-12-30', 'weekly', now), '2027-01-06');
 });
+
+test('spawned instances link back to their parent completion', async () => {
+  const { spawnNextRecurrence, despawnOnUncomplete } = await import('../services/recurrence-spawn');
+  const { hybridActionItems } = await import('../services/hybrid-action-items');
+  const userId = 'test-despawn-user';
+  const parent: any = await hybridActionItems.add({
+    messageId: null, title: 'Linked test task', description: null, priority: 'medium',
+    category: 'other', dueDate: '2026-12-17', dueTime: null, recurrence: 'daily',
+    tags: [], sender: 'Manual', chatName: null, originalMessage: 'x',
+    aiConfidence: null, status: 'pending', completedAt: null,
+  } as any, userId);
+  const spawned = await spawnNextRecurrence({ ...parent, status: 'completed' }, userId);
+  assert.equal(spawned?.spawnedFromId, parent.id);
+  const removed = await despawnOnUncomplete(parent, userId);
+  assert.ok(removed.includes(spawned.id));
+  const after = await hybridActionItems.getAll({ status: 'pending', userId, limit: 200 });
+  assert.ok(!(after?.data || []).some((i: any) => i.id === spawned.id));
+});
+
+test('despawn ignores non-recurring parents and foreign spawns', async () => {
+  const { despawnOnUncomplete } = await import('../services/recurrence-spawn');
+  assert.deepEqual(await despawnOnUncomplete({ id: 'x', recurrence: null }, 'nobody'), []);
+});

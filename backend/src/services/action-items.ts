@@ -20,6 +20,7 @@ export interface ActionItem {
   dueDate: string | null;
   dueTime: string | null;
   recurrence?: 'daily' | 'weekly' | null;
+  spawnedFromId?: string | null;
   tags: string[];
   originalMessage: string;
   aiConfidence: number;

@@ -22,6 +22,7 @@ export interface ActionItem {
   dueDate: string | null;
   dueTime: string | null;
   recurrence?: 'daily' | 'weekly' | null;
+  spawnedFromId?: string | null;
   tags: string[];
   originalMessage: string;
   aiConfidence: number;
@@ -153,6 +154,7 @@ class SupabaseActionItemsService extends EventEmitter {
     // Only write the column when set — if migration 005 hasn't been applied
     // yet, including it would error EVERY insert, not just recurring ones.
     if (itemData.recurrence) (row as any).recurrence = itemData.recurrence;
+    if (itemData.spawnedFromId) (row as any).spawned_from_id = itemData.spawnedFromId;
 
     const { data, error } = await this.getDb(jwt)
       .from('action_items')
@@ -418,6 +420,7 @@ class SupabaseActionItemsService extends EventEmitter {
       dueDate: row.due_date,
       dueTime: row.due_time,
       recurrence: row.recurrence || null,
+      spawnedFromId: row.spawned_from_id || null,
       tags: row.tags || [],
       originalMessage: row.original_message ? decryptContent(row.original_message) : row.original_message,
       aiConfidence: row.ai_confidence != null ? Number(row.ai_confidence) : 0,
