@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { API_BASE, authFetch } from '../services/api'
+import { parseLocalDate } from '../utils/dates'
 
 interface DigestData {
   date: string
@@ -31,14 +32,6 @@ function toISODate(d: Date): string {
 // treats it as UTC midnight, which shifts the calendar day backwards in
 // every timezone west of UTC (the Americas) — the week strip and selection
 // then render one day early.
-function parseLocalDate(iso: string): Date {
-  // The API sends calendar days as UTC-midnight ISO timestamps
-  // ("2026-12-16T00:00:00.000Z"); take the calendar date part and rebuild it
-  // as a local date so the strip labels match the user's calendar.
-  const datePart = iso.slice(0, 10)
-  const [y, m, d] = datePart.split('-').map(Number)
-  return new Date(y, (m || 1) - 1, d || 1)
-}
 
 export default function Digest() {
   const [date, setDate] = useState<Date>(() => new Date())
