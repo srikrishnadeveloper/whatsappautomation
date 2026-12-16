@@ -45,7 +45,7 @@ await probe('GET', '/api/whatsapp/logs');
 await probe('GET', '/api/privacy/blocked');
 await probe('GET', '/api/gmail/status');
 await probe('GET', '/api/gmail/messages', { expect: [200, 400, 404] });
-await probe('GET', '/api/chat/history?sessionId=demo-session', { expect: [200, 404] });
+await probe('GET', '/api/chat/history?sessionId=demo-session', { expect: [200, 403, 404] }); // 403 = correctly refused unknown/forged session
 await probe('GET', '/api/chat/sessions', { expect: [200, 404] });
 await probe('GET', '/api/chat/models', { expect: [200, 404] });
 await probe('GET', '/api/wiki-export/daily', { expect: [200, 400] });
