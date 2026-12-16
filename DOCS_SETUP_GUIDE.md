@@ -60,63 +60,41 @@ Whatsapp/
 
 ---
 
-### 2. Firebase (Authentication & Database)
+### 2. Supabase (Authentication & Database — required)
 
 **Setup:**
-1. Go to: https://console.firebase.google.com/
-2. Click "Add project"
-3. Enter project name (e.g., "whatsapp-task-manager")
-4. Disable Google Analytics (optional)
-5. Click "Create project"
+1. Go to: https://supabase.com/
+2. Click "Start your project" and sign in with GitHub
+3. Click "New project"
+4. Enter details:
+   - Name: whatsapp-task-manager
+   - Database password: (create a strong password — save it)
+   - Region: (closest to you)
+5. Wait for the project to initialize (~2 minutes)
 
 **Enable Authentication:**
-1. In Firebase console, go to "Authentication"
-2. Click "Get started"
-3. Click "Sign-in method" tab
-4. Enable "Email/Password"
-5. Click "Save"
+1. In the Supabase dashboard, go to "Authentication"
+2. Email/password sign-in is enabled by default
+3. Registration is closed server-side by default (`ALLOW_REGISTRATION=false`) —
+   create your own user from Authentication → Users → "Add user", or temporarily
+   enable registration / use `ALLOWED_REGISTRATION_EMAILS`
 
-**Create Firestore Database:**
-1. Go to "Firestore Database"
-2. Click "Create database"
-3. Choose "Start in production mode"
-4. Select region (choose closest to you)
-5. Click "Enable"
+**Apply the database schema:**
+1. Open the SQL editor in the Supabase dashboard
+2. Run the migrations found in `backend/database/migrations/` in order
+   (or apply `backend/database/schema.sql` for a fresh project)
 
-**Get Firebase credentials:**
-
-**For Backend (Admin SDK):**
-1. Go to Project Settings (gear icon)
-2. Go to "Service accounts" tab
-3. Click "Generate new private key"
-4. Download JSON file
-5. Open the file and copy:
-   - `project_id`
-   - `client_email`
-   - `private_key`
-
-**For Frontend (Web SDK):**
-1. Go to Project Settings > General
-2. Scroll to "Your apps"
-3. Click web icon (</>) to add web app
-4. Register app with a nickname
-5. Copy the config object:
-   ```javascript
-   {
-     apiKey: "AIzaSy...",
-     authDomain: "project.firebaseapp.com",
-     projectId: "project-id",
-     storageBucket: "project.appspot.com",
-     messagingSenderId: "123456789",
-     appId: "1:123456789:web:abc123"
-   }
-   ```
+**Get credentials (Project Settings → API):**
+- `SUPABASE_URL` — the project URL (`https://<ref>.supabase.co`)
+- `SUPABASE_ANON_KEY` — the `anon` `public` key (safe for the frontend)
+- `SUPABASE_SERVICE_ROLE_KEY` — the `service_role` key (backend only, never ship to browsers)
+- `SUPABASE_PROJECT_REF` — the project reference id in the URL
 
 ---
 
-### 3. Supabase (Optional Alternative Database)
+### 3. Supabase dashboard quick reference
 
-**If you want to use Supabase instead of/alongside Firebase:**
+**Useful dashboards while developing:**
 
 1. Go to: https://supabase.com/
 2. Click "Start your project"
@@ -157,7 +135,7 @@ npm install
 **This installs:**
 - Express (web server)
 - Baileys (WhatsApp client)
-- Firebase Admin SDK
+- Supabase client (database and auth)
 - Google Generative AI (Gemini)
 - And all other dependencies
 
@@ -181,34 +159,39 @@ Open `backend/.env` and paste:
 
 ```env
 # Server Configuration
-PORT=3001
+PORT=8080
 NODE_ENV=development
+
+# Frontend URL for CORS
+FRONTEND_URL=http://localhost:5173
 
 # Google Gemini AI API
 GOOGLE_AI_API_KEY=AIzaSy...your_key_here
 
-# Firebase Admin (Backend)
-FIREBASE_PROJECT_ID=your-project-id
-FIREBASE_CLIENT_EMAIL=firebase-adminsdk-abc123@your-project.iam.gserviceaccount.com
-FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBg...\n-----END PRIVATE KEY-----\n"
+# Encryption key for Gmail OAuth tokens and message content at rest
+# Generate one with: openssl rand -base64 48
+ENCRYPTION_SECRET=your-generated-key-here
 
-# Supabase (Optional)
+# Supabase (required — primary database and auth)
 SUPABASE_URL=https://abc123.supabase.co
-SUPABASE_ANON_KEY=eyJ...your_key_here
+SUPABASE_ANON_KEY=eyJ...your_anon_key_here
+SUPABASE_SERVICE_ROLE_KEY=eyJ...your_service_role_key_here
+SUPABASE_PROJECT_REF=abc123
+
+# Registration is closed by default (single-owner deployment).
+# Enable temporarily for initial setup, or use an email allowlist.
+ALLOW_REGISTRATION=false
+# ALLOWED_REGISTRATION_EMAILS=you@example.com
 
 # WhatsApp Configuration
 AUTO_START_WHATSAPP=false
-WHATSAPP_SESSION_PATH=./session
-
-# Storage Configuration
-USE_FIREBASE=true
-USE_SUPABASE=false
 ```
 
 **⚠️ Important:**
 - Replace ALL placeholder values with your actual credentials
-- `FIREBASE_PRIVATE_KEY` must keep `\n` characters in quotes
+- Never commit `.env` — especially the Supabase service role key
 - Set `AUTO_START_WHATSAPP=true` after first successful connection
+- Copy `backend/.env.example` for the authoritative, always-current list
 
 ### Step 5: Start backend server
 
@@ -228,13 +211,9 @@ npm run dev
 
 **Troubleshooting connection errors:**
 
-If you see `ECONNREFUSED` errors:
-- Firebase: Check credentials in `.env`
-- Supabase: Check URL and key
-
-If Firebase private key error:
-- Ensure the key is wrapped in quotes
-- Keep `\n` characters, don't replace them
+If you see connection errors:
+- Supabase: Check `SUPABASE_URL` and keys in `.env`
+- Confirm the database migrations in `backend/database/migrations/` have been applied
 
 **Server is ready when you see:** ✓ marks for all initialization steps
 
@@ -259,7 +238,7 @@ npm install
 **This installs:**
 - React 18
 - React Router
-- Firebase Web SDK
+- Supabase JS client
 - TailwindCSS
 - Vite
 - And all other dependencies
@@ -284,20 +263,16 @@ Open `frontend/frontend/.env` and paste:
 
 ```env
 # Backend API
-VITE_API_BASE_URL=http://localhost:3001
+VITE_API_URL=http://localhost:8080
 
-# Firebase Web SDK (Frontend)
-VITE_FIREBASE_API_KEY=AIzaSy...your_key
-VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=your-project-id
-VITE_FIREBASE_STORAGE_BUCKET=your-project.appspot.com
-VITE_FIREBASE_MESSAGING_SENDER_ID=123456789
-VITE_FIREBASE_APP_ID=1:123456789:web:abc123
+# Supabase (frontend auth — uses the anon key, never the service role key)
+VITE_SUPABASE_URL=https://abc123.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJ...your_anon_key_here
 ```
 
 **⚠️ Note:**
-- These are DIFFERENT from backend Firebase credentials
-- These come from Firebase Console > Project Settings > Web app config
+- The frontend only needs the Supabase **anon** key — safe for browser bundles
+- The service role key must NEVER appear in any VITE_ variable
 - All variables MUST start with `VITE_` (Vite requirement)
 
 ### Step 5: Start frontend dev server
@@ -498,8 +473,8 @@ curl -X POST http://localhost:3001/api/classify \
 **Error:** `GOOGLE_AI_API_KEY is not defined`
 - **Fix:** Check `.env` file exists and has the key
 
-**Error:** `Firebase project not found`
-- **Fix:** Verify Firebase credentials in `.env`
+**Error:** `supabase` auth or permission errors
+- **Fix:** Verify `SUPABASE_URL` and keys in `.env`; confirm migrations are applied
 
 ### Frontend won't start
 
@@ -531,7 +506,7 @@ curl -X POST http://localhost:3001/api/classify \
 ### Messages not being classified
 
 **Error:** Messages received but not stored
-- **Fix:** Check Firebase/Supabase connection in backend logs
+- **Fix:** Check the Supabase connection in backend logs
 - **Fix:** Verify database credentials
 
 **Error:** Classification shows low confidence
@@ -546,18 +521,7 @@ curl -X POST http://localhost:3001/api/classify \
 
 ## 📊 Database Setup (Detailed)
 
-### Option 1: Firebase Firestore
-
-**No schema needed** - Firestore is schemaless
-
-**Collections auto-created when first document added:**
-- `users` - User profiles
-- `messages` - WhatsApp messages
-- `action_items` - Extracted tasks
-
-**Note:** Documents automatically get a unique ID
-
-### Option 2: Supabase PostgreSQL
+### Supabase PostgreSQL
 
 **Run the schema:**
 
@@ -641,11 +605,14 @@ npm run dev
 **Environment variables to set:**
 ```
 NODE_ENV=production
-PORT=3001
+PORT=8080
 GOOGLE_AI_API_KEY=...
-FIREBASE_PROJECT_ID=...
-FIREBASE_CLIENT_EMAIL=...
-FIREBASE_PRIVATE_KEY=...
+ENCRYPTION_SECRET=...
+SUPABASE_URL=...
+SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+SUPABASE_PROJECT_REF=...
+ALLOW_REGISTRATION=false
 AUTO_START_WHATSAPP=false
 ```
 
@@ -668,13 +635,9 @@ npm start
 
 **Environment variables to set:**
 ```
-VITE_API_BASE_URL=https://your-backend.com
-VITE_FIREBASE_API_KEY=...
-VITE_FIREBASE_AUTH_DOMAIN=...
-VITE_FIREBASE_PROJECT_ID=...
-VITE_FIREBASE_STORAGE_BUCKET=...
-VITE_FIREBASE_MESSAGING_SENDER_ID=...
-VITE_FIREBASE_APP_ID=...
+VITE_API_URL=https://your-backend.com
+VITE_SUPABASE_URL=...
+VITE_SUPABASE_ANON_KEY=...
 ```
 
 **Build command:**
