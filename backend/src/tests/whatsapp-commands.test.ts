@@ -87,13 +87,13 @@ test('parseCommand quick-capture: plain, today, tomorrow, remind-me forms', () =
   const today = parseCommand('add call the bank today');
   assert.equal(today.kind, 'add');
   assert.equal(today.query, 'call the bank');
-  assert.equal(today.dueDate, new Date().toISOString().slice(0, 10));
+  const istToday = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+  assert.equal(today.dueDate, istToday);
 
   const tomorrow = parseCommand('remind me to submit the form tomorrow');
   assert.equal(tomorrow.kind, 'add');
   assert.equal(tomorrow.query, 'submit the form');
-  const expected = new Date();
-  expected.setUTCDate(expected.getUTCDate() + 1);
+  const expected = new Date(Date.now() + (330 + 24 * 60) * 60 * 1000);
   assert.equal(tomorrow.dueDate, expected.toISOString().slice(0, 10));
 });
 
@@ -108,8 +108,10 @@ test('parseCommand snooze defaults to tomorrow', () => {
   const parsed = parseCommand('snooze submit report');
   assert.equal(parsed.kind, 'snooze');
   assert.equal(parsed.query, 'submit report');
-  const tomorrow = new Date();
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  // Owner-local (IST default) tomorrow — the UTC-shifted day count matches
+  // what the digest scheduler uses.
+  const offsetMin = 330;
+  const tomorrow = new Date(Date.now() + (offsetMin + 24 * 60) * 60 * 1000);
   assert.equal(parsed.dueDate, tomorrow.toISOString().slice(0, 10));
 });
 
@@ -117,8 +119,7 @@ test('parseCommand snooze next week adds seven days', () => {
   const parsed = parseCommand('snooze Submit Report next week');
   assert.equal(parsed.kind, 'snooze');
   assert.equal(parsed.query, 'Submit Report');
-  const week = new Date();
-  week.setUTCDate(week.getUTCDate() + 7);
+  const week = new Date(Date.now() + (330 + 7 * 24 * 60) * 60 * 1000);
   assert.equal(parsed.dueDate, week.toISOString().slice(0, 10));
 });
 
@@ -150,3 +151,5 @@ test('formatDue labels follow the owner-local date, not UTC', () => {
   const out = formatTaskList([{ title: 'Timezone probe', priority: 'medium', dueDate: istToday }]);
   assert.ok(out.includes('(due today)'), 'IST-dated task reads due today');
 });
+
+

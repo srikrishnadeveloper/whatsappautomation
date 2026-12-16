@@ -26,6 +26,15 @@ export interface CommandParse {
   dueDate?: string | null;
 }
 
+// Owner-local calendar date N days from now, as YYYY-MM-DD. The owner is in a
+// non-UTC timezone: before 05:30 IST the UTC date is still yesterday, so naive
+// UTC arithmetic makes "today" tasks instantly overdue and "tomorrow" land a
+// day early. Shares the digest scheduler's configurable offset (default IST).
+function ownerLocalDate(daysFromNow = 0): string {
+  const offsetMin = parseInt(process.env.DIGEST_UTC_OFFSET_MINUTES || '330', 10);
+  return new Date(Date.now() + (offsetMin + daysFromNow * 24 * 60) * 60 * 1000).toISOString().slice(0, 10);
+}
+
 export function parseCommand(content: string): CommandParse {
   const text = (content || '').trim();
   if (!text || text.length > 500) return { kind: null, query: '' };
@@ -55,9 +64,7 @@ export function parseCommand(content: string): CommandParse {
       if (tomorrowSuffix) body = body.slice(0, body.length - tomorrowSuffix[0].length).trim();
     }
     if (body) {
-      const base = new Date();
-      base.setUTCDate(base.getUTCDate() + days);
-      return { kind: 'snooze', query: body, dueDate: base.toISOString().slice(0, 10) };
+      return { kind: 'snooze', query: body, dueDate: ownerLocalDate(days) };
     }
   }
   // Quick capture: "task <text>", "add <text>", "remind me to <text>" — with
@@ -70,9 +77,7 @@ export function parseCommand(content: string): CommandParse {
     const suffix = body.match(/\s+(today|tomorrow)$/i);
     if (suffix) {
       body = body.slice(0, body.length - suffix[0].length).trim();
-      const base = new Date();
-      if (suffix[1].toLowerCase() === 'tomorrow') base.setUTCDate(base.getUTCDate() + 1);
-      dueDate = base.toISOString().slice(0, 10);
+      dueDate = ownerLocalDate(suffix[1].toLowerCase() === 'tomorrow' ? 1 : 0);
     }
     if (body) return { kind: 'add', query: body, dueDate };
   }
@@ -111,11 +116,7 @@ export function matchTask(items: any[], query: string): any | null {
 
 function formatDue(item: any): string {
   if (!item.dueDate) return '';
-  // Owner-local date, not UTC: between midnight and 05:30 IST the UTC date is
-  // still yesterday, which flipped due-today/overdue labels for the owner's
-  // timezone. Shares the digest scheduler's configurable offset (default IST).
-  const offsetMin = parseInt(process.env.DIGEST_UTC_OFFSET_MINUTES || '330', 10);
-  const today = new Date(Date.now() + offsetMin * 60 * 1000).toISOString().slice(0, 10);
+  const today = ownerLocalDate(0);
   if (item.dueDate === today) return ' (due today)';
   if (item.dueDate < today) return ` (overdue: ${item.dueDate})`;
   return ` (due ${item.dueDate})`;
