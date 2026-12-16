@@ -213,7 +213,19 @@ export default function ActionItems() {
       })
       if (res.ok) {
         const json = await res.json()
-        setItems(prev => prev.map(i => i.id === item.id ? json.data : i))
+        // Apply recurrence results directly from the PATCH response instead of
+        // depending solely on the SSE stream — realtime delivery can degrade
+        // through proxies and throttled tabs, but this response is certain.
+        setItems(prev => {
+          let next = prev.map(i => i.id === item.id ? json.data : i)
+          if (json.spawned?.id && !next.some(i => i.id === json.spawned.id)) {
+            next = [json.spawned, ...next]
+          }
+          if (Array.isArray(json.despawned) && json.despawned.length) {
+            next = next.filter(i => !json.despawned.includes(i.id))
+          }
+          return next
+        })
         fetchStats()
       }
     } catch (err) {
@@ -288,7 +300,10 @@ export default function ActionItems() {
       })
       if (res.ok) {
         const json = await res.json()
-        setItems(prev => [json.data, ...prev])
+        // Refetch instead of prepending: filtering is server-side, and a new
+        // item that does not match the active search/priority/tag filter must
+        // not appear in the filtered list.
+        fetchItems()
         setShowAddModal(false)
         setNewItem({ title: '', description: '', priority: 'medium', category: 'other', dueDate: '', recurrence: '', tags: '' })
         fetchStats()

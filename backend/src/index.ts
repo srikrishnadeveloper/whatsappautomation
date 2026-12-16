@@ -127,7 +127,15 @@ app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: process.env.URLENCODED_BODY_LIMIT || '1mb' }));
 
 // Compression
-app.use(compression());
+// SSE must never be compressed: compression buffers chunks before flushing,
+// which stalls realtime event delivery indefinitely for browser clients
+// (they always negotiate gzip). Everything else still compresses.
+app.use(compression({
+  filter: (req, res) => {
+    if (res.getHeader('Content-Type') === 'text/event-stream') return false;
+    return compression.filter(req, res);
+  },
+}));
 
 // Auto-refresh the WhatsApp session JWT on every authenticated request.
 // This keeps the stored JWT fresh so long-running WhatsApp sessions can
