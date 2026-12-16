@@ -353,7 +353,7 @@ export default function Settings() {
         </div>
 
         {/* Add form */}
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <input
             type="text"
             placeholder="Phone (+91...) or JID"
@@ -368,7 +368,7 @@ export default function Settings() {
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && addBlockedSender()}
-            className="w-28 text-sm px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:ring-1 focus:ring-[var(--text-muted)]"
+            className="w-full sm:w-28 text-sm px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:ring-1 focus:ring-[var(--text-muted)]"
           />
           <button
             onClick={addBlockedSender}

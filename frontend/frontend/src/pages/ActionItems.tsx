@@ -338,9 +338,9 @@ export default function ActionItems() {
   return (
     <div className="max-w-3xl">
       {/* Header */}
-      <div className="flex items-center justify-between mb-1">
-        <h1 className="text-xl font-semibold text-[var(--text-primary)]">Action Items</h1>
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between mb-1 flex-wrap gap-y-2">
+        <h1 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)]">Action Items</h1>
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={() => {
               const withDates = items.filter((i) => i.dueDate)
