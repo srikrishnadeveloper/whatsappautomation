@@ -15,6 +15,9 @@ router.get('/', async (req, res) => {
     status: 'ok',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
+    // Render injects RENDER_GIT_COMMIT automatically; exposing it makes
+    // deploy staleness debugging a single curl instead of guesswork.
+    commit: process.env.RENDER_GIT_COMMIT || null,
     systemState: systemState.getState(),
     services: {
       api: 'ok',
