@@ -98,6 +98,7 @@
 Manage tasks without leaving WhatsApp — message yourself in your own chat:
 - `task buy milk tomorrow` — quick-capture a new task (optional `today`/`tomorrow`)
 - `done groceries` — complete the best-matching pending task (recurring ones reschedule themselves)
+- `snooze groceries next week` — push a task's due date forward (default: tomorrow)
 - `tasks` — list what's pending, due/overdue first
 - `help` — list commands
 - Strictly owner-only: never active in groups or other people's chats
