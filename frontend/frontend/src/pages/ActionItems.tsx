@@ -15,6 +15,7 @@ import clsx from 'clsx'
 import { API_BASE, authFetch } from '../services/api'
 import { connectAuthSSE } from '../services/authSSE'
 import { downloadIcs } from '../utils/ics'
+import { localDateString } from '../utils/dates'
 
 interface ActionItem {
   id: string
@@ -54,8 +55,8 @@ interface ActionStats {
 function formatDueDate(dueDate: string | null): string {
   if (!dueDate) return ''
   
-  const today = new Date().toISOString().split('T')[0]
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0]
+  const today = localDateString()
+  const tomorrow = localDateString(new Date(Date.now() + 86400000))
   
   if (dueDate === today) return 'Today'
   if (dueDate === tomorrow) return 'Tomorrow'
@@ -64,7 +65,7 @@ function formatDueDate(dueDate: string | null): string {
 
 function isOverdue(dueDate: string | null): boolean {
   if (!dueDate) return false
-  return dueDate < new Date().toISOString().split('T')[0]
+  return dueDate < localDateString()
 }
 
 export default function ActionItems() {
@@ -865,7 +866,7 @@ function CalendarView({
   const firstOfMonth = new Date(year, mon - 1, 1)
   const daysInMonth = new Date(year, mon, 0).getDate()
   const startWeekday = firstOfMonth.getDay()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDateString()
 
   const byDay: Record<string, ActionItem[]> = {}
   for (const item of items) {

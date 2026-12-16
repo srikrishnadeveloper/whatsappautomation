@@ -8,3 +8,15 @@ export function parseLocalDate(iso: string): Date {
   const [y, m, d] = datePart.split('-').map(Number)
   return new Date(y, (m || 1) - 1, d || 1)
 }
+
+// YYYY-MM-DD for the LOCAL calendar day of `d` (default: now). Never use
+// `new Date().toISOString().split('T')[0]` for user-facing "today" logic:
+// toISOString is UTC, so before ~05:30 IST (and similar windows in every
+// non-zero timezone) the string is yesterday's date, mislabeling due dates,
+// overdue states, and calendar highlights.
+export function localDateString(d: Date = new Date()): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
