@@ -374,12 +374,22 @@ export default function ActionItems() {
 
   const filteredItems = items
 
+  // Within a priority group, what matters next is what's due soonest — overdue
+  // first, then ascending due date, undated items last. String comparison is
+  // correct because dates are ISO YYYY-MM-DD.
+  const byDueDate = (a: ActionItem, b: ActionItem) => {
+    if (a.dueDate && b.dueDate) return a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0
+    if (a.dueDate) return -1
+    if (b.dueDate) return 1
+    return 0
+  }
+
   // Group by priority for better visualization
   const groupedItems = {
-    urgent: filteredItems.filter(i => i.priority === 'urgent' && i.status !== 'completed'),
-    high: filteredItems.filter(i => i.priority === 'high' && i.status !== 'completed'),
-    medium: filteredItems.filter(i => i.priority === 'medium' && i.status !== 'completed'),
-    low: filteredItems.filter(i => i.priority === 'low' && i.status !== 'completed'),
+    urgent: filteredItems.filter(i => i.priority === 'urgent' && i.status !== 'completed').sort(byDueDate),
+    high: filteredItems.filter(i => i.priority === 'high' && i.status !== 'completed').sort(byDueDate),
+    medium: filteredItems.filter(i => i.priority === 'medium' && i.status !== 'completed').sort(byDueDate),
+    low: filteredItems.filter(i => i.priority === 'low' && i.status !== 'completed').sort(byDueDate),
     completed: filteredItems.filter(i => i.status === 'completed')
   }
 
