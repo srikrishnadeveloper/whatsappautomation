@@ -29,6 +29,7 @@ interface ActionItem {
   category: 'work' | 'study' | 'personal' | 'urgent' | 'other'
   dueDate: string | null
   dueTime: string | null
+  recurrence?: 'daily' | 'weekly' | null
   tags: string[]
   originalMessage: string
   aiConfidence: number
@@ -98,6 +99,7 @@ export default function ActionItems() {
     priority: 'medium' as const,
     category: 'other' as const,
     dueDate: '',
+    recurrence: '' as '' | 'daily' | 'weekly',
     tags: ''
   })
 
@@ -230,6 +232,7 @@ export default function ActionItems() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...newItem,
+          recurrence: newItem.recurrence || null,
           tags: newItem.tags.split(',').map((t: string) => t.trim()).filter(Boolean).slice(0, 12),
         })
       })
@@ -237,7 +240,7 @@ export default function ActionItems() {
         const json = await res.json()
         setItems(prev => [json.data, ...prev])
         setShowAddModal(false)
-        setNewItem({ title: '', description: '', priority: 'medium', category: 'other', dueDate: '', tags: '' })
+        setNewItem({ title: '', description: '', priority: 'medium', category: 'other', dueDate: '', recurrence: '', tags: '' })
         fetchStats()
       }
     } catch (err) {
@@ -654,14 +657,28 @@ export default function ActionItems() {
                   </select>
                 </div>
               </div>
-              <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">Due Date</label>
-                <input
-                  type="date"
-                  value={newItem.dueDate}
-                  onChange={(e) => setNewItem({ ...newItem, dueDate: e.target.value })}
-                  className="notion-input w-full"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[var(--text-muted)] mb-1">Due Date</label>
+                  <input
+                    type="date"
+                    value={newItem.dueDate}
+                    onChange={(e) => setNewItem({ ...newItem, dueDate: e.target.value })}
+                    className="notion-input w-full"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[var(--text-muted)] mb-1">Repeats</label>
+                  <select
+                    value={newItem.recurrence}
+                    onChange={(e) => setNewItem({ ...newItem, recurrence: e.target.value as any })}
+                    className="notion-input w-full"
+                  >
+                    <option value="">One-off</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                  </select>
+                </div>
               </div>
               <div>
                 <label className="block text-xs text-[var(--text-muted)] mb-1">Tags</label>
@@ -757,6 +774,12 @@ function ActionItemRow({
           )}>
             <Calendar className="w-3 h-3" />
             {formatDueDate(item.dueDate)}
+          </span>
+        )}
+        {item.recurrence && (
+          <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-medium" title={`Repeats ${item.recurrence} — completing spawns the next instance`}>
+            <RefreshCw className="w-2.5 h-2.5" />
+            {item.recurrence}
           </span>
         )}
         {item.tags?.slice(0, 3).map(tag => (

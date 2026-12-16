@@ -8,6 +8,7 @@ import { Router, Request, Response } from 'express';
 import { hybridActionItems } from '../services/hybrid-action-items';
 
 import { csvCell } from '../utils/csv';
+import { nextRecurrenceDueDate } from '../services/recurrence';
 const router = Router();
 
 function isNonEmptyString(value: unknown, maxLength = 1000): value is string {
@@ -168,11 +169,12 @@ router.get('/:id', async (req: Request, res: Response) => {
 // Create action item manually
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { title, description, priority, category, dueDate, dueTime, tags } = req.body;
+    const { title, description, priority, category, dueDate, dueTime, tags, recurrence } = req.body;
     if (!isNonEmptyString(title, 500)) return res.status(400).json({ success: false, error: 'Title must be a non-empty string' });
     if (!optionalString(description, 5000) || !validEnum(priority, ['urgent', 'high', 'medium', 'low']) ||
         !validEnum(category, ['work', 'study', 'personal', 'urgent', 'other']) ||
-        !optionalString(dueDate, 50) || !optionalString(dueTime, 50) || !validTags(tags)) {
+        !optionalString(dueDate, 50) || !optionalString(dueTime, 50) || !validTags(tags) ||
+        (recurrence !== undefined && recurrence !== null && recurrence !== 'daily' && recurrence !== 'weekly')) {
       return res.status(400).json({ success: false, error: 'Invalid action item field types' });
     }
 
@@ -183,6 +185,7 @@ router.post('/', async (req: Request, res: Response) => {
       category: category || 'other',
       dueDate: dueDate || null,
       dueTime: dueTime || null,
+      recurrence: recurrence || null,
       tags: tags || [],
       sender: 'Manual', chatName: null,
       originalMessage: description || title,
@@ -196,12 +199,52 @@ router.post('/', async (req: Request, res: Response) => {
   }
 });
 
+
+// Completing a recurring item spawns its next instance, due one interval after
+// the original schedule (rolled forward past today). Shared by both completion
+// paths — the /complete endpoint and PATCH status transitions, which is what
+// the UI actually uses. Spawning must never fail the completion itself.
+async function spawnNextRecurrence(item: any, userId?: string, jwt?: string) {
+  if (!item?.recurrence) return null;
+  try {
+    // Uncompleting and re-completing must not duplicate the series: if a
+    // pending instance with the same title and recurrence already exists,
+    // the next occurrence is already on the list.
+    const existing = await hybridActionItems.getAll({ status: 'pending', userId, jwt });
+    const dupe = existing?.data?.find((candidate: any) =>
+      candidate.id !== item.id && candidate.title === item.title && candidate.recurrence === item.recurrence);
+    if (dupe) return null;
+    const spawned = await hybridActionItems.add({
+      messageId: item.messageId,
+      title: item.title,
+      description: item.description,
+      priority: item.priority,
+      category: item.category,
+      dueDate: nextRecurrenceDueDate(item.dueDate, item.recurrence),
+      dueTime: item.dueTime,
+      recurrence: item.recurrence,
+      tags: item.tags || [],
+      sender: item.sender || 'Manual',
+      chatName: item.chatName || null,
+      originalMessage: item.originalMessage || item.title,
+      aiConfidence: item.aiConfidence ?? null,
+      status: 'pending',
+      completedAt: null,
+    } as any, userId, jwt);
+    if (spawned) broadcast(userId, 'created', spawned);
+    return spawned;
+  } catch (spawnError: any) {
+    console.error('Recurrence spawn failed:', spawnError.message);
+    return null;
+  }
+}
+
 // Update action item
 router.patch('/:id', async (req: Request, res: Response) => {
   try {
     const updates = req.body;
     const filteredUpdates: any = {};
-    for (const field of ['title', 'description', 'priority', 'category', 'dueDate', 'dueTime', 'tags', 'status']) {
+    for (const field of ['title', 'description', 'priority', 'category', 'dueDate', 'dueTime', 'tags', 'status', 'recurrence']) {
       if (updates[field] !== undefined) filteredUpdates[field] = updates[field];
     }
     if (Object.keys(filteredUpdates).length === 0) {
@@ -213,13 +256,18 @@ router.patch('/:id', async (req: Request, res: Response) => {
         !validEnum(filteredUpdates.category, ['work', 'study', 'personal', 'urgent', 'other']) ||
         !validEnum(filteredUpdates.status, ['pending', 'in_progress', 'completed', 'cancelled']) ||
         !optionalString(filteredUpdates.dueDate, 50) || !optionalString(filteredUpdates.dueTime, 50) ||
-        !validTags(filteredUpdates.tags)) {
+        !validTags(filteredUpdates.tags) ||
+        (filteredUpdates.recurrence !== undefined && filteredUpdates.recurrence !== null && filteredUpdates.recurrence !== 'daily' && filteredUpdates.recurrence !== 'weekly')) {
       return res.status(400).json({ success: false, error: 'Invalid action item update types' });
     }
     const item = await hybridActionItems.update(req.params.id, filteredUpdates, req.userId, req.supabaseToken);
     if (!item) return res.status(404).json({ success: false, error: 'Action item not found' });
     broadcast(req.userId, 'updated', item);
-    res.json({ success: true, data: item, storage: hybridActionItems.getStorageType() });
+    let spawned: any = null;
+    if (filteredUpdates.status === 'completed') {
+      spawned = await spawnNextRecurrence(item, req.userId, req.supabaseToken);
+    }
+    res.json({ success: true, data: item, spawned, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }
@@ -231,7 +279,10 @@ router.post('/:id/complete', async (req: Request, res: Response) => {
     const item = await hybridActionItems.complete(req.params.id, req.userId, req.supabaseToken);
     if (!item) return res.status(404).json({ success: false, error: 'Action item not found' });
     broadcast(req.userId, 'updated', item);
-    res.json({ success: true, data: item, storage: hybridActionItems.getStorageType() });
+
+    const spawned = await spawnNextRecurrence(item, req.userId, req.supabaseToken);
+
+    res.json({ success: true, data: item, spawned, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }

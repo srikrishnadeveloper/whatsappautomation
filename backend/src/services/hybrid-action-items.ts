@@ -21,6 +21,7 @@ export interface ActionItem {
   category: 'work' | 'study' | 'personal' | 'urgent' | 'other';
   dueDate: string | null;
   dueTime: string | null;
+  recurrence?: 'daily' | 'weekly' | null;
   tags: string[];
   originalMessage: string | null;
   aiConfidence: number | null;

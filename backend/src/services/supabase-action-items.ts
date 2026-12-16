@@ -21,6 +21,7 @@ export interface ActionItem {
   category: 'work' | 'study' | 'personal' | 'urgent' | 'other';
   dueDate: string | null;
   dueTime: string | null;
+  recurrence?: 'daily' | 'weekly' | null;
   tags: string[];
   originalMessage: string;
   aiConfidence: number;
@@ -149,6 +150,9 @@ class SupabaseActionItemsService extends EventEmitter {
       ai_confidence: itemData.aiConfidence || 1.0,
       completed_at: null,
     };
+    // Only write the column when set — if migration 004 hasn't been applied
+    // yet, including it would error EVERY insert, not just recurring ones.
+    if (itemData.recurrence) (row as any).recurrence = itemData.recurrence;
 
     const { data, error } = await this.getDb(jwt)
       .from('action_items')
@@ -275,6 +279,7 @@ class SupabaseActionItemsService extends EventEmitter {
     if (updates.dueDate !== undefined) updateData.due_date = updates.dueDate ? updates.dueDate.split('T')[0] : null;
     if (updates.dueTime !== undefined) updateData.due_time = updates.dueTime;
     if (updates.tags !== undefined) updateData.tags = updates.tags;
+    if (updates.recurrence !== undefined) updateData.recurrence = updates.recurrence || null;
     if (updates.completedAt !== undefined) updateData.completed_at = updates.completedAt;
 
     let query = this.getDb(jwt).from('action_items').update(updateData).eq('id', id);
@@ -412,6 +417,7 @@ class SupabaseActionItemsService extends EventEmitter {
       category: row.category,
       dueDate: row.due_date,
       dueTime: row.due_time,
+      recurrence: row.recurrence || null,
       tags: row.tags || [],
       originalMessage: row.original_message ? decryptContent(row.original_message) : row.original_message,
       aiConfidence: row.ai_confidence != null ? Number(row.ai_confidence) : 0,
