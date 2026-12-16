@@ -150,7 +150,7 @@ class SupabaseActionItemsService extends EventEmitter {
       ai_confidence: itemData.aiConfidence || 1.0,
       completed_at: null,
     };
-    // Only write the column when set — if migration 004 hasn't been applied
+    // Only write the column when set — if migration 005 hasn't been applied
     // yet, including it would error EVERY insert, not just recurring ones.
     if (itemData.recurrence) (row as any).recurrence = itemData.recurrence;
 
