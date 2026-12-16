@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { USER_DATA_TABLES } from '../services/account-deletion';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildWikiMarkdown, redactSensitive, wikiPathForDate } from '../services/wiki-export';
 import type { DailySummaryData } from '../services/daily-summary';
@@ -416,6 +416,12 @@ test('encrypted whatsapp message search decrypts a bounded server-side window', 
   assert.match(source, /limit: 2000/);
   assert.match(source, /scanWindow\.data\.map\(decryptMessage\)/);
   assert.match(source, /matched\.slice\(offset, offset \+ limit\)/);
+});
+
+
+test('obsolete plaintext user memory service is not present', () => {
+  const duplicatePath = path.resolve(__dirname, '..', '..', 'src/services/user-memory.ts');
+  assert.equal(existsSync(duplicatePath), false);
 });
 
 
