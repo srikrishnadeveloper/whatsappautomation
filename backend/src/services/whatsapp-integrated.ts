@@ -30,6 +30,7 @@ import { supabase } from '../config/supabase';
 import log from './activity-log';
 import clog from './console-logger';
 import { systemState } from './system-state';
+import { encryptBinaryContent, decryptBinaryContent } from './encryption';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -280,13 +281,14 @@ interface MediaDiskMeta {
 let mediaDiskIndex: Record<string, MediaDiskMeta> = {};
 try {
   if (fs.existsSync(MEDIA_META_FILE)) {
-    mediaDiskIndex = JSON.parse(fs.readFileSync(MEDIA_META_FILE, 'utf-8'));
+    const storedIndex = decryptBinaryContent(fs.readFileSync(MEDIA_META_FILE));
+    if (storedIndex) mediaDiskIndex = JSON.parse(storedIndex.toString('utf-8'));
   }
 } catch { mediaDiskIndex = {}; }
 
 function saveMediaIndex() {
   try {
-    fs.writeFileSync(MEDIA_META_FILE, JSON.stringify(mediaDiskIndex), 'utf-8');
+    fs.writeFileSync(MEDIA_META_FILE, encryptBinaryContent(Buffer.from(JSON.stringify(mediaDiskIndex), 'utf-8')));
   } catch {}
 }
 
@@ -294,7 +296,7 @@ function saveMediaToDisk(key: string, entry: MediaCacheEntry) {
   try {
     if (!fs.existsSync(MEDIA_DIR)) fs.mkdirSync(MEDIA_DIR, { recursive: true });
     const safeKey = key.replace(/[^a-zA-Z0-9_\-]/g, '_');
-    fs.writeFileSync(path.join(MEDIA_DIR, safeKey), entry.buffer);
+    fs.writeFileSync(path.join(MEDIA_DIR, safeKey), encryptBinaryContent(entry.buffer));
     mediaDiskIndex[key] = {
       mimeType: entry.mimeType,
       fileName: entry.fileName,
@@ -314,7 +316,9 @@ function loadMediaFromDisk(key: string): MediaCacheEntry | null {
     const safeKey = key.replace(/[^a-zA-Z0-9_\-]/g, '_');
     const filePath = path.join(MEDIA_DIR, safeKey);
     if (!fs.existsSync(filePath)) return null;
-    const buffer = fs.readFileSync(filePath);
+    const storedBuffer = fs.readFileSync(filePath);
+    const buffer = decryptBinaryContent(storedBuffer);
+    if (!buffer) return null;
     return {
       buffer,
       mimeType: meta.mimeType,

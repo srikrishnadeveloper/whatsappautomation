@@ -10,7 +10,7 @@ import { registrationAllowed } from '../routes/auth-supabase';
 import { extractToken } from '../middleware/auth-supabase';
 import { hybridMessageStore } from '../services/hybrid-message-store';
 import { hybridActionItems } from '../services/hybrid-action-items';
-import { encryptContent, decryptContent } from '../services/encryption';
+import { encryptContent, decryptContent, encryptBinaryContent, decryptBinaryContent, isBinaryEncrypted } from '../services/encryption';
 
 
 function fixture(): DailySummaryData {
@@ -192,12 +192,27 @@ test('message encryption round-trips and rejects weak secrets', () => {
     assert.equal(encrypted.includes('private message'), false);
     assert.equal(decryptContent(encrypted), 'private message');
 
+    const plaintextMedia = Buffer.from('private media bytes');
+    const encryptedMedia = encryptBinaryContent(plaintextMedia);
+    assert.equal(isBinaryEncrypted(encryptedMedia), true);
+    assert.equal(encryptedMedia.includes(plaintextMedia), false);
+    assert.deepEqual(decryptBinaryContent(encryptedMedia), plaintextMedia);
+    assert.deepEqual(decryptBinaryContent(plaintextMedia), plaintextMedia);
+
     process.env.ENCRYPTION_SECRET = 'short';
     assert.throws(() => encryptContent('private message'), /at least 32 characters/);
   } finally {
     if (oldSecret === undefined) delete process.env.ENCRYPTION_SECRET;
     else process.env.ENCRYPTION_SECRET = oldSecret;
   }
+});
+
+
+test('persistent whatsapp media is encrypted before disk storage', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/whatsapp-integrated.ts'), 'utf8');
+  assert.match(source, /encryptBinaryContent\(entry\.buffer\)/);
+  assert.match(source, /decryptBinaryContent\(storedBuffer\)/);
+  assert.match(source, /encryptBinaryContent\(Buffer\.from\(JSON\.stringify\(mediaDiskIndex\)/);
 });
 
 test('non-owner JWT refresh cannot hijack the WhatsApp session owner', () => {
