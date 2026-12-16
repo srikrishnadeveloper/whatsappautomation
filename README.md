@@ -482,6 +482,24 @@ npm start
 
 Set environment variables in the Render dashboard.
 
+### Backend → Render
+
+Node web service, build `npm install && npm run build`, start `npm start`.
+
+| Variable | Required | Purpose |
+|:---------|:---------|:--------|
+| `SUPABASE_URL` | recommended | Project URL — falls back to the publishable project in production, but set it explicitly |
+| `SUPABASE_ANON_KEY` | recommended | Publishable anon key (same one as the frontend) |
+| `SUPABASE_SERVICE_ROLE_KEY` | optional | Unlocks privileged admin operations (logout revocation, deletion) |
+| `GOOGLE_AI_API_KEY` | yes for AI | Gemini search/chat/classification |
+| `FRONTEND_URL` | yes | CORS allowlist — the Vercel frontend origin |
+| `ENCRYPTION_KEY` | yes | Encrypts stored tokens/message metadata at rest |
+
+**Auto-deploy is currently unreliable** — if the live process predates the latest
+commits (check `curl https://whatsappautomationb.onrender.com/api/health` — it
+reports uptime and, on newer builds, the deployed `commit`), trigger a manual
+deploy from the Render dashboard → the service → **Manual Deploy → latest commit**.
+
 ### Frontend → Vercel
 
 ```bash
