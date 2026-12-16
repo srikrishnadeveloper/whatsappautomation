@@ -102,7 +102,7 @@ export default function Landing() {
               className="p-5 rounded-2xl border border-[var(--border-light)] bg-[var(--bg-secondary)] hover:shadow-md transition-shadow"
             >
               <div className="w-9 h-9 rounded-lg bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center mb-3">
-                <Icon className="w-4.5 h-4.5 text-indigo-600 dark:text-indigo-400" />
+                <Icon className="w-[18px] h-[18px] text-indigo-600 dark:text-indigo-400" />
               </div>
               <h3 className="font-semibold mb-1.5 text-sm">{title}</h3>
               <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{body}</p>
