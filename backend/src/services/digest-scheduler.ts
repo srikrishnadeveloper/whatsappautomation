@@ -74,6 +74,14 @@ export function composeDigest(pending: any[], todayStr: string): string | null {
   return lines.join('\n');
 }
 
+// Bounded morning window [8, 12) in the owner's local time: without an upper
+// bound a server restart at 9pm would deliver the "good morning" digest at
+// night. Exported for tests; `now` must already be offset-shifted via localNow.
+export function inDigestWindow(now: Date): boolean {
+  const hour = now.getUTCHours();
+  return hour >= 8 && hour < 12;
+}
+
 async function maybeSendDigest(): Promise<void> {
   try {
     if (process.env.DAILY_DIGEST_ENABLED === 'false') return;
@@ -81,8 +89,7 @@ async function maybeSendDigest(): Promise<void> {
 
     const now = localNow();
     const todayStr = localDateString(now);
-    const hour = now.getUTCHours(); // localNow is already offset-shifted
-    if (hour < 8) return; // morning window only
+    if (!inDigestWindow(now)) return;
 
     const state = loadDigestState();
     if (state.lastSentDate === todayStr) return;

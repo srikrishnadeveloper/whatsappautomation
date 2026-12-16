@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { composeDigest } from '../services/digest-scheduler';
+import { composeDigest, inDigestWindow } from '../services/digest-scheduler';
 
 test('composeDigest stays silent when nothing is due — silence beats noise', () => {
   assert.equal(composeDigest([], '2026-12-17'), null);
@@ -39,4 +39,14 @@ test('composeDigest caps long lists instead of wall-of-text spam', () => {
 test('digest includes command hint so users discover the loop', () => {
   const out = composeDigest([{ title: 'X', dueDate: '2026-12-17' }], '2026-12-17')!;
   assert.match(out, /done <task name>/);
+});
+
+
+test('inDigestWindow bounds the morning to [8, 12)', () => {
+  const at = (h: number) => new Date(Date.UTC(2026, 0, 15, h, 0, 0));
+  assert.equal(inDigestWindow(at(7)), false);
+  assert.equal(inDigestWindow(at(8)), true);
+  assert.equal(inDigestWindow(at(11)), true);
+  assert.equal(inDigestWindow(at(12)), false);
+  assert.equal(inDigestWindow(at(21)), false); // the 9pm-restart case
 });
