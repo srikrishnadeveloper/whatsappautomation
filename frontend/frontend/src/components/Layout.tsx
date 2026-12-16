@@ -20,6 +20,7 @@ import clsx from 'clsx'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE, authFetch } from '../services/api'
 import { connectAuthSSE } from '../services/authSSE'
+import { startDeadlineReminders } from '../services/deadlineReminders'
 
 const navigation = [
   { name: 'Inbox',           href: '/dashboard', icon: Inbox },
@@ -45,6 +46,10 @@ export default function Layout() {
   const location = useLocation()
   const navigate = useNavigate()
   const { user, logout } = useAuth()
+
+  useEffect(() => {
+    if (user) startDeadlineReminders()
+  }, [user])
 
   const handleLogout = async () => {
     await logout()
