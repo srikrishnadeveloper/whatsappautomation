@@ -61,6 +61,13 @@ interface WAMessage {
       hasActionable: boolean
       mimeType: string
     }
+    audioAnalysis?: {
+      transcript: string
+      summary: string
+      language: string
+      hasActionable: boolean
+      mimeType: string
+    }
   }
 }
 
@@ -152,7 +159,9 @@ function toInboxItem(msg: WAMessage): InboxItem {
 
   if (isMedia && mediaType !== 'document') {
     subject = MEDIA_TYPE_LABELS[mediaType]?.label ?? 'Media'
-    summary = msg.metadata?.imageAnalysis?.description?.slice(0, 140) || ''
+    summary = mediaType === 'audio'
+      ? (msg.metadata?.audioAnalysis?.summary || msg.metadata?.audioAnalysis?.transcript?.slice(0, 140) || '')
+      : (msg.metadata?.imageAnalysis?.description?.slice(0, 140) || '')
   } else if (mediaType === 'document') {
     subject = msg.metadata?.document?.fileName || 'Document'
     summary = `${msg.metadata?.document?.mimeType ?? ''} ${formatFileSize(msg.metadata?.document?.fileSize ?? 0)}`.trim()
@@ -453,6 +462,35 @@ function ExpandedWA({ msg }: { msg: WAMessage }) {
               </div>
             )}
             {msg.metadata.imageAnalysis.hasActionable && (
+              <div className="flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
+                <CheckCheck className="w-3 h-3" />
+                Contains actionable content
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Voice note transcription — shown when Gemini transcribed this audio */}
+      {msg.metadata?.audioAnalysis?.transcript && (
+        <div className="rounded-lg border border-purple-100 dark:border-purple-900 overflow-hidden">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 dark:bg-purple-900/30 border-b border-purple-100 dark:border-purple-900">
+            <Music className="w-3 h-3 text-purple-500" />
+            <p className="text-[10px] font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">Voice Note Transcription</p>
+            {msg.metadata.audioAnalysis.language && msg.metadata.audioAnalysis.language !== 'unknown' && (
+              <span className="ml-auto text-[10px] text-purple-400 font-medium">{msg.metadata.audioAnalysis.language}</span>
+            )}
+          </div>
+          <div className="p-3 bg-purple-50/40 dark:bg-purple-900/10 space-y-2">
+            <p className="text-xs text-[var(--text-primary)] font-mono leading-relaxed whitespace-pre-wrap break-words bg-white dark:bg-black/20 rounded px-2 py-1.5 border border-purple-100 dark:border-purple-900">
+              {msg.metadata.audioAnalysis.transcript}
+            </p>
+            {msg.metadata.audioAnalysis.summary && (
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                {msg.metadata.audioAnalysis.summary}
+              </p>
+            )}
+            {msg.metadata.audioAnalysis.hasActionable && (
               <div className="flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">
                 <CheckCheck className="w-3 h-3" />
                 Contains actionable content
