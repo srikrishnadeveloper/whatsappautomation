@@ -107,7 +107,7 @@ export async function buildDailySummary(userId?: string, jwt?: string, dateInput
 
   const { data: allMessages } = await hybridMessageStore.getAll({ limit: 1000, userId, jwt });
   const messages = allMessages.filter((m: any) => {
-    const timestamp = m.created_at || m.timestamp;
+    const timestamp = m.timestamp || m.created_at;
     return timestamp >= startISO && timestamp < endISO;
   });
 

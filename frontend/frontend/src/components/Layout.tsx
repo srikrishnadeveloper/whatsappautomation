@@ -13,7 +13,7 @@ import {
   LogOut,
   ChevronDown,
   MessageSquare,
-  BarChart3
+  BarChart3, CalendarDays
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import clsx from 'clsx'
@@ -27,6 +27,7 @@ const navigation = [
   { name: 'Tasks',           href: '/tasks',     icon: CheckSquare },
   { name: 'AI Chat',         href: '/search',    icon: MessageSquare },
   { name: 'Analytics',       href: '/analytics', icon: BarChart3 },
+  { name: 'Digest',          href: '/digest',    icon: CalendarDays },
   { name: 'Connect WhatsApp', href: '/',          icon: Smartphone },
   { name: 'Settings',        href: '/settings',  icon: Settings },
 ]
