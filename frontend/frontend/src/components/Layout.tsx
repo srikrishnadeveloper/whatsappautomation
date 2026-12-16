@@ -20,6 +20,7 @@ import clsx from 'clsx'
 import { useAuth } from '../context/AuthContext'
 import { API_BASE, authFetch } from '../services/api'
 import { connectAuthSSE } from '../services/authSSE'
+import BackendStatusBanner from './BackendStatusBanner'
 import { startDeadlineReminders } from '../services/deadlineReminders'
 
 const navigation = [
@@ -225,6 +226,7 @@ export default function Layout() {
 
         {/* Page content */}
         <main className="flex-1 p-2 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full animate-fade-in overflow-x-hidden overflow-y-auto relative min-h-0">
+          <BackendStatusBanner />
           <Outlet />
         </main>
       </div>
