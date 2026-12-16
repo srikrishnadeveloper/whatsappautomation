@@ -75,6 +75,12 @@ export default function ActionItems() {
   const [priorityFilter, setPriorityFilter] = useState<string>('all')
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
   const [selectMode, setSelectMode] = useState(false)
+  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list')
+  const [calMonth, setCalMonth] = useState(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  })
+  const [calSelectedDay, setCalSelectedDay] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
@@ -298,6 +304,12 @@ export default function ActionItems() {
         <h1 className="text-xl font-semibold text-[var(--text-primary)]">Action Items</h1>
         <div className="flex items-center gap-2">
           <button
+            onClick={() => setViewMode(viewMode === 'list' ? 'calendar' : 'list')}
+            className="notion-btn text-sm"
+          >
+            {viewMode === 'list' ? 'Calendar' : 'List'}
+          </button>
+          <button
             onClick={() => selectMode ? exitSelectMode() : setSelectMode(true)}
             className="notion-btn text-sm"
           >
@@ -362,14 +374,30 @@ export default function ActionItems() {
         </button>
       </div>
 
+      {/* Calendar View */}
+      {viewMode === 'calendar' && (
+        <CalendarView
+          items={filteredItems}
+          month={calMonth}
+          onMonthChange={setCalMonth}
+          selectedDay={calSelectedDay}
+          onSelectDay={setCalSelectedDay}
+          expandedItems={expandedItems}
+          onToggleExpand={toggleExpand}
+          onToggleComplete={toggleComplete}
+          onDelete={deleteItem}
+          onEditTags={editTags}
+        />
+      )}
+
       {/* Action Items List */}
-      {filteredItems.length === 0 ? (
+      {viewMode === 'list' && filteredItems.length === 0 ? (
         <div className="py-12 text-center">
           <p className="text-[var(--text-muted)] text-sm">
             No action items found.
           </p>
         </div>
-      ) : (
+      ) : viewMode === 'list' ? (
         <div>
           {/* Priority Sections */}
           {(['urgent', 'high', 'medium', 'low'] as const).map(priority => {
@@ -392,6 +420,10 @@ export default function ActionItems() {
                       onToggleExpand={() => toggleExpand(item.id)}
                       onToggleComplete={() => toggleComplete(item)}
                       onDelete={() => deleteItem(item.id)}
+                    selectMode={selectMode}
+                    selected={selectedIds.has(item.id)}
+                    onToggleSelect={() => toggleSelect(item.id)}
+                    onEditTags={(tags) => editTags(item, tags)}
                     />
                   ))}
                 </div>
@@ -426,7 +458,7 @@ export default function ActionItems() {
             </div>
           )}
         </div>
-      )}
+      ) : null}
 
       {/* Bulk action bar */}
       {selectMode && selectedIds.size > 0 && (
@@ -659,6 +691,136 @@ function ActionItemRow({
             </div>
           )}
         </div>
+      )}
+    </div>
+  )
+}
+
+function CalendarView({
+  items,
+  month,
+  onMonthChange,
+  selectedDay,
+  onSelectDay,
+  expandedItems,
+  onToggleExpand,
+  onToggleComplete,
+  onDelete,
+  onEditTags,
+}: {
+  items: ActionItem[]
+  month: string
+  onMonthChange: (m: string) => void
+  selectedDay: string | null
+  onSelectDay: (d: string | null) => void
+  expandedItems: Set<string>
+  onToggleExpand: (id: string) => void
+  onToggleComplete: (item: ActionItem) => void
+  onDelete: (id: string) => void
+  onEditTags: (item: ActionItem, tags: string[]) => void
+}) {
+  const [year, mon] = month.split('-').map(Number)
+  const firstOfMonth = new Date(year, mon - 1, 1)
+  const daysInMonth = new Date(year, mon, 0).getDate()
+  const startWeekday = firstOfMonth.getDay()
+  const today = new Date().toISOString().slice(0, 10)
+
+  const byDay: Record<string, ActionItem[]> = {}
+  for (const item of items) {
+    if (!item.dueDate) continue
+    const day = item.dueDate.slice(0, 10)
+    if (!byDay[day]) byDay[day] = []
+    byDay[day].push(item)
+  }
+
+  const shiftMonth = (delta: number) => {
+    const d = new Date(year, mon - 1 + delta, 1)
+    onMonthChange(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+    onSelectDay(null)
+  }
+
+  const monthLabel = firstOfMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
+  const dayItems = selectedDay ? (byDay[selectedDay] || []) : []
+  const undated = items.filter(i => !i.dueDate && i.status !== 'completed').length
+
+  return (
+    <div className="mb-6">
+      <div className="flex items-center justify-between mb-3">
+        <button onClick={() => shiftMonth(-1)} className="p-1 rounded hover:bg-[var(--bg-hover)]">
+          <ChevronRight className="w-4 h-4 rotate-180 text-[var(--text-muted)]" />
+        </button>
+        <h2 className="text-sm font-medium text-[var(--text-primary)]">{monthLabel}</h2>
+        <button onClick={() => shiftMonth(1)} className="p-1 rounded hover:bg-[var(--bg-hover)]">
+          <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-[var(--text-muted)] mb-1">
+        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => <div key={d}>{d}</div>)}
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {Array.from({ length: startWeekday }).map((_, i) => <div key={`pad-${i}`} />)}
+        {Array.from({ length: daysInMonth }).map((_, i) => {
+          const dayNum = i + 1
+          const iso = `${year}-${String(mon).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`
+          const dayEntries = byDay[iso] || []
+          const pendingCount = dayEntries.filter(e => e.status !== 'completed').length
+          const isOverdueDay = iso < today && pendingCount > 0
+          const isSelected = selectedDay === iso
+          return (
+            <button
+              key={iso}
+              onClick={() => onSelectDay(isSelected ? null : iso)}
+              className={clsx(
+                'aspect-square rounded-lg text-xs flex flex-col items-center justify-center gap-0.5 border transition-colors',
+                isSelected
+                  ? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-900/30'
+                  : 'border-transparent hover:bg-[var(--bg-hover)]',
+                iso === today && 'font-bold text-indigo-500'
+              )}
+            >
+              <span className="text-[var(--text-primary)]">{dayNum}</span>
+              {pendingCount > 0 && (
+                <span className={clsx(
+                  'text-[9px] px-1 rounded-full leading-tight',
+                  isOverdueDay ? 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400' : 'bg-indigo-100 text-indigo-600 dark:bg-indigo-900/40 dark:text-indigo-400'
+                )}>
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+
+      {selectedDay && (
+        <div className="mt-4">
+          <h3 className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide mb-2">
+            {new Date(selectedDay + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}
+            {' '}({dayItems.length})
+          </h3>
+          {dayItems.length === 0 ? (
+            <p className="text-sm text-[var(--text-muted)]">Nothing due this day.</p>
+          ) : (
+            <div className="border-l border-[var(--divider)] ml-1.5 pl-3">
+              {dayItems.map(item => (
+                <ActionItemRow
+                  key={item.id}
+                  item={item}
+                  expanded={expandedItems.has(item.id)}
+                  onToggleExpand={() => onToggleExpand(item.id)}
+                  onToggleComplete={() => onToggleComplete(item)}
+                  onDelete={() => onDelete(item.id)}
+                  onEditTags={(tags) => onEditTags(item, tags)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {undated > 0 && (
+        <p className="text-xs text-[var(--text-muted)] mt-3">{undated} pending item{undated !== 1 ? 's' : ''} without a due date are not shown on the calendar.</p>
       )}
     </div>
   )
