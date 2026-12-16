@@ -299,7 +299,6 @@ export default function ActionItems() {
         })
       })
       if (res.ok) {
-        const json = await res.json()
         // Refetch instead of prepending: filtering is server-side, and a new
         // item that does not match the active search/priority/tag filter must
         // not appear in the filtered list.
