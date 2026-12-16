@@ -8,7 +8,8 @@ import {
   Trash2,
   Search,
   RefreshCw,
-  X
+  X,
+  Loader2
 } from 'lucide-react'
 import clsx from 'clsx'
 import { API_BASE, authFetch } from '../services/api'
@@ -73,6 +74,9 @@ export default function ActionItems() {
   const [filter, setFilter] = useState<'all' | 'pending' | 'in_progress' | 'completed'>('all')
   const [priorityFilter, setPriorityFilter] = useState<string>('all')
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [bulkBusy, setBulkBusy] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
   const [newItem, setNewItem] = useState({
     title: '',
@@ -190,6 +194,55 @@ export default function ActionItems() {
     }
   }
 
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const exitSelectMode = () => {
+    setSelectMode(false)
+    setSelectedIds(new Set())
+  }
+
+  const bulkComplete = async () => {
+    setBulkBusy(true)
+    try {
+      const results = await Promise.allSettled([...selectedIds].map(id =>
+        authFetch(`${API_BASE}/actions/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'completed' })
+        })
+      ))
+      const done = new Set([...selectedIds].filter((_, i) => results[i].status === 'fulfilled' && (results[i] as PromiseFulfilledResult<Response>).value.ok))
+      setItems(prev => prev.map(i => done.has(i.id) ? { ...i, status: 'completed' as const } : i))
+      fetchStats()
+      exitSelectMode()
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
+  const bulkDelete = async () => {
+    if (!confirm(`Delete ${selectedIds.size} selected item${selectedIds.size !== 1 ? 's' : ''}?`)) return
+    setBulkBusy(true)
+    try {
+      const results = await Promise.allSettled([...selectedIds].map(id =>
+        authFetch(`${API_BASE}/actions/${id}`, { method: 'DELETE' })
+      ))
+      const done = new Set([...selectedIds].filter((_, i) => results[i].status === 'fulfilled' && (results[i] as PromiseFulfilledResult<Response>).value.ok))
+      setItems(prev => prev.filter(i => !done.has(i.id)))
+      fetchStats()
+      exitSelectMode()
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+
   const toggleExpand = (id: string) => {
     setExpandedItems(prev => {
       const next = new Set(prev)
@@ -223,13 +276,21 @@ export default function ActionItems() {
       {/* Header */}
       <div className="flex items-center justify-between mb-1">
         <h1 className="text-xl font-semibold text-[var(--text-primary)]">Action Items</h1>
-        <button 
-          onClick={() => setShowAddModal(true)}
-          className="notion-btn flex items-center gap-1.5 text-sm"
-        >
-          <Plus className="w-4 h-4" />
-          New
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => selectMode ? exitSelectMode() : setSelectMode(true)}
+            className="notion-btn text-sm"
+          >
+            {selectMode ? 'Cancel' : 'Select'}
+          </button>
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="notion-btn flex items-center gap-1.5 text-sm"
+          >
+            <Plus className="w-4 h-4" />
+            New
+          </button>
+        </div>
       </div>
       
       {/* Subtitle stats */}
@@ -335,11 +396,30 @@ export default function ActionItems() {
                     onToggleExpand={() => toggleExpand(item.id)}
                     onToggleComplete={() => toggleComplete(item)}
                     onDelete={() => deleteItem(item.id)}
+                    selectMode={selectMode}
+                    selected={selectedIds.has(item.id)}
+                    onToggleSelect={() => toggleSelect(item.id)}
                   />
                 ))}
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Bulk action bar */}
+      {selectMode && selectedIds.size > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-4 py-2 rounded-lg shadow-lg border border-[var(--border-color)] bg-[var(--bg-primary)]">
+          <span className="text-sm text-[var(--text-primary)]">{selectedIds.size} selected</span>
+          <button onClick={bulkComplete} disabled={bulkBusy} className="notion-btn text-sm flex items-center gap-1">
+            {bulkBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+            Complete
+          </button>
+          <button onClick={bulkDelete} disabled={bulkBusy} className="notion-btn text-sm text-red-500 flex items-center gap-1">
+            <Trash2 className="w-3.5 h-3.5" />
+            Delete
+          </button>
+          <button onClick={exitSelectMode} className="notion-btn text-sm">Cancel</button>
         </div>
       )}
 
@@ -434,19 +514,34 @@ function ActionItemRow({
   expanded,
   onToggleExpand,
   onToggleComplete,
-  onDelete
+  onDelete,
+  selectMode = false,
+  selected = false,
+  onToggleSelect,
 }: {
   item: ActionItem
   expanded: boolean
   onToggleExpand: () => void
   onToggleComplete: () => void
   onDelete: () => void
+  selectMode?: boolean
+  selected?: boolean
+  onToggleSelect?: () => void
 }) {
   const isCompleted = item.status === 'completed'
   const overdue = isOverdue(item.dueDate) && !isCompleted
 
   return (
-    <div className="notion-row group">
+    <div className={clsx('notion-row group', selected && 'bg-[var(--bg-surface-soft)]')}>
+      {selectMode && (
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onToggleSelect}
+          className="mr-2 accent-indigo-500 w-3.5 h-3.5 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        />
+      )}
       {/* Checkbox */}
       <button
         onClick={onToggleComplete}
