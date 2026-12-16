@@ -219,7 +219,7 @@ export default function Settings() {
     setDataExporting(key)
     setDataExportMessage(null)
     try {
-      const res = await authFetch(`${API_BASE}/${kind}/export?format=${format}`)
+      const res = await authFetch(`${API_BASE}/${kind === 'action-items' ? 'actions' : kind}/export?format=${format}`)
       if (!res.ok) {
         const json = await res.json().catch(() => ({}))
         throw new Error(json.error || `Export failed (${res.status})`)

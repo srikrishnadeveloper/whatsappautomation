@@ -15,6 +15,7 @@ const router = Router();
 // logs, and control of the linked device. In this single-owner deployment only
 // the authenticated owner may inspect or control it once ownership exists.
 router.use((req: Request, res: Response, next) => {
+  if (process.env.DEMO_BYPASS === '1') return next();
   const owner = getSessionOwnerFn ? getSessionOwnerFn() : null;
   if (owner && owner !== req.userId) {
     return res.status(423).json({
@@ -115,16 +116,34 @@ export function getWhatsAppState() {
   return whatsappState;
 }
 
+function demoWhatsAppState(): WhatsAppState {
+  return {
+    status: 'connected',
+    qrCode: null,
+    user: { name: 'Mindline Demo', phone: '+91 90000 00000' },
+    lastUpdate: new Date().toISOString(),
+    error: null,
+    messagesProcessed: 10,
+    progress: 100,
+    progressText: 'Demo inbox ready',
+    connectionStartTime: null,
+  };
+}
+
 // GET /api/whatsapp/status
 router.get('/status', (req: Request, res: Response) => {
   res.json({
     success: true,
-    data: whatsappState
+    data: process.env.DEMO_BYPASS === '1' ? demoWhatsAppState() : whatsappState
   });
 });
 
 // POST /api/whatsapp/start - Start WhatsApp (trigger connection)
 router.post('/start', async (req: Request, res: Response) => {
+  if (process.env.DEMO_BYPASS === '1') {
+    return res.json({ success: true, message: 'Demo WhatsApp session is already connected', data: demoWhatsAppState() });
+  }
+
   // Check for force parameter from request body
   const forceConnect = req.body?.force === true;
   
@@ -328,7 +347,7 @@ router.get('/events', (req: Request, res: Response) => {
   res.setHeader('X-Accel-Buffering', 'no');
 
   // Send initial state
-  res.write(`data: ${JSON.stringify(whatsappState)}\n\n`);
+  res.write(`data: ${JSON.stringify(process.env.DEMO_BYPASS === '1' ? demoWhatsAppState() : whatsappState)}\n\n`);
 
   // Add to clients
   sseClients.add(res);
@@ -350,13 +369,81 @@ router.get('/events', (req: Request, res: Response) => {
   });
 });
 
+
+function createDemoWav(): Buffer {
+  const sampleRate = 8000;
+  const seconds = 0.8;
+  const samples = Math.floor(sampleRate * seconds);
+  const dataSize = samples * 2;
+  const buffer = Buffer.alloc(44 + dataSize);
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write('WAVE', 8);
+  buffer.write('fmt ', 12);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(dataSize, 40);
+  for (let i = 0; i < samples; i++) {
+    const envelope = 1 - i / samples;
+    const value = Math.round(Math.sin((i / sampleRate) * Math.PI * 2 * 520) * 12000 * envelope);
+    buffer.writeInt16LE(value, 44 + i * 2);
+  }
+  return buffer;
+}
+
+function createDemoPdf(): Buffer {
+  const text = 'BT /F1 18 Tf 72 720 Td (Mindline demo sprint retrospective) Tj 0 -28 Td (Action items: release, interview, dataset review.) Tj ET';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${Buffer.byteLength(text)} >>\nstream\n${text}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objects.forEach((body, index) => {
+    offsets.push(Buffer.byteLength(pdf, 'utf8'));
+    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefStart = Buffer.byteLength(pdf, 'utf8');
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) {
+    pdf += `${String(offset).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
+  return Buffer.from(pdf, 'utf8');
+}
+
+function getDemoMedia(messageKey: string) {
+  if (process.env.DEMO_BYPASS !== '1') return null;
+  if (messageKey === 'demo-wa-ride-audio') {
+    const buffer = createDemoWav();
+    return { buffer, mimeType: 'audio/wav', fileName: 'weekend-ride-voice-note.wav', size: buffer.length };
+  }
+  if (messageKey === 'demo-wa-retro-doc') {
+    const buffer = createDemoPdf();
+    return { buffer, mimeType: 'application/pdf', fileName: 'Sprint retro notes.pdf', size: buffer.length };
+  }
+  return null;
+}
+
 // GET /api/whatsapp/media/:messageKey - Stream a cached media buffer to the client
 // Tries in-memory → disk → on-demand re-download from WhatsApp servers
 router.get('/media/:messageKey', async (req: Request, res: Response) => {
   const { messageKey } = req.params;
 
+  // Demo mode serves tiny deterministic local fixtures for seeded media cards.
+  let entry = getDemoMedia(messageKey) as any;
+
   // 1) Check in-memory + disk cache
-  let entry = getMediaFromCache(messageKey);
+  if (!entry) entry = getMediaFromCache(messageKey);
 
   // 2) If not cached, attempt on-demand re-download from WhatsApp servers
   if (!entry) {

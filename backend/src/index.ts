@@ -11,6 +11,7 @@ import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 import path from 'path';
+import fs from 'fs';
 
 // Load environment variables from backend .env only
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -41,6 +42,7 @@ import { startWhatsApp, stopWhatsApp, logoutWhatsApp, setSessionOwner, getSessio
 import log from './services/activity-log';
 import clog from './services/console-logger';
 import { initMLClassifier } from './classifier/ml';
+import { seedDemoData } from './services/demo-data';
 
 // Wire up WhatsApp functions to routes
 setWhatsAppFunctions(startWhatsApp, stopWhatsApp, logoutWhatsApp, setSessionOwner, getSessionOwner);
@@ -73,6 +75,19 @@ app.use(cors({
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
+    }
+    // Credential-free demo mode is loopback-only in practice. Allow any local
+    // loopback dev-server port so POST/SSE browser requests are not dependent
+    // on the exact Vite port that happened to be free.
+    if (process.env.DEMO_BYPASS === '1') {
+      try {
+        const url = new URL(origin);
+        if (url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')) {
+          return callback(null, true);
+        }
+      } catch {
+        // Fall through to the explicit rejection below.
+      }
     }
     // Allow only this project's Vercel preview URLs, never every *.vercel.app site.
     try {
@@ -140,28 +155,39 @@ app.use('/api/gmail',   requireAuth, refreshJwtMiddleware, gmailRouter);
 app.use('/api/privacy', requireAuth, refreshJwtMiddleware, privacyRouter);
 app.use('/api/wiki-export', requireAuth, refreshJwtMiddleware, wikiExportRouter);
 
-// Root endpoint
-app.get('/', (req, res) => {
-  res.json({
-    name: 'WhatsApp Task Manager API',
-    version: '2.0.0',
-    status: 'running',
-    endpoints: {
-      auth: '/api/auth',
-      health: '/api/health',
-      messages: '/api/messages',
-      classify: '/api/classify',
-      stats: '/api/stats',
-      logs: '/api/logs',
-      whatsapp: '/api/whatsapp',
-      actions: '/api/actions',
-      search: '/api/search',
-      dailySummary: '/api/daily-summary',
-      gmail: '/api/gmail',
-      wikiExport: '/api/wiki-export'
-    }
+const frontendDist = path.resolve(__dirname, '../../frontend/frontend/dist');
+const frontendIndex = path.join(frontendDist, 'index.html');
+const hasFrontendBuild = fs.existsSync(frontendIndex);
+
+if (hasFrontendBuild) {
+  app.use(express.static(frontendDist));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    return res.sendFile(frontendIndex);
   });
-});
+} else {
+  app.get('/', (req, res) => {
+    res.json({
+      name: 'WhatsApp Task Manager API',
+      version: '2.0.0',
+      status: 'running',
+      endpoints: {
+        auth: '/api/auth',
+        health: '/api/health',
+        messages: '/api/messages',
+        classify: '/api/classify',
+        stats: '/api/stats',
+        logs: '/api/logs',
+        whatsapp: '/api/whatsapp',
+        actions: '/api/actions',
+        search: '/api/search',
+        dailySummary: '/api/daily-summary',
+        gmail: '/api/gmail',
+        wikiExport: '/api/wiki-export'
+      }
+    });
+  });
+}
 
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -221,6 +247,10 @@ app.listen(PORT, async () => {
   console.log('  GET  /api/gmail/*      - Gmail integration (auth)');
   console.log('');
 
+  if (process.env.DEMO_BYPASS === '1') {
+    await seedDemoData();
+  }
+
   // Initialize ML classifier (loads trained Naive Bayes model)
   try {
     const mlOk = await initMLClassifier();
@@ -234,7 +264,9 @@ app.listen(PORT, async () => {
   }
 
   // Auto-start WhatsApp if enabled
-  if (AUTO_START_WHATSAPP) {
+  if (process.env.DEMO_BYPASS === '1') {
+    log.info('WhatsApp Demo Mode', 'Using seeded local demo data; real WhatsApp auto-connect is disabled');
+  } else if (AUTO_START_WHATSAPP) {
     const owner = getSessionOwner();
     if (owner) {
       log.info('Auto-starting WhatsApp', `Session owner: ${owner.substring(0, 8)}... — Set AUTO_START_WHATSAPP=false in .env to disable`);
@@ -252,7 +284,9 @@ app.listen(PORT, async () => {
   }
 
   // Start Gmail auto-sync scheduler
-  startGmailAutoSync();
+  if (process.env.DEMO_BYPASS !== '1') {
+    startGmailAutoSync();
+  }
 });
 
 // Graceful shutdown handling

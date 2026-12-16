@@ -824,9 +824,10 @@ function detectTaskIntent(query: string): TaskIntent {
   const q = query.toLowerCase().trim();
 
   // Create
-  if (/^(create|add|make|new)\s+(a\s+)?(task|todo|to-do|action\s*item)/i.test(q)) {
-    // Extract the title after "create task ..."
-    const titleMatch = query.match(/(?:create|add|make|new)\s+(?:a\s+)?(?:task|todo|to-do|action\s*item)\s*[:\-—]?\s*(.+)/i);
+  if (/^(create|add|make|new)\s+(a\s+)?(?:(?:urgent|high|medium|low|work|study|personal)\s+)*(task|todo|to-do|action\s*item)/i.test(q)) {
+    // Extract the title after optional priority/category words such as
+    // "create urgent study task: ...".
+    const titleMatch = query.match(/(?:create|add|make|new)\s+(?:a\s+)?(?:(?:urgent|high|medium|low|work|study|personal)\s+)*(?:task|todo|to-do|action\s*item)\s*[:\-—]?\s*(.+)/i);
     const title = titleMatch?.[1]?.trim();
     const priority = /urgent/i.test(q) ? 'urgent' : /high/i.test(q) ? 'high' : /low/i.test(q) ? 'low' : 'medium';
     const category = /work/i.test(q) ? 'work' : /study/i.test(q) ? 'study' : /personal/i.test(q) ? 'personal' : 'other';
@@ -1472,7 +1473,28 @@ export async function chatStream(
 
   const model = getModelInstance(modelId);
   if (!model) {
-    onChunk({ done: true, sources: [], webSources: [], suggestions: [], stats: { messagesSearched: totalMessages, sourcesFound: 0 }, sessionId, model: modelId });
+    const taskIntent = streamIntent === 'task';
+    const sources = taskIntent ? [] : candidates.slice(0, 5).map(m => buildSource(m, 'Keyword match'));
+    const fallbackReply = taskIntent
+      ? 'AI generation is currently unavailable, but this task command was interpreted locally. The deterministic task result is shown below; no messages were sent to an AI provider.'
+      : candidates.length > 0
+        ? `AI generation is currently unavailable, but I found **${candidates.length}** relevant message${candidates.length === 1 ? '' : 's'}:\n\n${candidates.slice(0, 5).map(m => `- **${m.sender}**${m.chat_name ? ` in ${m.chat_name}` : ''}: “${m.content.replace(/\n/g, ' ').slice(0, 140)}”`).join('\n')}\n\nYou can still use filters, task actions, and source citations while the AI provider is offline.`
+        : `AI generation is currently unavailable, and I couldn't find messages matching “${userQuery}”. Try a contact name, deadline, project keyword, or “create task: …”.`;
+    const fallbackMsg: ChatMessage = {
+      id: genId(),
+      role: 'assistant',
+      content: fallbackReply,
+      timestamp: new Date().toISOString(),
+      sources,
+      suggestions: ['Summarize today', 'Find my tasks', 'Create task: Review release notes'],
+      stats: { messagesSearched: taskIntent ? 0 : totalMessages, sourcesFound: taskIntent ? 0 : candidates.length },
+      model: modelId,
+      intent: streamIntent,
+    };
+    pushMessage(sessionId, fallbackMsg, userId);
+    onChunk({ delta: fallbackReply, done: false });
+    const fallbackTitle = sessionMetaStore.get(sessionId)?.title;
+    onChunk({ done: true, sources, webSources: [], suggestions: fallbackMsg.suggestions!, stats: fallbackMsg.stats!, sessionId, sessionTitle: fallbackTitle, model: modelId, intent: streamIntent });
     return;
   }
 

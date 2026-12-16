@@ -64,7 +64,7 @@ function dueState(item: ActionItemLite): 'overdue' | 'due-today' | null {
 
 async function checkDeadlines() {
   try {
-    const res = await authFetch(`${API_BASE}/action-items?limit=200`)
+    const res = await authFetch(`${API_BASE}/actions?limit=200`)
     if (!res.ok) return
     const json = await res.json()
     if (!json.success) return

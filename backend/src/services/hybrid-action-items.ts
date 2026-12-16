@@ -27,6 +27,7 @@ export interface ActionItem {
   updatedAt: string;
   completedAt: string | null;
   userId?: string;
+  source?: 'whatsapp' | 'gmail';
 }
 
 export interface ActionItemStats {
@@ -46,15 +47,15 @@ class InMemoryActionItemsStore {
   private items: Map<string, ActionItem> = new Map();
   private idCounter: number = 1;
 
-  async add(item: Omit<ActionItem, 'id' | 'createdAt' | 'updatedAt'>, userId?: string): Promise<ActionItem> {
+  async add(item: Omit<ActionItem, 'id' | 'createdAt' | 'updatedAt'> & { createdAt?: string; updatedAt?: string }, userId?: string): Promise<ActionItem> {
     const id = `action-${Date.now()}-${this.idCounter++}`;
     const now = new Date().toISOString();
     const actionItem: ActionItem = {
       ...item,
       userId: userId || item.userId,
       id,
-      createdAt: now,
-      updatedAt: now
+      createdAt: item.createdAt || now,
+      updatedAt: item.updatedAt || item.createdAt || now
     };
     this.items.set(id, actionItem);
     return actionItem;
@@ -217,6 +218,12 @@ class HybridActionItemsStore {
     if (this.initialized) return;
     this.initialized = true;
 
+    if (process.env.DEMO_BYPASS === '1') {
+      console.log('📦 Hybrid Store: Using isolated in-memory action items for demo mode');
+      this.useSupabase = false;
+      return;
+    }
+
     if (hasSupabaseCredentials()) {
       try {
         const { supabaseActionItems } = await import('./supabase-action-items');
@@ -233,7 +240,7 @@ class HybridActionItemsStore {
     }
   }
 
-  async add(item: Omit<ActionItem, 'id' | 'createdAt' | 'updatedAt'>, userId?: string, jwt?: string): Promise<ActionItem> {
+  async add(item: Omit<ActionItem, 'id' | 'createdAt' | 'updatedAt'> & { createdAt?: string; updatedAt?: string }, userId?: string, jwt?: string): Promise<ActionItem> {
     await this.initialize();
     
     if (this.useSupabase && this.supabaseStore) {

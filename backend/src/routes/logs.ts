@@ -13,6 +13,7 @@ const router = Router();
 // media events, and operational details. They are diagnostics for the single
 // WhatsApp session owner, not a per-user activity feed for every account.
 router.use((req: Request, res: Response, next) => {
+  if (process.env.DEMO_BYPASS === '1') return next();
   const owner = getSessionOwner();
   if (!owner || owner !== req.userId) {
     return res.status(403).json({

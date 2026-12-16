@@ -1,8 +1,11 @@
-// Use absolute URL for production, relative for development
-// Production URL must include /api prefix to match backend routing
+// Use an explicit backend URL when provided. Vercel's static deployment keeps
+// the historical Render fallback; other production hosts (including the
+// backend's own combined static server) use same-origin /api so the build is portable.
+const browserHost = typeof window !== 'undefined' ? window.location.hostname : '';
+const useRenderFallback = import.meta.env.PROD && browserHost.endsWith('.vercel.app');
 const API_BASE = import.meta.env.VITE_API_URL 
   ? `${import.meta.env.VITE_API_URL}/api`
-  : (import.meta.env.PROD ? 'https://whatsappautomationb.onrender.com/api' : '/api');
+  : (useRenderFallback ? 'https://whatsappautomationb.onrender.com/api' : '/api');
 
 const AUTH_STORAGE_KEY = 'whatsapp_task_manager_auth';
 

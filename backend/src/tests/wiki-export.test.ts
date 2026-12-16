@@ -11,6 +11,7 @@ import { extractToken } from '../middleware/auth-supabase';
 import { hybridMessageStore } from '../services/hybrid-message-store';
 import { hybridActionItems } from '../services/hybrid-action-items';
 import { encryptContent, decryptContent, encryptBinaryContent, decryptBinaryContent, isBinaryEncrypted } from '../services/encryption';
+import { detectTaskIntent } from '../services/ai-chat';
 
 
 function fixture(): DailySummaryData {
@@ -484,4 +485,57 @@ test('auth logout revokes the caller session instead of only acknowledging it', 
   assert.match(source, /router\.post\('\/logout', requireAuth/);
   assert.match(source, /supabaseAdmin\.auth\.admin\.signOut\(req\.supabaseToken!, 'local'\)/);
   assert.equal(source.includes('stateless — just acknowledge'), false);
+});
+
+test('chat streaming aborts on response close rather than request completion', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/chat.ts'), 'utf8');
+  assert.match(source, /res\.on\('close', \(\) => abortCtrl\.abort\(\)\)/);
+  assert.equal(source.includes("req.on('close', () => abortCtrl.abort())"), false);
+});
+
+test('explicit demo mode isolates stores and disables real connector startup', () => {
+  const messages = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/hybrid-message-store.ts'), 'utf8');
+  const actions = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/hybrid-action-items.ts'), 'utf8');
+  const index = readFileSync(path.resolve(__dirname, '..', '..', 'src/index.ts'), 'utf8');
+  const demo = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/demo-data.ts'), 'utf8');
+  assert.match(messages, /DEMO_BYPASS === '1'[\s\S]*?isolated in-memory messages/);
+  assert.match(actions, /DEMO_BYPASS === '1'[\s\S]*?isolated in-memory action items/);
+  assert.match(index, /real WhatsApp auto-connect is disabled/);
+  assert.match(demo, /credential-free local review/);
+});
+
+test('demo cors allows loopback dev ports without weakening production vercel rules', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/index.ts'), 'utf8');
+  assert.match(source, /DEMO_BYPASS === '1'[\s\S]*?url\.hostname === 'localhost'/);
+  assert.match(source, /host\.endsWith\('\.vercel\.app'\)[\s\S]*?startsWith\('whatsappautomation-'\)/);
+});
+
+test('backend can serve a production frontend build when present', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/index.ts'), 'utf8');
+  assert.match(source, /express\.static\(frontendDist\)/);
+  assert.match(source, /req\.path\.startsWith\('\/api\/'\)/);
+  assert.match(source, /res\.sendFile\(frontendIndex\)/);
+});
+
+
+test('task intent accepts priority and category words before task', () => {
+  const intent = detectTaskIntent('Create study task: Review the scholarship statement PDF');
+  assert.equal(intent.action, 'create');
+  assert.equal(intent.title, 'Review the scholarship statement PDF');
+  assert.equal(intent.category, 'study');
+  assert.equal(intent.priority, 'medium');
+});
+
+test('explicit demo media fixtures remain local deterministic review artifacts', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/whatsapp.ts'), 'utf8');
+  assert.match(source, /Demo mode serves tiny deterministic local fixtures/);
+  assert.match(source, /demo-wa-ride-audio/);
+  assert.match(source, /demo-wa-retro-doc/);
+  assert.match(source, /process\.env\.DEMO_BYPASS !== '1'[\s\S]*?return null/);
+});
+
+test('explicit demo mode can read non-sensitive seeded activity logs', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/logs.ts'), 'utf8');
+  assert.match(source, /DEMO_BYPASS === '1'[\s\S]*?return next\(\)/);
+  assert.match(source, /Activity logs are available only to the WhatsApp session owner/);
 });

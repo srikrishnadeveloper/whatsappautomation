@@ -401,9 +401,10 @@ router.post('/stream', async (req: Request, res: Response) => {
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
 
-    // Abort controller for client disconnect
+    // Abort controller for client disconnect. IncomingMessage 'close' can fire
+    // once the request body is fully consumed, so listen to the response socket.
     const abortCtrl = new AbortController();
-    req.on('close', () => abortCtrl.abort());
+    res.on('close', () => abortCtrl.abort());
 
     // Task action
     const taskAction = await handleTaskAction(message.trim(), userId, jwt);

@@ -15,6 +15,7 @@ import {
   getGmailProfile,
 } from '../services/gmail-service';
 import { triggerUserSync } from '../services/gmail-auto-sync';
+import { getDemoGmailMessages } from '../services/demo-data';
 
 const router = Router();
 
@@ -28,6 +29,21 @@ const boundedInt = (value: unknown, fallback: number, min: number, max: number):
   const parsed = typeof value === 'number' ? value : parseInt(String(value ?? ''), 10);
   return Number.isInteger(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 };
+
+function demoGmailStats() {
+  const messages = getDemoGmailMessages();
+  const count = (field: 'classification' | 'decision' | 'priority') => messages.reduce<Record<string, number>>((acc, message) => {
+    const key = message[field] || 'unknown';
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+  return {
+    total: messages.length,
+    by_classification: count('classification'),
+    by_decision: count('decision'),
+    by_priority: count('priority'),
+  };
+}
 
 
 // POST /api/gmail/save-tokens
@@ -83,6 +99,13 @@ router.post('/sync', async (req: Request, res: Response) => {
     const userId = req.userId!;
     const maxMessages = boundedInt(req.body.maxMessages, 25, 1, 100);
 
+    if (process.env.DEMO_BYPASS === '1') {
+      return res.json({
+        success: true,
+        data: { synced: 0, total: getDemoGmailMessages().length, demo: true, message: 'Demo Gmail dataset is already current' },
+      });
+    }
+
     const result = await syncGmailMessages(userId, maxMessages, req.supabaseToken);
 
     res.json({
@@ -118,6 +141,24 @@ router.get('/messages', async (req: Request, res: Response) => {
       return res.status(400).json({ error: true, message: 'Query filters must be scalar strings' });
     }
 
+    if (process.env.DEMO_BYPASS === '1') {
+      let rows = getDemoGmailMessages();
+      if (classification) rows = rows.filter(message => message.classification === classification);
+      if (decision) rows = rows.filter(message => message.decision === decision);
+      if (priority) rows = rows.filter(message => message.priority === priority);
+      if (search) {
+        const needle = String(search).toLowerCase();
+        rows = rows.filter(message => [message.subject, message.snippet, message.body_text, message.from_name, message.from_email].join(' ').toLowerCase().includes(needle));
+      }
+      const safeOffset = boundedInt(offset, 0, 0, 100000);
+      const safeLimit = boundedInt(limit, 50, 1, 100);
+      return res.json({
+        success: true,
+        data: rows.slice(safeOffset, safeOffset + safeLimit),
+        pagination: { total: rows.length, hasMore: safeOffset + safeLimit < rows.length },
+      });
+    }
+
     const result = await getGmailMessages(userId, {
       classification: classification as string,
       decision: decision as string,
@@ -146,7 +187,9 @@ router.get('/messages', async (req: Request, res: Response) => {
 router.get('/stats', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
-    const stats = await getGmailStats(userId, req.supabaseToken);
+    const stats = process.env.DEMO_BYPASS === '1'
+      ? demoGmailStats()
+      : await getGmailStats(userId, req.supabaseToken);
 
     res.json({ success: true, data: stats });
   } catch (err: any) {
@@ -160,7 +203,15 @@ router.get('/stats', async (req: Request, res: Response) => {
 router.get('/status', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
-    const status = await getGmailSyncStatus(userId, req.supabaseToken);
+    const status = process.env.DEMO_BYPASS === '1'
+      ? {
+          connected: true,
+          email: 'demo@mindline.local',
+          lastSyncAt: new Date().toISOString(),
+          totalSynced: getDemoGmailMessages().length,
+          syncEnabled: true,
+        }
+      : await getGmailSyncStatus(userId, req.supabaseToken);
 
     res.json({ success: true, data: status });
   } catch (err: any) {
@@ -189,6 +240,9 @@ router.post('/check-new', async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
     // Light sync — only 10 messages
+    if (process.env.DEMO_BYPASS === '1') {
+      return res.json({ success: true, data: { newMessages: 0, total: getDemoGmailMessages().length, demo: true } });
+    }
     const result = await triggerUserSync(userId, req.supabaseToken);
     res.json({ success: true, data: result });
   } catch (err: any) {

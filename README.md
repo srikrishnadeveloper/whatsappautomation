@@ -223,7 +223,17 @@ FRONTEND_URL=http://localhost:5173 DEMO_BYPASS=1 npm run dev
 npm run dev
 ```
 
-The backend then authenticates requests as a non-sensitive `demo-user` and serves the existing in-memory mock message data. This bypass is only for local review; never enable `DEMO_BYPASS` or `VITE_DEMO_BYPASS` in production.
+The backend then authenticates requests as a non-sensitive `demo-user`, isolates storage in memory, disables real WhatsApp/Gmail connector startup, and seeds a deterministic week of WhatsApp messages, Gmail threads, action items, and due dates. Loopback dev-server ports are allowed for CORS in this mode so the exact free Vite port does not matter. This bypass is only for local review; never enable `DEMO_BYPASS` or `VITE_DEMO_BYPASS` in production.
+
+For a single-process production-shaped demo build:
+
+```bash
+cd backend && npm run build
+cd ../frontend/frontend && npm run build
+cd ../../backend && PORT=8080 DEMO_BYPASS=1 AUTO_START_WHATSAPP=false npm start
+```
+
+When `frontend/frontend/dist` exists, the backend serves it as a same-origin SPA while keeping `/api/*` routes authoritative. Non-Vercel production hosts use same-origin `/api`; the Vercel static deployment keeps the historical Render API fallback unless `VITE_API_URL` is set.
 
 ### Optional: JOS wiki export
 

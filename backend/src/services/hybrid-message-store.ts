@@ -102,13 +102,13 @@ class InMemoryMessageStore {
   private messages: Map<string, StoredMessage> = new Map();
   private idCounter: number = 1;
 
-  add(message: Omit<StoredMessage, 'id' | 'created_at'>, userId?: string): StoredMessage {
+  add(message: Omit<StoredMessage, 'id' | 'created_at'> & { created_at?: string }, userId?: string): StoredMessage {
     const id = `msg-${Date.now()}-${this.idCounter++}`;
     const storedMessage: StoredMessage = {
       ...message,
       user_id: userId || message.user_id,
       id,
-      created_at: new Date().toISOString()
+      created_at: message.created_at || new Date().toISOString()
     };
     this.messages.set(id, storedMessage);
     
@@ -269,6 +269,12 @@ class HybridMessageStore {
     if (this.initialized) return;
     this.initialized = true;
 
+    if (process.env.DEMO_BYPASS === '1') {
+      console.log('📦 Hybrid Store: Using isolated in-memory messages for demo mode');
+      this.useSupabase = false;
+      return;
+    }
+
     if (hasSupabaseCredentials()) {
       try {
         const { supabaseMessageStore } = await import('./supabase-message-store');
@@ -285,7 +291,7 @@ class HybridMessageStore {
     }
   }
 
-  async add(message: Omit<StoredMessage, 'id' | 'created_at'>, userId?: string, jwt?: string): Promise<StoredMessage> {
+  async add(message: Omit<StoredMessage, 'id' | 'created_at'> & { created_at?: string }, userId?: string, jwt?: string): Promise<StoredMessage> {
     await this.initialize();
 
     if (this.useSupabase && this.supabaseStore && userId) {
