@@ -24,6 +24,16 @@
   --accent-hover: #4338CA; /* Indigo 700 */
   --accent-light: #EEF2FF; /* Indigo 50 */
   
+  /* Legacy aliases — older components reference these names */
+  --bg-secondary: #FFFFFF;
+  --bg-tertiary: #F3F4F6;
+  --bg-hover: rgba(0, 0, 0, 0.045);
+  --bg-active: rgba(0, 0, 0, 0.08);
+  --border: #E5E7EB;
+  --border-strong: #D1D5DB;
+  --divider: #E5E7EB;
+  --transition-fast: 150ms ease;
+
   /* Transitions */
   --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -40,6 +50,15 @@
   
   --border-subtle: #374151; /* Gray 700 */
   --border-medium: #4B5563; /* Gray 600 */
+
+  /* Legacy aliases */
+  --bg-secondary: #1F2937;
+  --bg-tertiary: #374151;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-active: rgba(255, 255, 255, 0.1);
+  --border: #374151;
+  --border-strong: #4B5563;
+  --divider: #374151;
 }
 
 html, body {
