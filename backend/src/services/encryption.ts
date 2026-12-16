@@ -93,7 +93,7 @@ const BINARY_ENC_MAGIC = Buffer.from('ENC1');
 /** Encrypt a binary payload for authenticated storage. */
 export function encryptBinaryContent(plaintext: Buffer): Buffer {
   const key = getKey();
-  if (!key || plaintext.length === 0 || plaintext.subarray(0, 4).equals(BINARY_ENC_MAGIC)) return plaintext;
+  if (!key || plaintext.length === 0) return plaintext;
 
   try {
     const iv = randomBytes(IV_LEN);

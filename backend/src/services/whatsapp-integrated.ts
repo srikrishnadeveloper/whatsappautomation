@@ -275,6 +275,7 @@ interface MediaDiskMeta {
   fileName: string;
   size: number;
   mediaType: 'image' | 'video' | 'audio' | 'sticker' | 'document';
+  encrypted?: boolean;
 }
 
 // Load disk metadata index
@@ -296,12 +297,14 @@ function saveMediaToDisk(key: string, entry: MediaCacheEntry) {
   try {
     if (!fs.existsSync(MEDIA_DIR)) fs.mkdirSync(MEDIA_DIR, { recursive: true });
     const safeKey = key.replace(/[^a-zA-Z0-9_\-]/g, '_');
-    fs.writeFileSync(path.join(MEDIA_DIR, safeKey), encryptBinaryContent(entry.buffer));
+    const storedBuffer = encryptBinaryContent(entry.buffer);
+    fs.writeFileSync(path.join(MEDIA_DIR, safeKey), storedBuffer);
     mediaDiskIndex[key] = {
       mimeType: entry.mimeType,
       fileName: entry.fileName,
       size: entry.size,
       mediaType: entry.mediaType,
+      encrypted: storedBuffer.length !== entry.buffer.length || !storedBuffer.equals(entry.buffer),
     };
     saveMediaIndex();
   } catch (err: any) {
@@ -317,7 +320,10 @@ function loadMediaFromDisk(key: string): MediaCacheEntry | null {
     const filePath = path.join(MEDIA_DIR, safeKey);
     if (!fs.existsSync(filePath)) return null;
     const storedBuffer = fs.readFileSync(filePath);
-    const buffer = decryptBinaryContent(storedBuffer);
+    // New entries carry an explicit encryption flag. The magic-byte fallback
+    // keeps the first encrypted-cache format readable without misclassifying
+    // legacy plaintext files that happen to start with the same bytes.
+    const buffer = meta.encrypted === false ? storedBuffer : decryptBinaryContent(storedBuffer);
     if (!buffer) return null;
     return {
       buffer,
