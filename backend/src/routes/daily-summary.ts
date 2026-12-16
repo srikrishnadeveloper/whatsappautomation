@@ -34,6 +34,9 @@ router.get('/week', async (req, res) => {
   try {
     const summaries = [];
 
+    const { data: allMessages } = await hybridMessageStore.getAll({ limit: 1000, userId: req.userId, jwt: req.supabaseToken });
+    const { data: allActions } = await hybridActionItems.getAll({ limit: 1000, userId: req.userId, jwt: req.supabaseToken });
+
     for (let i = 0; i < 7; i++) {
       const date = new Date();
       date.setDate(date.getDate() - i);
@@ -45,13 +48,11 @@ router.get('/week', async (req, res) => {
       const startISO = date.toISOString();
       const endISO = nextDay.toISOString();
 
-      const { data: allMessages } = await hybridMessageStore.getAll({ limit: 1000, userId: req.userId, jwt: req.supabaseToken });
       const messages = allMessages.filter((m: any) => {
-        const timestamp = m.created_at || m.timestamp;
+        const timestamp = m.timestamp || m.created_at;
         return timestamp >= startISO && timestamp < endISO;
       });
 
-      const { data: allActions } = await hybridActionItems.getAll({ limit: 1000, userId: req.userId, jwt: req.supabaseToken });
       const completedTasks = allActions.filter((a: any) => {
         const completed = a.completed_at || a.completedAt;
         return completed && completed >= startISO && completed < endISO;

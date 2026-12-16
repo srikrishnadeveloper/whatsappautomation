@@ -48,6 +48,20 @@ export default function Digest() {
     return () => { cancelled = true }
   }, [date])
 
+  const [week, setWeek] = useState<Array<{ date: string; messageCount: number; tasksCompleted: number }>>([])
+
+  useEffect(() => {
+    let cancelled = false
+    authFetch(`${API_BASE}/daily-summary/week`)
+      .then(async (r) => {
+        if (!r.ok) return
+        const json = await r.json()
+        if (!cancelled && Array.isArray(json.data)) setWeek(json.data)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
   const shiftDay = (delta: number) => {
     setDate((prev) => {
       const next = new Date(prev)
@@ -99,6 +113,36 @@ export default function Digest() {
             <div className="notion-card p-4"><p className="text-2xl font-semibold text-[var(--text-primary)]">{data.stats.tasksCreated}</p><p className="text-xs text-[var(--text-muted)]">tasks created</p></div>
             <div className="notion-card p-4"><p className="text-2xl font-semibold text-[var(--text-primary)]">{data.stats.tasksCompleted}</p><p className="text-xs text-[var(--text-muted)]">completed</p></div>
           </div>
+
+          {week.length > 0 && (
+            <div>
+              <h2 className="text-sm font-medium text-[var(--text-secondary)] mb-2">This week</h2>
+              <div className="flex items-end gap-1.5 h-20">
+                {[...week].reverse().map((d) => {
+                  const dayDate = new Date(d.date)
+                  const isSelected = toISODate(dayDate) === toISODate(date)
+                  const max = Math.max(...week.map((w) => w.messageCount), 1)
+                  const heightPct = Math.max(6, (d.messageCount / max) * 100)
+                  return (
+                    <button
+                      key={d.date}
+                      onClick={() => setDate(dayDate)}
+                      className="flex-1 flex flex-col items-center gap-1 group"
+                      title={`${dayDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}: ${d.messageCount} messages, ${d.tasksCompleted} tasks completed`}
+                    >
+                      <div
+                        className={`w-full rounded-sm transition-colors ${isSelected ? 'bg-indigo-500' : 'bg-indigo-200 dark:bg-indigo-900 group-hover:bg-indigo-300 dark:group-hover:bg-indigo-800'}`}
+                        style={{ height: `${heightPct}%` }}
+                      />
+                      <span className={`text-[10px] ${isSelected ? 'text-[var(--text-primary)] font-medium' : 'text-[var(--text-muted)]'}`}>
+                        {dayDate.toLocaleDateString(undefined, { weekday: 'narrow' })}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
 
           {data.stats.topSenders?.length > 0 && (
             <div>
