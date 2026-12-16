@@ -9,8 +9,36 @@ import { proto } from '@whiskeysockets/baileys';
 import { initAuthCreds, BufferJSON } from '@whiskeysockets/baileys';
 import * as fs from 'fs';
 import * as path from 'path';
+import { encryptContent, decryptContent, isEncryptionEnabled } from './encryption';
 
 const SESSION_DIR = path.join(__dirname, '../../_IGNORE_session');
+
+
+function encodeSessionData(sessionData: any): any {
+  if (!isEncryptionEnabled()) return sessionData;
+  return { enc: encryptContent(JSON.stringify(sessionData)) };
+}
+
+function decodeSessionData(storedData: any): any {
+  if (!storedData || typeof storedData !== 'object' || typeof storedData.enc !== 'string') {
+    return storedData; // legacy plaintext session format
+  }
+  const decrypted = decryptContent(storedData.enc);
+  if (!decrypted.startsWith('{')) {
+    throw new Error('Encrypted WhatsApp session cannot be decrypted on this server');
+  }
+  return JSON.parse(decrypted, BufferJSON.reviver);
+}
+
+function removeLegacyPlaintextSessionFiles(localDir: string): void {
+  // After the encrypted combined session is written, remove legacy per-key and
+  // creds files so WhatsApp private keys do not remain duplicated in plaintext.
+  for (const file of fs.readdirSync(localDir)) {
+    if (file.endsWith('.json') && file !== 'session.json') {
+      try { fs.unlinkSync(path.join(localDir, file)); } catch {}
+    }
+  }
+}
 
 interface AuthState {
   state: {
@@ -54,9 +82,10 @@ export async function useSupabaseAuthState(userId: string): Promise<AuthState> {
         .single();
 
       if (data?.session_data) {
-        const sessionData = typeof data.session_data === 'string'
+        const rawSessionData = typeof data.session_data === 'string'
           ? JSON.parse(data.session_data, BufferJSON.reviver)
           : JSON.parse(JSON.stringify(data.session_data), BufferJSON.reviver);
+        const sessionData = decodeSessionData(rawSessionData);
 
         creds = sessionData.creds || initAuthCreds();
         // Pre-load ALL signal keys into memory so they're immediately available
@@ -79,7 +108,7 @@ export async function useSupabaseAuthState(userId: string): Promise<AuthState> {
     if (fs.existsSync(sessionFile)) {
       try {
         const raw = fs.readFileSync(sessionFile, 'utf-8');
-        const stored = JSON.parse(raw, BufferJSON.reviver);
+        const stored = decodeSessionData(JSON.parse(raw, BufferJSON.reviver));
         creds = stored.creds || initAuthCreds();
         // Restore keys into the in-memory map so get() never needs the individual files
         if (stored.keys && typeof stored.keys === 'object') {
@@ -115,16 +144,26 @@ export async function useSupabaseAuthState(userId: string): Promise<AuthState> {
     const sessionData = JSON.parse(JSON.stringify({ creds, keys }, BufferJSON.replacer));
 
     // ── 1. Local filesystem (fast, always attempted first) ──────────────────
+    let encryptedLocalWrite = false;
     try {
-      // session.json  — full state (creds + keys).  Single authoritative file.
+      // session.json — full state (creds + keys). Single authoritative file.
+      // When encryption is configured it contains only an authenticated
+      // ciphertext envelope; plaintext creds/key files are removed after write.
       const sessionFile = path.join(localDir, 'session.json');
-      fs.writeFileSync(sessionFile, JSON.stringify(sessionData));
+      const storedSessionData = encodeSessionData(sessionData);
+      fs.writeFileSync(sessionFile, JSON.stringify(storedSessionData));
+      encryptedLocalWrite = isEncryptionEnabled();
 
-      // Keep creds.json for backward compatibility with older code / manual inspection
-      const credsFile = path.join(localDir, 'creds.json');
-      fs.writeFileSync(credsFile, JSON.stringify(creds, BufferJSON.replacer, 2));
+      if (!encryptedLocalWrite) {
+        // Keep creds.json for backward compatibility when encryption is not configured.
+        const credsFile = path.join(localDir, 'creds.json');
+        fs.writeFileSync(credsFile, JSON.stringify(creds, BufferJSON.replacer, 2));
+      }
     } catch (e: any) {
       console.error('⚠️ Local session save failed:', e.message);
+    }
+    if (encryptedLocalWrite) {
+      removeLegacyPlaintextSessionFiles(localDir);
     }
 
     // ── 2. Supabase (persistent across redeploys / machine changes) ─────────
@@ -135,7 +174,7 @@ export async function useSupabaseAuthState(userId: string): Promise<AuthState> {
           .from('whatsapp_sessions')
           .upsert({
             user_id: userId,
-            session_data: sessionData,
+            session_data: encodeSessionData(sessionData),
             is_connected: true,
             last_connected_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
@@ -214,12 +253,15 @@ export async function useSupabaseAuthState(userId: string): Promise<AuthState> {
               const key = `${type}-${id}`;
               if (value) {
                 keys[key] = value;
-                // Save to local file
-                try {
-                  const keyFile = path.join(localDir, `${key}.json`);
-                  fs.writeFileSync(keyFile, JSON.stringify(value, BufferJSON.replacer, 2));
-                } catch (e) {
-                  // Ignore write errors for individual keys
+                // Save individual key files only in legacy plaintext mode. In
+                // encrypted mode they are persisted inside session.json instead.
+                if (!isEncryptionEnabled()) {
+                  try {
+                    const keyFile = path.join(localDir, `${key}.json`);
+                    fs.writeFileSync(keyFile, JSON.stringify(value, BufferJSON.replacer, 2));
+                  } catch (e) {
+                    // Ignore write errors for individual keys
+                  }
                 }
               } else {
                 delete keys[key];

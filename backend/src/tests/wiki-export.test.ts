@@ -425,6 +425,17 @@ test('obsolete plaintext user memory service is not present', () => {
 });
 
 
+test('whatsapp session credentials are encrypted at rest', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/supabase-auth-state.ts'), 'utf8');
+  assert.match(source, /encodeSessionData\(sessionData\)/);
+  assert.match(source, /enc: encryptContent\(JSON\.stringify\(sessionData\)\)/);
+  assert.match(source, /decodeSessionData\(rawSessionData\)/);
+  assert.match(source, /JSON\.parse\(decrypted, BufferJSON\.reviver\)/);
+  assert.match(source, /removeLegacyPlaintextSessionFiles\(localDir\)/);
+  assert.match(source, /if \(!isEncryptionEnabled\(\)\) \{\s*try \{\s*const keyFile/);
+});
+
+
 test('activity stdout redacts private details by default', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/activity-log.ts'), 'utf8');
   assert.match(source, /LOG_SENSITIVE_DETAILS/);
