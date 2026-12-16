@@ -33,6 +33,7 @@ import { systemState } from './system-state';
 import { encryptBinaryContent, decryptBinaryContent, isBinaryEncrypted, isEncryptionEnabled } from './encryption';
 import * as fs from 'fs';
 import * as path from 'path';
+import { noteSelfChatJid } from './digest-scheduler';
 import { parseCommand, executeCommand, isSelfChat } from './whatsapp-commands';
 
 // ── Session persistence ──────────────────────────────────────────────────────
@@ -1673,6 +1674,7 @@ export async function startWhatsApp(force: boolean = false): Promise<void> {
                 const ownerId = getSessionOwner() || currentUserId;
                 if (ownerId) {
                   const replyJid = msg.key.remoteJid as string;
+                  noteSelfChatJid(replyJid);
                   executeCommand(parsed, ownerId)
                     .then((result) => { if (result.reply) return sendSelfChatMessage(replyJid, result.reply); })
                     .catch((cmdError: any) => console.error('Command dispatch failed:', cmdError.message));
@@ -1817,6 +1819,20 @@ export async function logoutWhatsApp(): Promise<void> {
 }
 
 // Check if connected
+// Best-effort self-chat jid reconstruction from the account identity. Correct
+// for standard accounts; lid-format accounts need the jid observed from an
+// actual command instead (digest-scheduler prefers that one when present).
+export function getSelfChatJidFallback(): string | null {
+  try {
+    const id = whatsappSocket?.user?.id;
+    if (!id) return null;
+    const number = id.split(':')[0].split('@')[0];
+    return number ? `${number}@s.whatsapp.net` : null;
+  } catch {
+    return null;
+  }
+}
+
 export function isWhatsAppConnected(): boolean {
   return getWhatsAppState().status === 'connected';
 }

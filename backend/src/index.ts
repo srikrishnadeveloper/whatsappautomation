@@ -37,6 +37,7 @@ import privacyRouter from './routes/privacy';
 import wikiExportRouter from './routes/wiki-export';
 import { systemState } from './services/system-state';
 import { startGmailAutoSync, stopGmailAutoSync } from './services/gmail-auto-sync';
+import { startDigestScheduler } from './services/digest-scheduler';
 
 // Import WhatsApp service
 import { startWhatsApp, stopWhatsApp, logoutWhatsApp, setSessionOwner, getSessionOwner, refreshSessionJwt } from './services/whatsapp-integrated';
@@ -283,6 +284,10 @@ app.listen(PORT, async () => {
   if (!isDemoMode()) {
     startGmailAutoSync();
   }
+
+  // Morning digest scheduler — safe in every mode: it no-ops unless WhatsApp
+  // is connected and there are due/overdue tasks worth mentioning.
+  startDigestScheduler();
 });
 
 // Graceful shutdown handling
