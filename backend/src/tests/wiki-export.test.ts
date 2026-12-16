@@ -444,6 +444,15 @@ test('persisted whatsapp media protos are encrypted at rest', () => {
 });
 
 
+test('account deletion clears local whatsapp artifacts after logout', () => {
+  const routeSource = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/auth-supabase.ts'), 'utf8');
+  const serviceSource = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/whatsapp-integrated.ts'), 'utf8');
+  assert.match(routeSource, /clearLocalWhatsAppArtifacts\(\)/);
+  assert.match(serviceSource, /fs\.rmSync\(SESSION_DIR, \{ recursive: true, force: true \}\)/);
+  assert.match(serviceSource, /creds\.json[\s\S]*session\.json/);
+});
+
+
 test('activity stdout redacts private details by default', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/activity-log.ts'), 'utf8');
   assert.match(source, /LOG_SENSITIVE_DETAILS/);

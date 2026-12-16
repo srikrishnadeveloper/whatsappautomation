@@ -8,7 +8,7 @@ import { getSupabaseClient, createAuthenticatedClient, supabaseAdmin, hasSupabas
 import { requireAuth } from '../middleware/auth-supabase';
 import rateLimit from 'express-rate-limit';
 import { deleteUserOwnedData } from '../services/account-deletion';
-import { getSessionOwner, logoutWhatsApp } from '../services/whatsapp-integrated';
+import { getSessionOwner, logoutWhatsApp, clearLocalWhatsAppArtifacts } from '../services/whatsapp-integrated';
 
 const router = Router();
 
@@ -350,6 +350,7 @@ router.delete('/account', requireAuth, async (req: Request, res: Response) => {
   try {
     const userId = req.userId!;
     const db = (hasSupabaseServiceRole() && supabaseAdmin) || (req.supabaseToken ? createAuthenticatedClient(req.supabaseToken) : getSupabaseClient());
+    const deletionFailures: string[] = [];
 
     // If this account owns the live WhatsApp automation session, log it out
     // before deleting data. Otherwise messages could continue arriving and be
@@ -357,14 +358,16 @@ router.delete('/account', requireAuth, async (req: Request, res: Response) => {
     if (getSessionOwner() === userId) {
       try {
         await logoutWhatsApp();
+        clearLocalWhatsAppArtifacts();
       } catch (err: any) {
-        console.error('WhatsApp logout during account deletion failed:', err?.message || err);
+        console.error('WhatsApp local cleanup during account deletion failed:', err?.message || err);
+        deletionFailures.push(`local whatsapp artifacts: ${err?.message || 'cleanup failed'}`);
       }
     }
 
     // Wipe every user-owned table, including chat history, inferred memory,
     // media references, privacy settings, sync state, and activity logs.
-    const deletionFailures = await deleteUserOwnedData(db, userId);
+    deletionFailures.push(...await deleteUserOwnedData(db, userId));
 
     // Delete auth user (requires admin client). Most schemas cascade this too,
     // but the explicit sweep above protects deployments missing those cascades.

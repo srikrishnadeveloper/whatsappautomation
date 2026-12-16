@@ -58,7 +58,7 @@ function persistSessionState(data: { dataOwner?: string; baileysDir?: string }) 
 }
 
 /**
- * Find the Baileys credentials directory by scanning for UUID-named dirs with creds.json.
+ * Find the Baileys credentials directory by scanning for UUID-named dirs with a session file.
  */
 function detectBaileysSessionDir(): string | null {
   try {
@@ -68,7 +68,8 @@ function detectBaileysSessionDir(): string | null {
     for (const entry of entries) {
       if (entry.isDirectory() && UUID_RE.test(entry.name)) {
         const credsPath = path.join(SESSION_DIR, entry.name, 'creds.json');
-        if (fs.existsSync(credsPath)) {
+        const sessionPath = path.join(SESSION_DIR, entry.name, 'session.json');
+        if (fs.existsSync(credsPath) || fs.existsSync(sessionPath)) {
           return entry.name;
         }
       }
@@ -1670,6 +1671,18 @@ export async function stopWhatsApp(): Promise<void> {
   });
   
   log.info('WhatsApp Disconnected');
+}
+
+/**
+ * Remove every local WhatsApp artifact for the single active automation owner.
+ * Used by account deletion after logout: database deletion alone would leave
+ * encrypted media, media protocol blobs, session keys, and owner metadata on disk.
+ */
+export function clearLocalWhatsAppArtifacts(): void {
+  mediaCache.clear();
+  for (const key of Object.keys(mediaDiskIndex)) delete mediaDiskIndex[key];
+  processedMessageIds.clear();
+  fs.rmSync(SESSION_DIR, { recursive: true, force: true });
 }
 
 // Logout and clear session
