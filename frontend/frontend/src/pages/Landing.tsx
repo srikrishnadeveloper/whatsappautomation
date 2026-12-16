@@ -62,6 +62,43 @@ export default function Landing() {
         </Link>
       </section>
 
+      {/* Product preview — real screenshots from the running app */}
+      <section className="max-w-5xl mx-auto px-5 pb-16">
+        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--bg-secondary)] shadow-xl overflow-hidden">
+          <div className="flex items-center gap-1.5 px-4 py-2.5 border-b border-[var(--border-light)]">
+            <span className="w-2.5 h-2.5 rounded-full bg-red-400" />
+            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+            <span className="w-2.5 h-2.5 rounded-full bg-green-400" />
+            <span className="ml-3 text-xs text-[var(--text-muted)]">Mindline — action items extracted from real chats</span>
+          </div>
+          <img
+            src="/images/landing-tasks.webp"
+            alt="Mindline action items view — tasks extracted from WhatsApp messages, grouped by priority with deadlines and tags"
+            className="w-full block"
+            loading="lazy"
+          />
+        </div>
+        <div className="grid sm:grid-cols-2 gap-4 mt-4">
+          {[
+            {
+              src: '/images/landing-digest.webp',
+              alt: 'Mindline daily digest — morning summary of messages, tasks created, and most active contacts',
+              label: 'The morning digest',
+            },
+            {
+              src: '/images/landing-analytics.webp',
+              alt: 'Mindline analytics — message trends, classification breakdown, and task completion metrics',
+              label: 'Trends and analytics',
+            },
+          ].map(({ src, alt, label }) => (
+            <figure key={src} className="rounded-2xl border border-[var(--border-light)] bg-[var(--bg-secondary)] overflow-hidden">
+              <img src={src} alt={alt} className="w-full block" loading="lazy" />
+              <figcaption className="text-xs text-[var(--text-muted)] px-4 py-2.5 border-t border-[var(--border-light)]">{label}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
       {/* Features */}
       <section className="max-w-5xl mx-auto px-5 pb-16">
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
