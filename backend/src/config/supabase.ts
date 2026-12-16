@@ -5,8 +5,22 @@
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.SUPABASE_URL || '';
-const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
+// The publishable project URL and anon key are public by design — they ship in
+// the frontend bundle (frontend/src/config/supabase.ts). Falling back to them
+// here exposes nothing new and keeps a misconfigured deployment functional for
+// user-authenticated, RLS-scoped operations. The service-role key is NEVER
+// given a fallback: it must come from the environment, always.
+const DEFAULT_SUPABASE_URL = 'https://houtddtglcbvlsdzwrnl.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhvdXRkZHRnbGNidmxzZHp3cm5sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTkyMjIzMDAsImV4cCI6MjA3NDc5ODMwMH0.wAasm8o58aJH1GLBeHJCJz315r9ysSlGz6hkP6PUs1E';
+
+// Only fall back in production: in development and tests the missing-env path
+// deliberately selects the in-memory hybrid services, and silently talking to
+// the real project would both break the demo harness and pollute real data.
+// RENDER=true is set automatically on Render deployments and covers cases where
+// the service was created without an explicit NODE_ENV.
+const useFallback = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+const supabaseUrl = process.env.SUPABASE_URL || (useFallback ? DEFAULT_SUPABASE_URL : '');
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || (useFallback ? DEFAULT_SUPABASE_ANON_KEY : '');
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 
 let supabase: SupabaseClient | null = null;
