@@ -10,6 +10,7 @@ const Connect = lazy(() => import('./pages/Connect'))
 const Tasks = lazy(() => import('./pages/Tasks'))
 const ActionItems = lazy(() => import('./pages/ActionItems'))
 const Search = lazy(() => import('./pages/Search'))
+const Analytics = lazy(() => import('./pages/Analytics'))
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
 
@@ -35,6 +36,7 @@ function App() {
             <Route path="tasks" element={<Tasks />} />
             <Route path="actions" element={<ActionItems />} />
             <Route path="search" element={<Search />} />
+            <Route path="analytics" element={<Analytics />} />
             <Route path="gmail" element={<Dashboard />} />
             <Route path="settings" element={<Settings />} />
           </Route>
