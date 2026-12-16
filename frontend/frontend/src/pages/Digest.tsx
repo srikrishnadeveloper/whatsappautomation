@@ -117,22 +117,22 @@ export default function Digest() {
           {week.length > 0 && (
             <div>
               <h2 className="text-sm font-medium text-[var(--text-secondary)] mb-2">This week</h2>
-              <div className="flex items-end gap-1.5 h-20">
+              <div className="flex items-stretch gap-1.5 h-20">
                 {[...week].reverse().map((d) => {
                   const dayDate = new Date(d.date)
                   const isSelected = toISODate(dayDate) === toISODate(date)
                   const max = Math.max(...week.map((w) => w.messageCount), 1)
-                  const heightPct = Math.max(6, (d.messageCount / max) * 100)
+                  const heightPx = Math.max(4, Math.round((d.messageCount / max) * 56))
                   return (
                     <button
                       key={d.date}
                       onClick={() => setDate(dayDate)}
-                      className="flex-1 flex flex-col items-center gap-1 group"
+                      className="flex-1 h-full flex flex-col items-center justify-end gap-1 group"
                       title={`${dayDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}: ${d.messageCount} messages, ${d.tasksCompleted} tasks completed`}
                     >
                       <div
                         className={`w-full rounded-sm transition-colors ${isSelected ? 'bg-indigo-500' : 'bg-indigo-200 dark:bg-indigo-900 group-hover:bg-indigo-300 dark:group-hover:bg-indigo-800'}`}
-                        style={{ height: `${heightPct}%` }}
+                        style={{ height: `${heightPx}px` }}
                       />
                       <span className={`text-[10px] ${isSelected ? 'text-[var(--text-primary)] font-medium' : 'text-[var(--text-muted)]'}`}>
                         {dayDate.toLocaleDateString(undefined, { weekday: 'narrow' })}
