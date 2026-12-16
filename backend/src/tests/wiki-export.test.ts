@@ -374,3 +374,11 @@ test('ai user memory values are encrypted at rest', () => {
   assert.match(source, /value: encryptContent\(value\)/);
   assert.match(source, /mem\[row\.key\] = row\.value \? decryptContent\(row\.value\)/);
 });
+
+
+test('activity stdout redacts private details by default', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/activity-log.ts'), 'utf8');
+  assert.match(source, /LOG_SENSITIVE_DETAILS/);
+  assert.match(source, /Private message received/);
+  assert.match(source, /\[redacted \$\{detailsText\.length\} chars/);
+});

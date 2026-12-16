@@ -57,7 +57,19 @@ export function addLog(
     error: '❌',
     message: '📩'
   }[type];
-  console.log(`${consolePrefix} [${type.toUpperCase()}] ${title}${details ? ` - ${details}` : ''}`);
+  // Hosted platform logs are another persistence layer. Keep the owner-facing
+  // activity feed detailed, but redact potentially private details (message
+  // previews, AI queries, action titles, provider error bodies) from stdout
+  // unless sensitive operational logging is explicitly enabled.
+  const exposeSensitiveDetails = process.env.LOG_SENSITIVE_DETAILS === 'true';
+  const consoleTitle = type === 'message' ? 'Private message received' : title;
+  const detailsText = typeof details === 'string' ? details : details ? JSON.stringify(details) : '';
+  const consoleDetails = detailsText
+    ? exposeSensitiveDetails
+      ? detailsText
+      : `[redacted ${detailsText.length} chars; set LOG_SENSITIVE_DETAILS=true to expose]`
+    : '';
+  console.log(`${consolePrefix} [${type.toUpperCase()}] ${consoleTitle}${consoleDetails ? ` - ${consoleDetails}` : ''}`);
 
   return entry;
 }
