@@ -7,6 +7,7 @@
 import { Router } from 'express';
 import { hybridMessageStore } from '../services/hybrid-message-store';
 
+import { csvCell } from '../utils/csv';
 const router = Router();
 
 function isNonEmptyString(value: unknown, maxLength = 1000): value is string {
@@ -16,7 +17,6 @@ function isNonEmptyString(value: unknown, maxLength = 1000): value is string {
 function optionalString(value: unknown, maxLength = 1000): boolean {
   return value === undefined || value === null || (typeof value === 'string' && value.length <= maxLength);
 }
-
 
 // GET /api/messages - List all messages with filtering
 router.get('/', async (req, res) => {
@@ -62,13 +62,6 @@ router.get('/', async (req, res) => {
 // begin with a spreadsheet formula character are prefixed with a single
 // quote so a hostile sender cannot smuggle formula execution into a
 // victim's exported spreadsheet.
-function csvCell(value: unknown): string {
-  let text = value === null || value === undefined ? '' : String(value);
-  if (/^[=+\-@\t\r]/.test(text)) {
-    text = `'${text}`;
-  }
-  return `"${text.replace(/"/g, '""')}"`;
-}
 
 // GET /api/messages/export - Download all of the user's messages as CSV or JSON
 router.get('/export', async (req, res) => {

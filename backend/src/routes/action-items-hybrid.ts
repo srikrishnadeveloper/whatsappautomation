@@ -7,6 +7,7 @@
 import { Router, Request, Response } from 'express';
 import { hybridActionItems } from '../services/hybrid-action-items';
 
+import { csvCell } from '../utils/csv';
 const router = Router();
 
 function isNonEmptyString(value: unknown, maxLength = 1000): value is string {
@@ -24,7 +25,6 @@ function validTags(value: unknown): boolean {
 function validEnum(value: unknown, allowed: string[]): boolean {
   return value === undefined || (typeof value === 'string' && allowed.includes(value));
 }
-
 
 // SSE clients for real-time updates, isolated by authenticated user.
 const sseClients = new Map<string, Set<Response>>();
@@ -105,14 +105,6 @@ router.get('/', async (req: Request, res: Response) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
-
-function csvCell(value: unknown): string {
-  let text = value === null || value === undefined ? '' : String(value);
-  if (/^[=+\-@\t\r]/.test(text)) {
-    text = `'${text}`;
-  }
-  return `"${text.replace(/"/g, '""')}"`;
-}
 
 // GET /api/action-items/export - Download the user's action items as CSV or JSON
 router.get('/export', async (req: Request, res: Response) => {
