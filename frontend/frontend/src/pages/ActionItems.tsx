@@ -8,6 +8,7 @@ import {
   Trash2,
   Search,
   RefreshCw,
+  Pencil,
   X,
   Loader2
 } from 'lucide-react'
@@ -93,6 +94,12 @@ export default function ActionItems() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
+  const [editingItem, setEditingItem] = useState<ActionItem | null>(null)
+  const [editForm, setEditForm] = useState<{
+    title: string; description: string;
+    priority: ActionItem['priority']; category: ActionItem['category'];
+    dueDate: string; recurrence: '' | 'daily' | 'weekly'; tags: string;
+  }>({ title: '', description: '', priority: 'medium', category: 'other', dueDate: '', recurrence: '', tags: '' })
   const [cmdHintDismissed, setCmdHintDismissed] = useState(() => {
     try { return !!localStorage.getItem('mindline_cmd_hint_dismissed') } catch { return true }
   })
@@ -224,6 +231,46 @@ export default function ActionItems() {
       fetchStats()
     } catch (err) {
       console.error('Failed to delete:', err)
+    }
+  }
+
+  const openEdit = (item: ActionItem) => {
+    setEditForm({
+      title: item.title || '',
+      description: item.description || '',
+      priority: item.priority || 'medium',
+      category: item.category || 'other',
+      dueDate: item.dueDate || '',
+      recurrence: item.recurrence || '',
+      tags: (item.tags || []).join(', '),
+    })
+    setEditingItem(item)
+  }
+
+  const saveEdit = async () => {
+    if (!editingItem || !editForm.title.trim()) return
+    try {
+      const res = await authFetch(`${API_BASE}/actions/${editingItem.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: editForm.title.trim(),
+          description: editForm.description || null,
+          priority: editForm.priority,
+          category: editForm.category,
+          dueDate: editForm.dueDate || null,
+          recurrence: editForm.recurrence || null,
+          tags: editForm.tags.split(',').map((t: string) => t.trim()).filter(Boolean).slice(0, 12),
+        })
+      })
+      if (res.ok) {
+        const json = await res.json()
+        setItems(prev => prev.map(i => i.id === editingItem.id ? json.data : i))
+        setEditingItem(null)
+        fetchStats()
+      }
+    } catch (err) {
+      console.error('Failed to save edit:', err)
     }
   }
 
@@ -527,6 +574,7 @@ export default function ActionItems() {
           onToggleComplete={toggleComplete}
           onDelete={deleteItem}
           onEditTags={editTags}
+          onEdit={(item) => openEdit(item)}
         />
       )}
 
@@ -564,6 +612,7 @@ export default function ActionItems() {
                     selected={selectedIds.has(item.id)}
                     onToggleSelect={() => toggleSelect(item.id)}
                     onEditTags={(tags) => editTags(item, tags)}
+                      onEdit={() => openEdit(item)}
                     onTagClick={(tag) => setTagFilter(tag)}
                     />
                   ))}
@@ -593,6 +642,7 @@ export default function ActionItems() {
                     selected={selectedIds.has(item.id)}
                     onToggleSelect={() => toggleSelect(item.id)}
                     onEditTags={(tags) => editTags(item, tags)}
+                      onEdit={() => openEdit(item)}
                     onTagClick={(tag) => setTagFilter(tag)}
                   />
                 ))}
@@ -619,6 +669,113 @@ export default function ActionItems() {
       )}
 
       {/* Add Modal */}
+      {editingItem && (
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={() => setEditingItem(null)}>
+          <div className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--divider)]">
+              <h3 className="font-medium text-[var(--text-primary)]">Edit Action Item</h3>
+              <button onClick={() => setEditingItem(null)} className="p-1 hover:bg-[var(--bg-hover)] rounded">
+                <X className="w-4 h-4 text-[var(--text-muted)]" />
+              </button>
+            </div>
+            <div className="p-4 space-y-4">
+              <div>
+                <label className="block text-xs text-[var(--text-muted)] mb-1">Title</label>
+                <input
+                  type="text"
+                  value={editForm.title}
+                  onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                  className="notion-input w-full"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[var(--text-muted)] mb-1">Description</label>
+                <textarea
+                  value={editForm.description}
+                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                  className="notion-input w-full resize-none"
+                  rows={3}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[var(--text-muted)] mb-1">Priority</label>
+                  <select
+                    value={editForm.priority}
+                    onChange={(e) => setEditForm({ ...editForm, priority: e.target.value as any })}
+                    className="notion-input w-full"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-[var(--text-muted)] mb-1">Category</label>
+                  <select
+                    value={editForm.category}
+                    onChange={(e) => setEditForm({ ...editForm, category: e.target.value as any })}
+                    className="notion-input w-full"
+                  >
+                    <option value="work">Work</option>
+                    <option value="study">Study</option>
+                    <option value="personal">Personal</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs text-[var(--text-muted)] mb-1">Due Date</label>
+                  <input
+                    type="date"
+                    value={editForm.dueDate}
+                    onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
+                    className="notion-input w-full"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-[var(--text-muted)] mb-1">Repeats</label>
+                  <select
+                    value={editForm.recurrence}
+                    onChange={(e) => setEditForm({ ...editForm, recurrence: e.target.value as any })}
+                    className="notion-input w-full"
+                  >
+                    <option value="">One-off</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs text-[var(--text-muted)] mb-1">Tags</label>
+                <input
+                  type="text"
+                  placeholder="Comma-separated"
+                  value={editForm.tags}
+                  onChange={(e) => setEditForm({ ...editForm, tags: e.target.value })}
+                  className="notion-input w-full"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 px-4 py-3 border-t border-[var(--divider)]">
+              <button onClick={() => setEditingItem(null)} className="notion-btn">
+                Cancel
+              </button>
+              <button
+                onClick={saveEdit}
+                disabled={!editForm.title.trim()}
+                className="notion-btn bg-[var(--text-primary)] text-[var(--bg-primary)] disabled:opacity-50"
+              >
+                Save changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showAddModal && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
           <div className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-full max-w-md mx-4">
@@ -739,6 +896,7 @@ function ActionItemRow({
   onToggleSelect,
   onEditTags,
   onTagClick,
+  onEdit,
 }: {
   item: ActionItem
   expanded: boolean
@@ -750,6 +908,7 @@ function ActionItemRow({
   onToggleSelect?: () => void
   onEditTags?: (tags: string[]) => void
   onTagClick?: (tag: string) => void
+  onEdit?: () => void
 }) {
   const isCompleted = item.status === 'completed'
   const overdue = isOverdue(item.dueDate) && !isCompleted
@@ -822,6 +981,15 @@ function ActionItemRow({
       >
         {expanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
       </button>
+      {onEdit && (
+        <button
+          onClick={onEdit}
+          className="opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-opacity"
+          aria-label="Edit task"
+        >
+          <Pencil className="w-3.5 h-3.5" />
+        </button>
+      )}
       <button
         onClick={onDelete}
         className="opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-red-500 transition-opacity"
@@ -894,6 +1062,7 @@ function CalendarView({
   onToggleComplete,
   onDelete,
   onEditTags,
+  onEdit,
 }: {
   items: ActionItem[]
   month: string
@@ -905,6 +1074,7 @@ function CalendarView({
   onToggleComplete: (item: ActionItem) => void
   onDelete: (id: string) => void
   onEditTags: (item: ActionItem, tags: string[]) => void
+  onEdit?: (item: ActionItem) => void
 }) {
   const [year, mon] = month.split('-').map(Number)
   const firstOfMonth = new Date(year, mon - 1, 1)
@@ -999,6 +1169,7 @@ function CalendarView({
                   onToggleComplete={() => onToggleComplete(item)}
                   onDelete={() => onDelete(item.id)}
                   onEditTags={(tags) => onEditTags(item, tags)}
+                    onEdit={onEdit ? () => onEdit(item) : undefined}
                 />
               ))}
             </div>
