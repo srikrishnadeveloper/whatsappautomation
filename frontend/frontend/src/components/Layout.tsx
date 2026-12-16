@@ -139,6 +139,11 @@ export default function Layout() {
               <p className="text-xs text-[var(--text-muted)] truncate">
                 Productivity
               </p>
+              {import.meta.env.VITE_DEMO_BYPASS === '1' && (
+                <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                  Demo data
+                </span>
+              )}
             </div>
             <ChevronDown className="w-3 h-3 text-[var(--text-muted)] opacity-0 group-hover:opacity-100 transition-opacity" />
           </div>
