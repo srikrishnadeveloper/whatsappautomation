@@ -495,7 +495,7 @@ Node web service, build `npm install && npm run build`, start `npm start`.
 | `SUPABASE_SERVICE_ROLE_KEY` | optional | Unlocks privileged admin operations (logout revocation, deletion) |
 | `GOOGLE_AI_API_KEY` | yes for AI | Gemini search/chat/classification |
 | `FRONTEND_URL` | yes | CORS allowlist — the Vercel frontend origin |
-| `ENCRYPTION_SECRET` | yes | Encrypts stored tokens/message metadata at rest |
+| `ENCRYPTION_SECRET` | yes | Encrypts stored tokens/message metadata at rest — **must be at least 32 characters**; shorter values boot with an error and encrypted writes fail closed (messages are dropped rather than stored in plaintext) |
 
 **Auto-deploy is currently unreliable** — if the live process predates the latest
 commits (check `curl https://whatsappautomationb.onrender.com/api/health` — it
