@@ -404,7 +404,7 @@ test('whatsapp message sensitive fields and metadata are encrypted at rest', () 
   assert.match(source, /chat_name: message\.chat_name \? encryptContent\(message\.chat_name\)/);
   assert.match(source, /ai_reasoning: message\.ai_reasoning \? encryptContent\(message\.ai_reasoning\)/);
   assert.match(source, /metadata: encryptMetadata\(message\.metadata\)/);
-  assert.match(source, /enc: encryptContent\(JSON\.stringify\(sensitiveMetadata\)\)/);
+  assert.match(source, /\[ENC_META_KEY\]: encryptContent\(JSON\.stringify\(sensitiveMetadata\)\)/);
   assert.match(source, /sender: msg\.sender \? decryptContent\(msg\.sender\)/);
   assert.match(source, /metadata: decryptMetadata\(msg\.metadata\)/);
 });
@@ -441,6 +441,13 @@ test('persisted whatsapp media protos are encrypted at rest', () => {
   assert.match(source, /encryptBinaryContent\(serialised\)/);
   assert.match(source, /decryptBinaryContent\(stored\)/);
   assert.match(source, /!isBinaryEncrypted\(stored\) && isEncryptionEnabled\(\)/);
+});
+
+
+test('metadata encryption uses distinctive envelope key not generic enc', () => {
+  const serviceSource = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/hybrid-message-store.ts'), 'utf8');
+  assert.match(serviceSource, /_enc_meta_v1/);
+  assert.match(serviceSource, /ENC_META_KEY\]: encryptContent/);
 });
 
 

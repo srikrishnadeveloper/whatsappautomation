@@ -7,11 +7,15 @@ import { StoredMessage } from './message-store';
 import { hasSupabaseCredentials } from '../config/supabase';
 import { encryptContent, decryptContent, isEncryptionEnabled } from './encryption';
 
+// Use a distinctive wrapper key: user-influenced metadata may itself contain
+// a generic "enc" field, which must not be mistaken for the encrypted envelope.
+const ENC_META_KEY = '_enc_meta_v1';
+
 function encryptMetadata(metadata: any): any {
-  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata) || metadata.enc) return metadata;
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata) || typeof metadata[ENC_META_KEY] === 'string') return metadata;
   const { messageKey, ...sensitiveMetadata } = metadata;
   return {
-    enc: encryptContent(JSON.stringify(sensitiveMetadata)),
+    [ENC_META_KEY]: encryptContent(JSON.stringify(sensitiveMetadata)),
     // Keep the deduplication key outside the encrypted payload so
     // existsByMessageKey can enforce idempotency without decrypting every row.
     ...(messageKey ? { messageKey } : {}),
@@ -19,9 +23,13 @@ function encryptMetadata(metadata: any): any {
 }
 
 function decryptMetadata(metadata: any): any {
-  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata) || typeof metadata.enc !== 'string') return metadata;
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return metadata;
+  const envelope = typeof metadata[ENC_META_KEY] === 'string' ? metadata[ENC_META_KEY]
+    : typeof metadata.enc === 'string' && metadata.enc.startsWith('enc:') ? metadata.enc
+    : null;
+  if (!envelope) return metadata;
   try {
-    const parsed = JSON.parse(decryptContent(metadata.enc));
+    const parsed = JSON.parse(decryptContent(envelope));
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return metadata;
     return {
       ...parsed,
