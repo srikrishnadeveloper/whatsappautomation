@@ -136,7 +136,12 @@ export default function Landing() {
             {
               icon: MessageSquare,
               title: 'WhatsApp-native commands',
-              body: 'Message yourself "done groceries" or "tasks" and manage your list without leaving WhatsApp — recurring tasks reschedule themselves.',
+              body: 'Message yourself "task buy milk tomorrow", "done groceries" or "tasks" — capture and manage your list without leaving WhatsApp. Recurring tasks reschedule themselves.',
+            },
+            {
+              icon: Bell,
+              title: 'Morning digest on WhatsApp',
+              body: 'Start the day with a brief self-chat summary of what\'s due today and what\'s overdue — sent only when there\'s something worth saying.',
             },
           ].map(({ icon: Icon, title, body }) => (
             <div
