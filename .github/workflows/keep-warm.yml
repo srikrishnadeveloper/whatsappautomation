@@ -1,0 +1,23 @@
+name: Keep backend warm
+
+# Render's free tier suspends the backend after ~15 minutes without traffic,
+# and the next visitor pays a 30-60s cold start. This cron pings the public
+# health endpoint so the app stays responsive. Read-only probe; warns instead
+# of failing so a suspended service does not spam failure notifications.
+
+on:
+  schedule:
+    - cron: '*/12 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping backend health
+        run: |
+          status=$(curl -s -o /dev/null -w "%{http_code}" -m 120 "https://whatsappautomationb.onrender.com/health")
+          echo "health status: $status"
+          if [ "$status" != "200" ]; then
+            echo "::warning::backend health returned $status"
+          fi
