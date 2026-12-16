@@ -21,8 +21,9 @@ import { spawnNextRecurrence } from './recurrence-spawn';
 import { broadcastActionEvent } from './action-events';
 
 export interface CommandParse {
-  kind: 'done' | 'list' | 'help' | null;
+  kind: 'done' | 'list' | 'help' | 'add' | null;
   query: string;
+  dueDate?: string | null;
 }
 
 export function parseCommand(content: string): CommandParse {
@@ -38,6 +39,22 @@ export function parseCommand(content: string): CommandParse {
   const doneMatch = lower.match(/^done\s+(.+)$/);
   if (doneMatch) {
     return { kind: 'done', query: text.slice(text.toLowerCase().indexOf(doneMatch[1])).trim() };
+  }
+  // Quick capture: "task <text>", "add <text>", "remind me to <text>" — with
+  // an optional trailing today/tomorrow for the due date. Anything more
+  // complex belongs in the web UI or natural extraction.
+  const addMatch = lower.match(/^(?:task|add|remind me(?: to)?)\s+(.+)$/);
+  if (addMatch) {
+    let body = text.slice(text.toLowerCase().indexOf(addMatch[1])).trim();
+    let dueDate: string | null = null;
+    const suffix = body.match(/\s+(today|tomorrow)$/i);
+    if (suffix) {
+      body = body.slice(0, body.length - suffix[0].length).trim();
+      const base = new Date();
+      if (suffix[1].toLowerCase() === 'tomorrow') base.setUTCDate(base.getUTCDate() + 1);
+      dueDate = base.toISOString().slice(0, 10);
+    }
+    if (body) return { kind: 'add', query: body, dueDate };
   }
   return { kind: null, query: '' };
 }
@@ -95,6 +112,7 @@ export function helpText(): string {
     '🤖 MindLine commands (this chat only):',
     '• "tasks" — list your pending tasks',
     '• "done <task name>" — complete a task',
+    '• "task <something> [today|tomorrow]" — quick-capture a new task',
     '• "help" — show this message',
   ].join('\n');
 }
@@ -144,6 +162,28 @@ export async function executeCommand(parse: CommandParse, userId: string): Promi
       if (spawned) broadcastActionEvent(userId, 'created', spawned);
       const recurNote = spawned ? `\n🔁 Next instance created for ${spawned.dueDate}` : '';
       return { reply: `✅ Done: ${match.title}${recurNote}`, handled: true };
+    }
+    if (parse.kind === 'add') {
+      const item = await hybridActionItems.add({
+        messageId: null,
+        title: parse.query,
+        description: null,
+        priority: 'medium',
+        category: 'other',
+        dueDate: parse.dueDate || null,
+        dueTime: null,
+        recurrence: null,
+        tags: [],
+        sender: 'Manual',
+        chatName: null,
+        originalMessage: parse.query,
+        aiConfidence: null,
+        status: 'pending',
+        completedAt: null,
+      } as any, userId);
+      broadcastActionEvent(userId, 'created', item);
+      const dueNote = parse.dueDate ? (parse.dueDate === new Date().toISOString().slice(0, 10) ? ' — due today' : ` — due ${parse.dueDate}`) : '';
+      return { reply: `📌 Captured: ${parse.query}${dueNote}`, handled: true };
     }
     return { reply: '', handled: false };
   } catch (error: any) {

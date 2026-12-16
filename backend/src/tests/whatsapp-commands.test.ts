@@ -77,3 +77,29 @@ test('formatTaskList handles empty and populated lists', () => {
   assert.match(out, /overdue/);
   assert.match(out, /🔁daily/);
 });
+
+test('parseCommand quick-capture: plain, today, tomorrow, remind-me forms', () => {
+  const plain = parseCommand('task buy milk');
+  assert.equal(plain.kind, 'add');
+  assert.equal(plain.query, 'buy milk');
+  assert.equal(plain.dueDate, null);
+
+  const today = parseCommand('add call the bank today');
+  assert.equal(today.kind, 'add');
+  assert.equal(today.query, 'call the bank');
+  assert.equal(today.dueDate, new Date().toISOString().slice(0, 10));
+
+  const tomorrow = parseCommand('remind me to submit the form tomorrow');
+  assert.equal(tomorrow.kind, 'add');
+  assert.equal(tomorrow.query, 'submit the form');
+  const expected = new Date();
+  expected.setUTCDate(expected.getUTCDate() + 1);
+  assert.equal(tomorrow.dueDate, expected.toISOString().slice(0, 10));
+});
+
+test('parseCommand quick-capture preserves case and rejects empty bodies', () => {
+  const parsed = parseCommand('task Submit the AICTE Report tomorrow');
+  assert.equal(parsed.query, 'Submit the AICTE Report');
+  assert.equal(parseCommand('task').kind, null);
+  assert.equal(parseCommand('add   ').kind, null);
+});
