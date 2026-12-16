@@ -211,6 +211,17 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;')
 }
 
+/** Only allow http(s) URLs in rendered links — blocks javascript: and malformed URIs. */
+function safeHttpUri(uri: unknown): string | null {
+  if (typeof uri !== 'string') return null
+  try {
+    const parsed = new URL(uri)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null
+  } catch {
+    return null
+  }
+}
+
 function inlineFmt(t: string): string {
   // First escape HTML, then apply safe markdown transformations
   const safe = escapeHtml(t)
@@ -663,20 +674,24 @@ function AiBubble({
               <Globe className="w-3 h-3" /> Web Sources
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {message.webSources.map((ws, i) => (
-                <a
-                  key={i}
-                  href={ws.uri}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 text-[10px] font-medium text-blue-600 dark:text-blue-400 hover:border-blue-400 hover:bg-blue-100 dark:hover:bg-blue-800/30 transition-all max-w-[200px] truncate"
-                  title={ws.title || ws.uri}
-                >
-                  <Globe className="w-2.5 h-2.5 flex-shrink-0" />
-                  <span className="truncate">{ws.title || new URL(ws.uri).hostname}</span>
-                  <ExternalLink className="w-2.5 h-2.5 flex-shrink-0" />
-                </a>
-              ))}
+              {message.webSources.flatMap((ws, i) => {
+                const href = safeHttpUri(ws.uri)
+                if (!href) return []
+                return [
+                  <a
+                    key={i}
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 text-[10px] font-medium text-blue-600 dark:text-blue-400 hover:border-blue-400 hover:bg-blue-100 dark:hover:bg-blue-800/30 transition-all max-w-[200px] truncate"
+                    title={ws.title || href}
+                  >
+                    <Globe className="w-2.5 h-2.5 flex-shrink-0" />
+                    <span className="truncate">{ws.title || new URL(href).hostname}</span>
+                    <ExternalLink className="w-2.5 h-2.5 flex-shrink-0" />
+                  </a>,
+                ]
+              })}
             </div>
           </div>
         )}
