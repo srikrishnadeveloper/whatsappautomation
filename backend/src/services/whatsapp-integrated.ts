@@ -393,6 +393,26 @@ function saveMessageProto(messageKey: string, msg: proto.IWebMessageInfo) {
   }
 }
 
+function migratePlaintextMessageProtos(): void {
+  if (!isEncryptionEnabled()) return;
+  try {
+    for (const file of fs.readdirSync(PROTO_DIR)) {
+      if (!file.endsWith('.json')) continue;
+      const filePath = path.join(PROTO_DIR, file);
+      const stored = fs.readFileSync(filePath);
+      if (isBinaryEncrypted(stored)) continue;
+      // Validate before rewriting so a corrupt plaintext artifact is not made
+      // harder to diagnose. decryptBinaryContent passes legacy bytes through.
+      const plaintext = decryptBinaryContent(stored);
+      if (!plaintext) continue;
+      JSON.parse(plaintext.toString('utf-8'));
+      fs.writeFileSync(filePath, encryptBinaryContent(plaintext));
+    }
+  } catch {}
+}
+
+migratePlaintextMessageProtos();
+
 function loadMessageProto(messageKey: string): proto.IWebMessageInfo | null {
   try {
     const safeKey = messageKey.replace(/[^a-zA-Z0-9_\-]/g, '_');
