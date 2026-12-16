@@ -619,6 +619,7 @@ export default function Dashboard() {
   const [expandedId,    setExpandedId]    = useState<string | null>(null)
   const [readIds,       setReadIds]       = useState<Set<string>>(new Set())
   const [waHasMore,     setWaHasMore]     = useState(false)
+  const [waSearchResults, setWaSearchResults] = useState<WAMessage[] | null>(null)
   const [loadingMore,   setLoadingMore]   = useState(false)
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -638,6 +639,25 @@ export default function Dashboard() {
       }
     } catch { /* silent */ }
   }, [])
+
+  // Server-side search: the backend matches across full message content and
+  // metadata, so searching must not be limited to the messages already loaded.
+  useEffect(() => {
+    const q = search.trim()
+    if (q.length < 2) {
+      setWaSearchResults(null)
+      return
+    }
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const res  = await authFetch(`${API_BASE}/messages?limit=100&search=${encodeURIComponent(q)}`)
+        const json = await res.json()
+        if (!cancelled && json.success) setWaSearchResults(json.data || [])
+      } catch { /* keep previous results */ }
+    }, 400)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [search])
 
   const loadMoreWA = useCallback(async () => {
     setLoadingMore(true)
@@ -823,8 +843,9 @@ export default function Dashboard() {
   }, [loading, gmailStatus?.connected, user, session, fetchGmail])
 
   // -- Merge & filter ----------------------------------------------------------
+  const waSource = waSearchResults ?? waMessages
   const allItems: InboxItem[] = [
-    ...waMessages.map(toInboxItem),
+    ...waSource.map(toInboxItem),
     ...gmailMessages.map(toInboxItemFromGmail),
   ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
 
@@ -834,6 +855,9 @@ export default function Dashboard() {
     if (filter === 'actionable' && item.decision !== 'create') return false
     if (filter === 'unread'     && item.isRead)                return false
     if (search) {
+      // WhatsApp items already matched server-side across full content when a
+      // server result set is active; Gmail is filtered client-side as before.
+      if (item.source === 'whatsapp' && waSearchResults !== null) return true
       const q = search.toLowerCase()
       return (
         item.from.toLowerCase().includes(q)    ||
