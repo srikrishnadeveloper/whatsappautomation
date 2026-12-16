@@ -197,8 +197,40 @@ class SupabaseActionItemsService extends EventEmitter {
     if (filters?.category) countQuery = countQuery.eq('category', filters.category);
     if (filters?.dueBefore) countQuery = countQuery.lte('due_date', filters.dueBefore);
     if (filters?.dueAfter) countQuery = countQuery.gte('due_date', filters.dueAfter);
+    // Encrypted original-message/description fields cannot be searched by
+    // PostgREST. For search requests, scan a bounded recent window after
+    // applying structured filters, decrypt in memory, and paginate the matches.
     if (filters?.search) {
-      countQuery = countQuery.or(`title.ilike.%${filters.search}%,sender.ilike.%${filters.search}%,original_message.ilike.%${filters.search}%`);
+      const search = filters.search.toLowerCase();
+      let scanQuery = this.getDb(filters?.jwt)
+        .from('action_items')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(500);
+
+      if (filters?.userId) scanQuery = scanQuery.eq('user_id', filters.userId);
+      if (filters?.status) scanQuery = scanQuery.eq('status', filters.status);
+      if (filters?.priority) scanQuery = scanQuery.eq('priority', filters.priority);
+      if (filters?.category) scanQuery = scanQuery.eq('category', filters.category);
+      if (filters?.dueBefore) scanQuery = scanQuery.lte('due_date', filters.dueBefore);
+      if (filters?.dueAfter) scanQuery = scanQuery.gte('due_date', filters.dueAfter);
+
+      const { data: scanRows, error: scanError } = await scanQuery;
+      if (scanError) throw new Error(`Action items search failed: ${scanError.message}`);
+
+      const matches = (scanRows || [])
+        .map(row => this.rowToActionItem(row))
+        .filter(item =>
+          item.title.toLowerCase().includes(search) ||
+          item.sender.toLowerCase().includes(search) ||
+          (item.description || '').toLowerCase().includes(search) ||
+          item.originalMessage.toLowerCase().includes(search)
+        );
+
+      return {
+        data: matches.slice(offset, offset + limit),
+        total: matches.length,
+      };
     }
 
     const { count } = await countQuery;
@@ -216,9 +248,6 @@ class SupabaseActionItemsService extends EventEmitter {
     if (filters?.category) query = query.eq('category', filters.category);
     if (filters?.dueBefore) query = query.lte('due_date', filters.dueBefore);
     if (filters?.dueAfter) query = query.gte('due_date', filters.dueAfter);
-    if (filters?.search) {
-      query = query.or(`title.ilike.%${filters.search}%,sender.ilike.%${filters.search}%,original_message.ilike.%${filters.search}%`);
-    }
 
     const { data, error } = await query;
     if (error) throw new Error(`Action items query failed: ${error.message}`);

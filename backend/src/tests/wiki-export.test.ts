@@ -350,3 +350,11 @@ test('action item bodies are encrypted at rest and decrypted on read', () => {
   assert.match(source, /originalMessage: row\.original_message \? decryptContent/);
   assert.match(gmail, /original_message: encryptSensitiveGmailField/);
 });
+
+
+test('encrypted action item search decrypts a bounded server-side window', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/supabase-action-items.ts'), 'utf8');
+  assert.match(source, /\.limit\(500\)/);
+  assert.match(source, /item\.originalMessage\.toLowerCase\(\)\.includes\(search\)/);
+  assert.match(source, /matches\.slice\(offset, offset \+ limit\)/);
+});
