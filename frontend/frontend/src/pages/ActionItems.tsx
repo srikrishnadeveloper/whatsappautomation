@@ -14,6 +14,7 @@ import {
 import clsx from 'clsx'
 import { API_BASE, authFetch } from '../services/api'
 import { connectAuthSSE } from '../services/authSSE'
+import { downloadIcs } from '../utils/ics'
 
 interface ActionItem {
   id: string
@@ -331,6 +332,24 @@ export default function ActionItems() {
       <div className="flex items-center justify-between mb-1">
         <h1 className="text-xl font-semibold text-[var(--text-primary)]">Action Items</h1>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => {
+              const withDates = items.filter((i) => i.dueDate)
+              if (!withDates.length) return
+              downloadIcs(withDates.map((i) => ({
+                id: i.id,
+                title: i.title,
+                description: i.description || undefined,
+                dueDate: i.dueDate as string,
+                priority: i.priority,
+                status: i.status,
+              })))
+            }}
+            className="notion-btn text-sm"
+            title="Download items with due dates as an .ics calendar file"
+          >
+            Export .ics
+          </button>
           <button
             onClick={() => setViewMode(viewMode === 'list' ? 'calendar' : 'list')}
             className="notion-btn text-sm"
