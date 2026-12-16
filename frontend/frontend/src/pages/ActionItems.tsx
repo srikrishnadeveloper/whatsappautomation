@@ -73,6 +73,11 @@ export default function ActionItems() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'pending' | 'in_progress' | 'completed'>('all')
   const [priorityFilter, setPriorityFilter] = useState<string>('all')
+  const [savedSearches, setSavedSearches] = useState<{ name: string; search: string; filter: string; priority: string }[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('mindline-saved-searches') || '[]')
+    } catch { return [] }
+  })
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
   const [selectMode, setSelectMode] = useState(false)
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list')
@@ -92,6 +97,29 @@ export default function ActionItems() {
     dueDate: '',
     tags: ''
   })
+
+  const persistSearches = (next: { name: string; search: string; filter: string; priority: string }[]) => {
+    setSavedSearches(next)
+    try { localStorage.setItem('mindline-saved-searches', JSON.stringify(next)) } catch {}
+  }
+
+  const saveCurrentSearch = () => {
+    if (!search.trim() && filter === 'all' && priorityFilter === 'all') return
+    const name = window.prompt('Name this search', search.trim() || `${filter} / ${priorityFilter}`)
+    if (!name || !name.trim()) return
+    const next = [...savedSearches.filter(sv => sv.name !== name.trim()), { name: name.trim(), search, filter, priority: priorityFilter }]
+    persistSearches(next.slice(0, 20))
+  }
+
+  const applySavedSearch = (sv: { search: string; filter: string; priority: string }) => {
+    setSearch(sv.search)
+    setFilter(sv.filter as any)
+    setPriorityFilter(sv.priority)
+  }
+
+  const deleteSavedSearch = (name: string) => {
+    persistSearches(savedSearches.filter(sv => sv.name !== name))
+  }
 
   const fetchItems = useCallback(async () => {
     try {
@@ -373,6 +401,32 @@ export default function ActionItems() {
           <RefreshCw className="w-4 h-4 text-[var(--text-muted)]" />
         </button>
       </div>
+
+      {/* Saved searches */}
+      {(savedSearches.length > 0 || search.trim() || filter !== 'all' || priorityFilter !== 'all') && (
+        <div className="flex flex-wrap items-center gap-1.5 mb-4">
+          {savedSearches.map(sv => {
+            const active = sv.search === search && sv.filter === filter && sv.priority === priorityFilter
+            return (
+              <span key={sv.name} className={clsx(
+                'inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border transition-colors',
+                active
+                  ? 'border-indigo-400 bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400'
+                  : 'border-[var(--border-color)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]'
+              )}>
+                <button onClick={() => applySavedSearch(sv)} className="font-medium">{sv.name}</button>
+                <button onClick={() => deleteSavedSearch(sv.name)} className="opacity-60 hover:opacity-100" aria-label={`Delete saved search ${sv.name}`}>&times;</button>
+              </span>
+            )
+          })}
+          <button
+            onClick={saveCurrentSearch}
+            className="text-xs px-2 py-1 rounded-full border border-dashed border-[var(--border-color)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+          >
+            + Save current
+          </button>
+        </div>
+      )}
 
       {/* Calendar View */}
       {viewMode === 'calendar' && (
