@@ -44,6 +44,20 @@ function decryptOAuthToken(value: string | null): string | null {
   return decrypted;
 }
 
+
+function encryptSensitiveGmailField(value: string | null): string | null {
+  if (!value) return value;
+  return encryptContent(value);
+}
+
+function decryptGmailRow<T extends { body_text?: string | null; ai_reasoning?: string | null }>(row: T): T {
+  return {
+    ...row,
+    body_text: row.body_text ? decryptContent(row.body_text) : row.body_text,
+    ai_reasoning: row.ai_reasoning ? decryptContent(row.ai_reasoning) : row.ai_reasoning,
+  };
+}
+
 // Google OAuth client credentials (set via env)
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
@@ -419,7 +433,7 @@ export async function syncGmailMessages(
           to_email: getHeader(headers, 'To'),
           subject,
           snippet: msg.snippet,
-          body_text: bodyText.slice(0, 5000), // Limit body size
+          body_text: encryptSensitiveGmailField(bodyText.slice(0, 5000)), // Limit body size and encrypt at rest
           labels: msg.labelIds,
           gmail_timestamp: new Date(parseInt(msg.internalDate)).toISOString(),
           is_read: !msg.labelIds.includes('UNREAD'),
@@ -427,7 +441,7 @@ export async function syncGmailMessages(
           classification: classification?.category || null,
           decision: classification?.decision || null,
           priority: classification?.priority || null,
-          ai_reasoning: classification?.reasoning || null,
+          ai_reasoning: encryptSensitiveGmailField(classification?.reasoning || null),
           metadata: {
             classifier_source: 'rule-based',
           },
@@ -464,12 +478,12 @@ export async function syncGmailMessages(
                 const { error: aiErr } = await db.from('action_items').insert({
                   user_id: userId,
                   title: subject || '(no subject)',
-                  description: msg.snippet || bodyText.slice(0, 300),
+                  description: encryptSensitiveGmailField(msg.snippet || bodyText.slice(0, 300)),
                   sender: from.name || from.email,
                   priority: classification.priority || 'medium',
                   category: classification.category || 'work',
                   status: 'pending',
-                  original_message: msg.snippet || '',
+                  original_message: encryptSensitiveGmailField(msg.snippet || ''),
                   source: 'gmail',
                   gmail_message_id: gmailRow.id,
                 });
@@ -546,7 +560,7 @@ export async function getGmailMessages(
   const { data, count, error } = await query;
   if (error) throw error;
 
-  return { data: data || [], total: count || 0 };
+  return { data: (data || []).map(decryptGmailRow), total: count || 0 };
 }
 
 /**

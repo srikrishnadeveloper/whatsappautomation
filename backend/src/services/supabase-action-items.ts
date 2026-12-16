@@ -7,6 +7,7 @@
 import { getSupabaseClient, createAuthenticatedClient } from '../config/supabase';
 import log from './activity-log';
 import { EventEmitter } from 'events';
+import { encryptContent, decryptContent } from './encryption';
 
 export interface ActionItem {
   id: string;
@@ -95,7 +96,7 @@ class SupabaseActionItemsService extends EventEmitter {
       user_id: userId || null,
       message_id: messageId,
       title: classification.suggestedTask || this.generateTitle(content),
-      description: content.length > 100 ? content : null,
+      description: content.length > 100 ? encryptContent(content) : null,
       sender,
       chat_name: chatName,
       priority: this.mapPriority(classification.priority),
@@ -104,7 +105,7 @@ class SupabaseActionItemsService extends EventEmitter {
       due_date: dueDate ? dueDate.split('T')[0] : null,
       due_time: dueTime,
       tags,
-      original_message: content,
+      original_message: encryptContent(content),
       ai_confidence: classification.decision === 'create' ? 0.9 : 0.6,
       completed_at: null,
     };
@@ -135,7 +136,7 @@ class SupabaseActionItemsService extends EventEmitter {
       user_id: userId || null,
       message_id: itemData.messageId || null,
       title: itemData.title,
-      description: itemData.description || null,
+      description: itemData.description ? encryptContent(itemData.description) : null,
       sender: itemData.sender || 'Manual',
       chat_name: itemData.chatName || null,
       priority: itemData.priority || 'medium',
@@ -144,7 +145,7 @@ class SupabaseActionItemsService extends EventEmitter {
       due_date: itemData.dueDate ? itemData.dueDate.split('T')[0] : null,
       due_time: itemData.dueTime || null,
       tags: itemData.tags || [],
-      original_message: itemData.originalMessage || '',
+      original_message: encryptContent(itemData.originalMessage || ''),
       ai_confidence: itemData.aiConfidence || 1.0,
       completed_at: null,
     };
@@ -232,7 +233,7 @@ class SupabaseActionItemsService extends EventEmitter {
   async update(id: string, updates: Partial<ActionItem>, userId?: string, jwt?: string): Promise<ActionItem | null> {
     const updateData: any = { updated_at: new Date().toISOString() };
     if (updates.title !== undefined) updateData.title = updates.title;
-    if (updates.description !== undefined) updateData.description = updates.description;
+    if (updates.description !== undefined) updateData.description = updates.description ? encryptContent(updates.description) : updates.description;
     if (updates.priority !== undefined) updateData.priority = updates.priority;
     if (updates.status !== undefined) updateData.status = updates.status;
     if (updates.category !== undefined) updateData.category = updates.category;
@@ -368,7 +369,7 @@ class SupabaseActionItemsService extends EventEmitter {
       id: row.id,
       messageId: row.message_id,
       title: row.title,
-      description: row.description,
+      description: row.description ? decryptContent(row.description) : row.description,
       sender: row.sender,
       chatName: row.chat_name,
       priority: row.priority,
@@ -377,7 +378,7 @@ class SupabaseActionItemsService extends EventEmitter {
       dueDate: row.due_date,
       dueTime: row.due_time,
       tags: row.tags || [],
-      originalMessage: row.original_message,
+      originalMessage: row.original_message ? decryptContent(row.original_message) : row.original_message,
       aiConfidence: row.ai_confidence != null ? Number(row.ai_confidence) : 0,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

@@ -332,3 +332,21 @@ test('vercel preview cors requires project separator prefix', () => {
   assert.match(source, /startsWith\('whatsappautomation-'\)/);
   assert.doesNotMatch(source, /startsWith\('whatsappautomation'\)/);
 });
+
+
+test('gmail bodies and ai reasoning are encrypted at rest and decrypted on read', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/gmail-service.ts'), 'utf8');
+  assert.match(source, /body_text: encryptSensitiveGmailField/);
+  assert.match(source, /ai_reasoning: encryptSensitiveGmailField/);
+  assert.match(source, /\.map\(decryptGmailRow\)/);
+});
+
+
+test('action item bodies are encrypted at rest and decrypted on read', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/supabase-action-items.ts'), 'utf8');
+  const gmail = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/gmail-service.ts'), 'utf8');
+  assert.match(source, /original_message: encryptContent/);
+  assert.match(source, /description: content\.length > 100 \? encryptContent/);
+  assert.match(source, /originalMessage: row\.original_message \? decryptContent/);
+  assert.match(gmail, /original_message: encryptSensitiveGmailField/);
+});
