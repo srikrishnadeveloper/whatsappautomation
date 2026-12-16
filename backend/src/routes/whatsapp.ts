@@ -22,6 +22,16 @@ router.use((req: Request, res: Response, next) => {
       error: 'WhatsApp session is owned by another user. Wait for them to disconnect.'
     });
   }
+
+  // An ownerless service may still hold an auto-restored WhatsApp session and
+  // private logs/media. Only the explicit start action may claim ownership;
+  // never expose session state merely because ownership has not been set yet.
+  if (!owner && !(req.method === 'POST' && req.path === '/start')) {
+    return res.status(409).json({
+      success: false,
+      error: 'WhatsApp session has no owner yet. Start it to claim this session.'
+    });
+  }
   next();
 });
 

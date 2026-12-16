@@ -108,6 +108,13 @@ test('query-string tokens never authenticate API endpoints', () => {
 });
 
 
+
+test('ownerless whatsapp sessions do not expose private state before being claimed', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/whatsapp.ts'), 'utf8');
+  assert.match(source, /if \(!owner && !\(req\.method === 'POST' && req\.path === '\/start'\)\)/);
+  assert.match(source, /WhatsApp session has no owner yet/);
+});
+
 test('account deletion sweep covers private user-owned tables', () => {
   assert(USER_DATA_TABLES.includes('ai_chat_history'));
   assert(USER_DATA_TABLES.includes('user_memory'));
