@@ -230,10 +230,10 @@ For a single-process production-shaped demo build:
 ```bash
 cd backend && npm run build
 cd ../frontend/frontend && npm run build
-cd ../../backend && PORT=8080 DEMO_BYPASS=1 AUTO_START_WHATSAPP=false npm start
+cd ../../backend && PORT=8080 NODE_ENV=review DEMO_BYPASS=1 AUTO_START_WHATSAPP=false npm start
 ```
 
-When `frontend/frontend/dist` exists, the backend serves it as a same-origin SPA while keeping `/api/*` routes authoritative. Non-Vercel production hosts use same-origin `/api`; the Vercel static deployment keeps the historical Render API fallback unless `VITE_API_URL` is set.
+When `frontend/frontend/dist` exists, the backend serves it as a same-origin SPA while keeping `/api/*` routes authoritative. Use `NODE_ENV=review` for credential-free review deployments; `NODE_ENV=production` correctly refuses the demo bypass. Non-Vercel production hosts use same-origin `/api`; the Vercel static deployment keeps the historical Render API fallback unless `VITE_API_URL` is set.
 
 ### Optional: JOS wiki export
 
