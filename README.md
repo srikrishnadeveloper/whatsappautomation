@@ -91,6 +91,21 @@
 - **Tags & filtering** — editable tags per task with one-click tag filtering
 - **Calendar view** — tasks organized by due date
 - **Exports** — CSV, JSON, and `.ics` calendar-file export; saved searches
+- **Full editing** — correct any extracted field (title, dates, priority, recurrence) in place
+- **Recurring tasks** — daily/weekly tasks automatically respawn on completion
+
+### 💬 WhatsApp-Native Commands
+Manage tasks without leaving WhatsApp — message yourself in your own chat:
+- `task buy milk tomorrow` — quick-capture a new task (optional `today`/`tomorrow`)
+- `done groceries` — complete the best-matching pending task (recurring ones reschedule themselves)
+- `tasks` — list what's pending, due/overdue first
+- `help` — list commands
+- Strictly owner-only: never active in groups or other people's chats
+
+### ☀️ Morning Digest
+- A brief good-morning self-chat message with what's due today and what's overdue
+- Silence beats noise: nothing is sent when nothing is due
+- Once per day, morning window only — opt out with `DAILY_DIGEST_ENABLED=false`
 
 ### 🔍 AI Search & Discovery
 - **Natural language semantic search** across all messages
