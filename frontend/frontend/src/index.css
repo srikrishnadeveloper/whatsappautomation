@@ -295,6 +295,7 @@ h1, h2, h3, h4, h5, h6 {
 .notion-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   min-height: 34px;
   padding: 6px 8px;
   border-radius: 4px;
