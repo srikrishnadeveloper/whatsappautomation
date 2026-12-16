@@ -74,6 +74,7 @@ export default function ActionItems() {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'pending' | 'in_progress' | 'completed'>('all')
   const [priorityFilter, setPriorityFilter] = useState<string>('all')
+  const [tagFilter, setTagFilter] = useState<string>('')
   const [savedSearches, setSavedSearches] = useState<{ name: string; search: string; filter: string; priority: string }[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('mindline-saved-searches') || '[]')
@@ -137,6 +138,7 @@ export default function ActionItems() {
       if (filter !== 'all') params.set('status', filter)
       if (priorityFilter !== 'all') params.set('priority', priorityFilter)
       if (search) params.set('search', search)
+      if (tagFilter) params.set('tag', tagFilter)
 
       const res = await authFetch(`${API_BASE}/actions?${params}`)
       const json = await res.json()
@@ -148,7 +150,7 @@ export default function ActionItems() {
     } finally {
       setLoading(false)
     }
-  }, [filter, priorityFilter, search])
+  }, [filter, priorityFilter, search, tagFilter])
 
   const fetchStats = async () => {
     try {
@@ -422,6 +424,19 @@ export default function ActionItems() {
           <option value="medium">Medium</option>
           <option value="low">Low</option>
         </select>
+        {tagFilter && (
+          <span className="flex items-center gap-1 px-2 py-1 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-xs font-medium">
+            #{tagFilter}
+            <button
+              type="button"
+              onClick={() => setTagFilter('')}
+              aria-label="Clear tag filter"
+              className="hover:text-indigo-900 dark:hover:text-indigo-200"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </span>
+        )}
         <button 
           onClick={fetchItems}
           className="p-1.5 rounded hover:bg-[var(--bg-hover)] transition-colors"
@@ -521,6 +536,7 @@ export default function ActionItems() {
                     selected={selectedIds.has(item.id)}
                     onToggleSelect={() => toggleSelect(item.id)}
                     onEditTags={(tags) => editTags(item, tags)}
+                    onTagClick={(tag) => setTagFilter(tag)}
                     />
                   ))}
                 </div>
@@ -549,6 +565,7 @@ export default function ActionItems() {
                     selected={selectedIds.has(item.id)}
                     onToggleSelect={() => toggleSelect(item.id)}
                     onEditTags={(tags) => editTags(item, tags)}
+                    onTagClick={(tag) => setTagFilter(tag)}
                   />
                 ))}
               </div>
@@ -679,6 +696,7 @@ function ActionItemRow({
   selected = false,
   onToggleSelect,
   onEditTags,
+  onTagClick,
 }: {
   item: ActionItem
   expanded: boolean
@@ -689,6 +707,7 @@ function ActionItemRow({
   selected?: boolean
   onToggleSelect?: () => void
   onEditTags?: (tags: string[]) => void
+  onTagClick?: (tag: string) => void
 }) {
   const isCompleted = item.status === 'completed'
   const overdue = isOverdue(item.dueDate) && !isCompleted
@@ -737,9 +756,9 @@ function ActionItemRow({
           </span>
         )}
         {item.tags?.slice(0, 3).map(tag => (
-          <span key={tag} className="hidden md:inline px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-medium">
+          <button key={tag} type="button" onClick={(e) => { e.stopPropagation(); onTagClick?.(tag) }} className="hidden md:inline px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-medium hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer">
             #{tag}
-          </span>
+          </button>
         ))}
         {item.sender && (
           <span className="hidden sm:block max-w-[100px] truncate">
@@ -774,9 +793,9 @@ function ActionItemRow({
           {onEditTags && (
             <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
               {(item.tags || []).map(tag => (
-                <span key={tag} className="px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-medium">
+                <button key={tag} type="button" onClick={() => onTagClick?.(tag)} className="px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-medium hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer">
                   #{tag}
-                </span>
+                </button>
               ))}
               {editingTags ? (
                 <input

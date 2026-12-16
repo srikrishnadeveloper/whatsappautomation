@@ -85,12 +85,13 @@ router.get('/stream', async (req: Request, res: Response) => {
 // Get all action items
 router.get('/', async (req: Request, res: Response) => {
   try {
-    const { status, priority, category, search, dueBefore, dueAfter, limit, offset } = req.query;
+    const { status, priority, category, search, tag, dueBefore, dueAfter, limit, offset } = req.query;
     const result = await hybridActionItems.getAll({
       status: status as string,
       priority: priority as string,
       category: category as string,
       search: search as string,
+      tag: tag as string,
       dueBefore: dueBefore as string,
       dueAfter: dueAfter as string,
       limit: limit ? parseInt(limit as string) : undefined,
@@ -120,12 +121,13 @@ router.get('/export', async (req: Request, res: Response) => {
     const stamp = new Date().toISOString().slice(0, 10);
 
     if (format === 'csv') {
-      const header = ['id', 'title', 'description', 'status', 'priority', 'category', 'due_date', 'due_time', 'created_at', 'completed_at'];
+      const header = ['id', 'title', 'description', 'status', 'priority', 'category', 'due_date', 'due_time', 'tags', 'created_at', 'completed_at'];
       const lines = [header.join(',')];
       for (const item of rows as any[]) {
         lines.push([
           item.id, item.title, item.description, item.status, item.priority, item.category,
           item.due_date || item.dueDate || '', item.due_time || item.dueTime || '',
+          Array.isArray(item.tags) ? item.tags.join(';') : '',
           item.created_at || '', item.completed_at || '',
         ].map(csvCell).join(','));
       }

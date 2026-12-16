@@ -71,6 +71,7 @@ class InMemoryActionItemsStore {
     priority?: string;
     category?: string;
     search?: string;
+    tag?: string;
     dueBefore?: string;
     dueAfter?: string;
     limit?: number;
@@ -91,6 +92,10 @@ class InMemoryActionItemsStore {
     }
     if (filters?.category) {
       items = items.filter(i => i.category === filters.category);
+    }
+    if (filters?.tag) {
+      const tag = filters.tag.toLowerCase();
+      items = items.filter(i => Array.isArray(i.tags) && i.tags.some(t => typeof t === 'string' && t.toLowerCase() === tag));
     }
     if (filters?.search) {
       const search = filters.search.toLowerCase();
@@ -324,6 +329,7 @@ class HybridActionItemsStore {
     priority?: string;
     category?: string;
     search?: string;
+    tag?: string;
     dueBefore?: string;
     dueAfter?: string;
     limit?: number;
