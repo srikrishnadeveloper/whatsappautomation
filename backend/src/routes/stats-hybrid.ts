@@ -23,7 +23,7 @@ router.get('/', async (req, res) => {
     const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data: allMessages } = await hybridMessageStore.getAll({ limit: 1000, userId: req.userId, jwt: req.supabaseToken });
     const recent24h = allMessages.filter((m: any) => {
-      const timestamp = m.created_at || m.timestamp;
+      const timestamp = m.timestamp || m.created_at;
       return timestamp && timestamp >= yesterday;
     }).length;
     
