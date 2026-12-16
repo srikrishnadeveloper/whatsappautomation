@@ -131,7 +131,7 @@ export async function seedDemoData(userId = 'demo-user'): Promise<boolean> {
       metadata: {
         messageKey: 'demo-wa-retro-doc',
         mediaType: 'document',
-        document: { fileName: 'Sprint retro notes.pdf', mimeType: 'application/pdf', fileSize: 248000, pageCount: 4 },
+        document: { fileName: 'Sprint retro notes.pdf', mimeType: 'application/pdf', fileSize: 674, pageCount: 1 },
       },
     },
     {
