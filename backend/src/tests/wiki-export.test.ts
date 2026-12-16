@@ -358,3 +358,19 @@ test('encrypted action item search decrypts a bounded server-side window', () =>
   assert.match(source, /item\.originalMessage\.toLowerCase\(\)\.includes\(search\)/);
   assert.match(source, /matches\.slice\(offset, offset \+ limit\)/);
 });
+
+
+test('ai chat history message content and titles are encrypted at rest', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/ai-chat.ts'), 'utf8');
+  assert.match(source, /messages: messages\.map\(encodeChatMessageForStorage\)/);
+  assert.match(source, /title: encryptContent\(title\)/);
+  assert.match(source, /decodeChatMessages\(data\.messages\)/);
+  assert.match(source, /content: encryptContent\(source\.content/);
+});
+
+
+test('ai user memory values are encrypted at rest', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/ai-chat.ts'), 'utf8');
+  assert.match(source, /value: encryptContent\(value\)/);
+  assert.match(source, /mem\[row\.key\] = row\.value \? decryptContent\(row\.value\)/);
+});

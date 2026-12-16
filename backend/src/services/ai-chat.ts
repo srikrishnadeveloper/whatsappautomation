@@ -19,6 +19,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { randomUUID } from 'crypto';
 import log from './activity-log';
 import { supabase } from '../config/supabase';
+import { encryptContent, decryptContent } from './encryption';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY;
 
@@ -159,6 +160,57 @@ const userSessionsStore = new Map<string, string[]>();
 // sessionId → messages pushed since last DB persist
 const pendingPushCount  = new Map<string, number>();
 
+
+function encryptOptionalText<T extends string | null | undefined>(value: T): T {
+  return (typeof value === 'string' && value.length > 0 ? encryptContent(value) : value) as T;
+}
+
+function decryptOptionalText<T extends string | null | undefined>(value: T): T {
+  return (typeof value === 'string' && value.length > 0 ? decryptContent(value) : value) as T;
+}
+
+function encodeChatMessageForStorage(msg: ChatMessage): ChatMessage {
+  return {
+    ...msg,
+    content: encryptContent(msg.content),
+    sources: msg.sources?.map(source => ({
+      ...source,
+      content: encryptContent(source.content || ''),
+      matchReason: encryptOptionalText(source.matchReason),
+      imageDescription: encryptOptionalText(source.imageDescription),
+      documentSummary: encryptOptionalText(source.documentSummary),
+    })),
+    suggestions: msg.suggestions?.map(suggestion => encryptContent(suggestion)),
+    taskAction: msg.taskAction ? {
+      ...msg.taskAction,
+      taskTitle: encryptOptionalText(msg.taskAction.taskTitle),
+    } : msg.taskAction,
+  };
+}
+
+function decodeChatMessageFromStorage(msg: ChatMessage): ChatMessage {
+  return {
+    ...msg,
+    content: decryptContent(msg.content || ''),
+    sources: msg.sources?.map(source => ({
+      ...source,
+      content: decryptContent(source.content || ''),
+      matchReason: decryptOptionalText(source.matchReason),
+      imageDescription: decryptOptionalText(source.imageDescription),
+      documentSummary: decryptOptionalText(source.documentSummary),
+    })),
+    suggestions: msg.suggestions?.map(suggestion => decryptContent(suggestion)),
+    taskAction: msg.taskAction ? {
+      ...msg.taskAction,
+      taskTitle: decryptOptionalText(msg.taskAction.taskTitle),
+    } : msg.taskAction,
+  };
+}
+
+function decodeChatMessages(messages: unknown): ChatMessage[] {
+  return Array.isArray(messages) ? (messages as ChatMessage[]).map(decodeChatMessageFromStorage) : [];
+}
+
 function makeTitleFromMessage(msg: string): string {
   const clean = msg.trim().replace(/\s+/g, ' ');
   const words = clean.split(' ');
@@ -201,11 +253,11 @@ export async function listSessionsFromDb(userId: string): Promise<SessionMeta[]>
     const result: SessionMeta[] = [];
     for (const row of data) {
       dbSessionIds.add(row.session_id);
-      const msgs: ChatMessage[] = Array.isArray(row.messages) ? row.messages : [];
+      const msgs: ChatMessage[] = decodeChatMessages(row.messages);
       const meta: SessionMeta = {
         sessionId: row.session_id,
         userId,
-        title: row.title || 'New Chat',
+        title: row.title ? decryptContent(row.title) : 'New Chat',
         createdAt: row.created_at,
         updatedAt: row.updated_at,
         lastMessageAt: row.last_message_at || row.updated_at,
@@ -302,12 +354,12 @@ export async function ensureChatHistoryLoaded(sessionId: string, userId?: string
       throw new Error('Access denied: unknown chat session');
     }
 
-    const msgs: ChatMessage[] = Array.isArray(data.messages) ? data.messages.slice(-MAX_HISTORY) : [];
+    const msgs: ChatMessage[] = decodeChatMessages(data.messages).slice(-MAX_HISTORY);
     conversationStore.set(sessionId, msgs);
     sessionMetaStore.set(sessionId, {
       sessionId,
       userId: data.user_id || userId || '',
-      title: data.title || 'New Chat',
+      title: data.title ? decryptContent(data.title) : 'New Chat',
       createdAt: data.created_at,
       updatedAt: data.updated_at,
       lastMessageAt: data.last_message_at || data.updated_at,
@@ -325,7 +377,9 @@ function persistSession(sessionId: string, userId: string, title: string, messag
   const now = new Date().toISOString();
   Promise.resolve(
     supabase.from('ai_chat_history').upsert({
-      session_id: sessionId, user_id: userId, title, messages,
+      session_id: sessionId, user_id: userId,
+      title: encryptContent(title),
+      messages: messages.map(encodeChatMessageForStorage),
       updated_at: now, last_message_at: now,
     }, { onConflict: 'session_id' })
   ).then(() => {}).catch((err) => {
@@ -339,7 +393,7 @@ function persistRename(sessionId: string, userId: string, title: string): void {
   const now = new Date().toISOString();
   Promise.resolve(
     supabase.from('ai_chat_history')
-      .update({ title, updated_at: now })
+      .update({ title: encryptContent(title), updated_at: now })
       .eq('session_id', sessionId)
       .eq('user_id', userId)
   ).then(() => {}).catch((err) => {
@@ -439,7 +493,7 @@ export async function loadUserMemory(userId: string): Promise<Record<string, str
       .eq('user_id', userId)
       .limit(50);
     const mem: Record<string, string> = {};
-    for (const row of (data || [])) mem[row.key] = row.value;
+    for (const row of (data || [])) mem[row.key] = row.value ? decryptContent(row.value) : row.value;
     userMemoryCache.set(userId, mem);
     return mem;
   } catch { return {}; }
@@ -452,7 +506,7 @@ export async function saveUserMemoryFact(userId: string, key: string, value: str
   if (!supabase) return;
   try {
     await supabase.from('user_memory').upsert(
-      { user_id: userId, key, value, source, updated_at: new Date().toISOString() },
+      { user_id: userId, key, value: encryptContent(value), source, updated_at: new Date().toISOString() },
       { onConflict: 'user_id,key' }
     );
   } catch {}
