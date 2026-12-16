@@ -138,6 +138,14 @@ router.post('/start', async (req: Request, res: Response) => {
     });
   }
   
+  // Claim ownership BEFORE any early return: the auto-started session is often
+  // already initializing/qr_ready, and returning early without claiming leaves
+  // the session permanently ownerless — every status/QR poll then 403s and the
+  // user can never connect.
+  if (setSessionOwnerFn && req.userId) {
+    setSessionOwnerFn(req.userId, req.supabaseToken);
+  }
+
   if (whatsappState.status === 'connected' && !forceConnect) {
     return res.json({
       success: true,
@@ -156,10 +164,6 @@ router.post('/start', async (req: Request, res: Response) => {
     });
   }
 
-  // Set session owner WITH the user's Supabase JWT so WA message writes can satisfy RLS
-  if (setSessionOwnerFn && req.userId) {
-    setSessionOwnerFn(req.userId, req.supabaseToken);
-  }
 
   // Actually start WhatsApp with force=true since this is user-initiated
   if (startWhatsAppFn) {
