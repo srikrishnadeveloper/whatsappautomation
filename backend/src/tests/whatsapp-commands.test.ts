@@ -129,3 +129,24 @@ test('parseCommand snooze without a query is not a command', () => {
 test('helpText documents the snooze command', () => {
   assert.ok(helpText().includes('snooze'));
 });
+
+test('formatTaskList marks urgent and high priorities', () => {
+  const out = formatTaskList([
+    { title: 'Call the bank', priority: 'urgent' },
+    { title: 'Submit report', priority: 'high' },
+    { title: 'Water plants', priority: 'low' },
+  ]);
+  assert.ok(out.includes('‼️ Call the bank'), 'urgent marked');
+  assert.ok(out.includes('❗ Submit report'), 'high marked');
+  const lowLine = out.split('\n').find((l) => l.includes('Water plants')) || '';
+  assert.ok(!lowLine.includes('‼️') && !lowLine.includes('❗'), 'low unmarked');
+});
+
+test('formatDue labels follow the owner-local date, not UTC', () => {
+  // With the default +330 offset the local "today" is the IST date; a task
+  // due on that date must read due-today regardless of what UTC thinks.
+  const offsetMin = 330;
+  const istToday = new Date(Date.now() + offsetMin * 60 * 1000).toISOString().slice(0, 10);
+  const out = formatTaskList([{ title: 'Timezone probe', priority: 'medium', dueDate: istToday }]);
+  assert.ok(out.includes('(due today)'), 'IST-dated task reads due today');
+});

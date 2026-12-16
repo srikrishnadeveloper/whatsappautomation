@@ -111,17 +111,24 @@ export function matchTask(items: any[], query: string): any | null {
 
 function formatDue(item: any): string {
   if (!item.dueDate) return '';
-  const today = new Date().toISOString().slice(0, 10);
+  // Owner-local date, not UTC: between midnight and 05:30 IST the UTC date is
+  // still yesterday, which flipped due-today/overdue labels for the owner's
+  // timezone. Shares the digest scheduler's configurable offset (default IST).
+  const offsetMin = parseInt(process.env.DIGEST_UTC_OFFSET_MINUTES || '330', 10);
+  const today = new Date(Date.now() + offsetMin * 60 * 1000).toISOString().slice(0, 10);
   if (item.dueDate === today) return ' (due today)';
   if (item.dueDate < today) return ` (overdue: ${item.dueDate})`;
   return ` (due ${item.dueDate})`;
 }
 
+const PRIORITY_MARKS: Record<string, string> = { urgent: '‼️', high: '❗' };
+
 export function formatTaskList(items: any[]): string {
   if (!items.length) return '✅ No pending tasks — all clear!';
   const lines = items.slice(0, 10).map((item, i) => {
     const recur = item.recurrence ? ` 🔁${item.recurrence}` : '';
-    return `${i + 1}. ${item.title}${formatDue(item)}${recur}`;
+    const mark = PRIORITY_MARKS[item.priority] ? `${PRIORITY_MARKS[item.priority]} ` : '';
+    return `${i + 1}. ${mark}${item.title}${formatDue(item)}${recur}`;
   });
   const extra = items.length > 10 ? `\n…and ${items.length - 10} more` : '';
   return `📋 Pending tasks:\n${lines.join('\n')}${extra}\n\nReply "done <task name>" to complete one.`;
