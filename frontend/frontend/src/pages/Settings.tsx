@@ -48,8 +48,12 @@ export default function Settings() {
   const [deletingAccount, setDeletingAccount] = useState(false)
 
   // JOS wiki export state
-  const [wikiIncludeSenders, setWikiIncludeSenders] = useState(false)
-  const [wikiIncludeTasks, setWikiIncludeTasks] = useState(false)
+  // Export privacy choices persist per-device — they look like settings and
+  // users expect them to survive a reload.
+  const [wikiIncludeSenders, setWikiIncludeSenders] = useState(() => localStorage.getItem('wiki_export_include_senders') === '1')
+  const [wikiIncludeTasks, setWikiIncludeTasks] = useState(() => localStorage.getItem('wiki_export_include_tasks') === '1')
+  useEffect(() => { localStorage.setItem('wiki_export_include_senders', wikiIncludeSenders ? '1' : '0') }, [wikiIncludeSenders])
+  useEffect(() => { localStorage.setItem('wiki_export_include_tasks', wikiIncludeTasks ? '1' : '0') }, [wikiIncludeTasks])
   const [wikiExporting, setWikiExporting] = useState<'download' | 'write' | null>(null)
   const [wikiExportMessage, setWikiExportMessage] = useState<string | null>(null)
   const [dataExporting, setDataExporting] = useState<string | null>(null)

@@ -921,6 +921,38 @@ function searchByKeywords(keywords: string[], messages: MessageData[], limit = 3
   return top;
 }
 
+
+// Re-rank retrieved candidates by actual keyword overlap for offline display.
+// The candidate list is ordered oldest→newest for the AI prompt and padded
+// with recent-but-unmatched messages; neither property is acceptable when the
+// list itself is presented to the user as "relevant messages".
+function rankForFallback(keywords: string[], messages: MessageData[]): MessageData[] {
+  const scored: Array<{ msg: MessageData; hits: number }> = [];
+  for (const m of messages) {
+    const blob = [
+      m.sender, m.chat_name ?? '', m.content,
+      m.metadata?.document?.fileName ?? '',
+      m.metadata?.imageAnalysis?.description ?? '',
+      m.metadata?.imageAnalysis?.extractedText ?? '',
+      m.metadata?.documentAnalysis?.summary ?? '',
+      m.metadata?.documentAnalysis?.extractedText ?? '',
+      m.metadata?.documentAnalysis?.topics?.join(' ') ?? '',
+      m.metadata?.documentAnalysis?.keyEntities?.join(' ') ?? '',
+    ].join(' ').toLowerCase();
+    let hits = 0;
+    for (const kw of keywords) {
+      if (kw && blob.includes(kw)) hits++;
+    }
+    if (hits > 0) scored.push({ msg: m, hits });
+  }
+  scored.sort((a, b) =>
+    b.hits !== a.hits
+      ? b.hits - a.hits
+      : new Date(b.msg.timestamp).getTime() - new Date(a.msg.timestamp).getTime()
+  );
+  return scored.map(r => r.msg);
+}
+
 // ── Build message context ───────────────────────────────────────────────────
 
 function fmtTs(ts: string): string {
@@ -1275,16 +1307,18 @@ export async function chat(
   // 5. If no AI available, return a basic response
   const model = getModelInstance(modelId);
   if (!model) {
+    const offlineRanked = rankForFallback(extractKeywordsSync(userQuery), candidates);
+    const offlineShown = offlineRanked.length > 0 ? offlineRanked : [];
     const fallbackMsg: ChatMessage = {
       id: genId(),
       role: 'assistant',
-      content: candidates.length > 0
-        ? `I found **${candidates.length}** messages matching your query, but AI is currently unavailable. Top matches:\n\n${candidates.slice(0, 5).map(m => `- **${m.sender}**: "${m.content.slice(0, 100)}…"`).join('\n')}`
+      content: offlineShown.length > 0
+        ? `I found **${offlineShown.length}** messages matching your query, but AI is currently unavailable. Top matches:\n\n${offlineShown.slice(0, 5).map(m => `- **${m.sender}**: "${m.content.slice(0, 100)}…"`).join('\n')}`
         : `I couldn't find messages matching "${userQuery}". Try different keywords.`,
       timestamp: new Date().toISOString(),
-      sources: candidates.slice(0, 5).map(m => buildSource(m, 'Keyword match')),
+      sources: offlineShown.slice(0, 5).map(m => buildSource(m, 'Keyword match')),
       suggestions: ['Show all my messages', 'Find recent tasks', 'Summarize today\'s messages'],
-      stats: { messagesSearched: totalMessages, sourcesFound: candidates.length },
+      stats: { messagesSearched: totalMessages, sourcesFound: offlineShown.length },
       model: modelId,
     };
     pushMessage(sessionId, fallbackMsg, userId);
@@ -1475,11 +1509,13 @@ export async function chatStream(
   const model = getModelInstance(modelId);
   if (!model) {
     const taskIntent = streamIntent === 'task';
-    const sources = taskIntent ? [] : candidates.slice(0, 5).map(m => buildSource(m, 'Keyword match'));
+    const fallbackRanked = taskIntent ? [] : rankForFallback(extractKeywordsSync(userQuery), candidates);
+    const fallbackShown = fallbackRanked.length > 0 ? fallbackRanked : candidates.slice().sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    const sources = taskIntent ? [] : fallbackShown.slice(0, 5).map(m => buildSource(m, 'Keyword match'));
     const fallbackReply = taskIntent
       ? 'AI generation is currently unavailable, but this task command was interpreted locally. The deterministic task result is shown below; no messages were sent to an AI provider.'
-      : candidates.length > 0
-        ? `AI generation is currently unavailable, but I found **${candidates.length}** relevant message${candidates.length === 1 ? '' : 's'}:\n\n${candidates.slice(0, 5).map(m => `- **${m.sender}**${m.chat_name ? ` in ${m.chat_name}` : ''}: “${m.content.replace(/\n/g, ' ').slice(0, 140)}”`).join('\n')}\n\nYou can still use filters, task actions, and source citations while the AI provider is offline.`
+      : fallbackRanked.length > 0
+        ? `AI generation is currently unavailable, but I found **${fallbackRanked.length}** relevant message${fallbackRanked.length === 1 ? '' : 's'}:\n\n${fallbackRanked.slice(0, 5).map(m => `- **${m.sender}**${m.chat_name ? ` in ${m.chat_name}` : ''}: “${m.content.replace(/\n/g, ' ').slice(0, 140)}”`).join('\n')}\n\nYou can still use filters, task actions, and source citations while the AI provider is offline.`
         : `AI generation is currently unavailable, and I couldn't find messages matching “${userQuery}”. Try a contact name, deadline, project keyword, or “create task: …”.`;
     const fallbackMsg: ChatMessage = {
       id: genId(),
@@ -1488,7 +1524,7 @@ export async function chatStream(
       timestamp: new Date().toISOString(),
       sources,
       suggestions: ['Summarize today', 'Find my tasks', 'Create task: Review release notes'],
-      stats: { messagesSearched: taskIntent ? 0 : totalMessages, sourcesFound: taskIntent ? 0 : candidates.length },
+      stats: { messagesSearched: taskIntent ? 0 : totalMessages, sourcesFound: taskIntent ? 0 : fallbackRanked.length },
       model: modelId,
       intent: streamIntent,
     };

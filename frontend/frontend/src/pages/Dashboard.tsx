@@ -895,12 +895,18 @@ export default function Dashboard() {
             )}
           </div>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            {allItems.length} message{allItems.length !== 1 ? 's' : ''}
-            {allItems.filter(i => i.source === 'whatsapp').length > 0 && (
-              <span className="text-green-600 dark:text-green-400 font-medium"> &middot; {allItems.filter(i => i.source === 'whatsapp').length} WhatsApp</span>
-            )}
-            {allItems.filter(i => i.source === 'gmail').length > 0 && (
-              <span className="text-red-500 font-medium"> &middot; {allItems.filter(i => i.source === 'gmail').length} Gmail</span>
+            {search ? (
+              <>{displayed.length} result{displayed.length !== 1 ? 's' : ''} for &ldquo;{search}&rdquo;</>
+            ) : (
+              <>
+                {allItems.length} message{allItems.length !== 1 ? 's' : ''}
+                {allItems.filter(i => i.source === 'whatsapp').length > 0 && (
+                  <span className="text-green-600 dark:text-green-400 font-medium"> &middot; {allItems.filter(i => i.source === 'whatsapp').length} WhatsApp</span>
+                )}
+                {allItems.filter(i => i.source === 'gmail').length > 0 && (
+                  <span className="text-red-500 font-medium"> &middot; {allItems.filter(i => i.source === 'gmail').length} Gmail</span>
+                )}
+              </>
             )}
           </p>
         </div>
@@ -1207,9 +1213,11 @@ export default function Dashboard() {
         <div className="flex items-center justify-center gap-1.5 pt-2 pb-2 text-xs text-[var(--text-muted)]">
           <CheckCheck className="w-3.5 h-3.5" />
           <span>
-            {displayed.length === allItems.length
-              ? `${allItems.length} message${allItems.length !== 1 ? 's' : ''}`
-              : `${displayed.length} of ${allItems.length} messages`
+            {search
+              ? `${displayed.length} result${displayed.length !== 1 ? 's' : ''}`
+              : displayed.length === allItems.length
+                ? `${allItems.length} message${allItems.length !== 1 ? 's' : ''}`
+                : `${displayed.length} of ${allItems.length} messages`
             }
           </span>
         </div>
