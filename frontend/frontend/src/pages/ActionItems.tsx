@@ -104,12 +104,21 @@ export default function ActionItems() {
     try { localStorage.setItem('mindline-saved-searches', JSON.stringify(next)) } catch {}
   }
 
+  const [namingSearch, setNamingSearch] = useState(false)
+  const [searchName, setSearchName] = useState('')
+
   const saveCurrentSearch = () => {
     if (!search.trim() && filter === 'all' && priorityFilter === 'all') return
-    const name = window.prompt('Name this search', search.trim() || `${filter} / ${priorityFilter}`)
-    if (!name || !name.trim()) return
-    const next = [...savedSearches.filter(sv => sv.name !== name.trim()), { name: name.trim(), search, filter, priority: priorityFilter }]
+    setSearchName(search.trim() || `${filter} / ${priorityFilter}`)
+    setNamingSearch(true)
+  }
+
+  const confirmSaveSearch = () => {
+    const name = searchName.trim()
+    if (!name) { setNamingSearch(false); return }
+    const next = [...savedSearches.filter(sv => sv.name !== name), { name, search, filter, priority: priorityFilter }]
     persistSearches(next.slice(0, 20))
+    setNamingSearch(false)
   }
 
   const applySavedSearch = (sv: { search: string; filter: string; priority: string }) => {
@@ -438,12 +447,27 @@ export default function ActionItems() {
               </span>
             )
           })}
-          <button
-            onClick={saveCurrentSearch}
-            className="text-xs px-2 py-1 rounded-full border border-dashed border-[var(--border-medium)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
-          >
-            + Save current
-          </button>
+          {namingSearch ? (
+            <span className="inline-flex items-center gap-1">
+              <input
+                autoFocus
+                value={searchName}
+                onChange={(e) => setSearchName(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') confirmSaveSearch(); if (e.key === 'Escape') setNamingSearch(false) }}
+                placeholder="Search name"
+                className="notion-input text-xs px-2 py-1 w-32"
+              />
+              <button onClick={confirmSaveSearch} className="text-xs px-2 py-1 rounded-full border border-[var(--border-medium)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">Save</button>
+              <button onClick={() => setNamingSearch(false)} className="text-xs px-1.5 py-1 text-[var(--text-muted)] hover:bg-[var(--bg-hover)] rounded-full" aria-label="Cancel">&times;</button>
+            </span>
+          ) : (
+            <button
+              onClick={saveCurrentSearch}
+              className="text-xs px-2 py-1 rounded-full border border-dashed border-[var(--border-medium)] text-[var(--text-muted)] hover:bg-[var(--bg-hover)]"
+            >
+              + Save current
+            </button>
+          )}
         </div>
       )}
 
@@ -668,6 +692,8 @@ function ActionItemRow({
 }) {
   const isCompleted = item.status === 'completed'
   const overdue = isOverdue(item.dueDate) && !isCompleted
+  const [editingTags, setEditingTags] = useState(false)
+  const [tagsInput, setTagsInput] = useState('')
 
   return (
     <div className={clsx('notion-row group', selected && 'bg-[var(--bg-surface-soft)]')}>
@@ -752,15 +778,36 @@ function ActionItemRow({
                   #{tag}
                 </span>
               ))}
-              <button
-                onClick={() => {
-                  const input = prompt('Edit tags (comma-separated)', (item.tags || []).join(', '))
-                  if (input !== null) onEditTags(input.split(',').map(t => t.trim()).filter(Boolean).slice(0, 12))
-                }}
-                className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] underline underline-offset-2"
-              >
-                Edit tags
-              </button>
+              {editingTags ? (
+                <input
+                  autoFocus
+                  value={tagsInput}
+                  onChange={(e) => setTagsInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      onEditTags(tagsInput.split(',').map(t => t.trim()).filter(Boolean).slice(0, 12))
+                      setEditingTags(false)
+                    }
+                    if (e.key === 'Escape') setEditingTags(false)
+                  }}
+                  onBlur={() => {
+                    onEditTags(tagsInput.split(',').map(t => t.trim()).filter(Boolean).slice(0, 12))
+                    setEditingTags(false)
+                  }}
+                  placeholder="comma-separated tags"
+                  className="notion-input text-[10px] px-1.5 py-0.5 w-40"
+                />
+              ) : (
+                <button
+                  onClick={() => {
+                    setTagsInput((item.tags || []).join(', '))
+                    setEditingTags(true)
+                  }}
+                  className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] underline underline-offset-2"
+                >
+                  Edit tags
+                </button>
+              )}
             </div>
           )}
         </div>
