@@ -103,15 +103,21 @@ function decisionBadge(d: string): string {
 
 /** 1 — New message arrived from WhatsApp */
 export function logMessageReceived(sender: string, chatName: string, content: string, msgKey: string, isGroup: boolean) {
-  const preview = content.replace(/\n/g, ' ').slice(0, 80);
-  const chat = chatName.endsWith('@g.us') ? `${isGroup ? '👥' : '💬'} group` : `💬 ${chatName}`;
+  // Message content and sender identity are private user data: the database
+  // stores them encrypted at rest, but stdout logs are plaintext and persist
+  // in the hosting provider's log retention. In production only metadata may
+  // be logged — length and a key prefix are enough to trace ingestion.
+  const isProd = process.env.NODE_ENV === 'production';
+  const preview = isProd ? '[redacted]' : content.replace(/\n/g, ' ').slice(0, 80);
+  const shownSender = isProd ? '[redacted]' : sender;
+  const chat = chatName.endsWith('@g.us') ? `${isGroup ? '👥' : '💬'} group` : `💬 ${isProd ? '[redacted]' : chatName}`;
   console.log('');
   console.log(`${c.cyan}${'─'.repeat(70)}${c.reset}`);
   console.log(`${c.cyan}${c.bold} 📩 NEW MESSAGE${c.reset}  ${c.dim}${ts()}${c.reset}  ${c.dim}key:${msgKey.slice(0, 8)}...${c.reset}`);
   console.log(`${c.cyan}${'─'.repeat(70)}${c.reset}`);
-  console.log(`  ${c.bold}FROM   ${c.reset}│ ${c.white}${sender}${c.reset}`);
+  console.log(`  ${c.bold}FROM   ${c.reset}│ ${c.white}${shownSender}${c.reset}`);
   console.log(`  ${c.bold}CHAT   ${c.reset}│ ${c.dim}${chat}${c.reset}`);
-  console.log(`  ${c.bold}MSG    ${c.reset}│ "${c.white}${preview}${content.length > 80 ? '…' : ''}${c.reset}"`);
+  console.log(`  ${c.bold}MSG    ${c.reset}│ "${c.white}${preview}${!isProd && content.length > 80 ? '…' : ''}${c.reset}"${isProd ? ` (${content.length} chars)` : ''}`);
 }
 
 /** 2a — Message skipped (duplicate) */
@@ -126,13 +132,15 @@ export function logSkipStatus() {
 
 /** 2c — Own message stored without classification */
 export function logOwnMessage(content: string) {
-  const preview = content.replace(/\n/g, ' ').slice(0, 60);
+  const isProd = process.env.NODE_ENV === 'production';
+  const preview = isProd ? '[redacted]' : content.replace(/\n/g, ' ').slice(0, 60);
   console.log(`  ${c.dim}👤 OWN   │ Stored without classification: "${preview}"${c.reset}`);
 }
 
 /** 3 — Privacy blocked */
 export function logPrivacyBlocked(sender: string) {
-  console.log(`  ${c.yellow}🔒 PRIVATE │ ${sender} is on your ignore list — skipping AI${c.reset}`);
+  const shown = process.env.NODE_ENV === 'production' ? '[redacted sender]' : sender;
+  console.log(`  ${c.yellow}🔒 PRIVATE │ ${shown} is on your ignore list — skipping AI${c.reset}`);
 }
 
 /** 4a — Sent to rule-based classifier */
@@ -142,7 +150,8 @@ export function logClassifyStart(contentLength: number) {
 
 /** 4b — Rule-based result (high confidence, skips ML/AI) */
 export function logRuleBasedResult(category: string, priority: string, decision: string, confidence: number, keywords: string[]) {
-  const kwStr = keywords.slice(0, 5).join(', ') || 'pattern';
+  // Keywords are extracted from private message text — redact in production.
+  const kwStr = process.env.NODE_ENV === 'production' ? '[redacted]' : (keywords.slice(0, 5).join(', ') || 'pattern');
   console.log(`  ${c.green}📏 RULES ${c.reset} │ ${categoryColor(category)}${pad(category, 9)}${c.reset} ${priorityColor(priority)}${pad(priority, 7)}${c.reset} ${decisionBadge(decision)}  conf=${c.bold}${confidence.toFixed(2)}${c.reset}  kw:[${c.dim}${kwStr}${c.reset}]`);
 }
 
