@@ -61,6 +61,8 @@
 ### 🔗 WhatsApp Integration
 - **QR code authentication** displayed right in the app — no separate windows
 - **Real-time message monitoring** via WebSocket
+- **Passive-read ingestion** — `markOnlineOnConnect: false` and no `readMessages()` calls mean the automation can ingest messages without sending explicit blue-tick read receipts or clearing unread state on your phone
+- **Protocol receipts are distinct** — WhatsApp/Baileys may still send delivery, inactive, or history-sync receipts required for transport, but the app never marks a human conversation as read
 - **Session persistence** — stays connected across server restarts
 - **Auto-reconnect** on dropped connections
 - Supports text, images, videos, audio, and documents
