@@ -292,7 +292,7 @@ router.post('/logout', requireAuth, async (req: Request, res: Response) => {
   }
 
   try {
-    const { error } = await supabaseAdmin.auth.admin.signOut(req.supabaseToken!, 'global');
+    const { error } = await supabaseAdmin.auth.admin.signOut(req.supabaseToken!, 'local');
     if (error) {
       return res.status(500).json({ error: true, message: 'Token revocation failed' });
     }

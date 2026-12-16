@@ -408,6 +408,6 @@ test('activity stdout redacts private details by default', () => {
 test('auth logout revokes the caller session instead of only acknowledging it', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/auth-supabase.ts'), 'utf8');
   assert.match(source, /router\.post\('\/logout', requireAuth/);
-  assert.match(source, /supabaseAdmin\.auth\.admin\.signOut\(req\.supabaseToken!, 'global'\)/);
+  assert.match(source, /supabaseAdmin\.auth\.admin\.signOut\(req\.supabaseToken!, 'local'\)/);
   assert.equal(source.includes('stateless — just acknowledge'), false);
 });
