@@ -367,11 +367,11 @@ export default function Settings() {
           />
           <input
             type="text"
-            placeholder="Name (optional)"
+            placeholder="Name"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && addBlockedSender()}
-            className="w-full sm:w-28 text-sm px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:ring-1 focus:ring-[var(--text-muted)]"
+            className="w-full sm:w-32 text-sm px-2 py-1 rounded border border-[var(--border)] bg-[var(--bg-primary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none focus:ring-1 focus:ring-[var(--text-muted)]"
           />
           <button
             onClick={addBlockedSender}

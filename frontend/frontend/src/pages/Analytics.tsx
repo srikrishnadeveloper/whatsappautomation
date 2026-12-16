@@ -134,7 +134,7 @@ export default function Analytics() {
       {/* Overview cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
         {[
-          { label: 'Total messages', value: stats?.overview.total_messages ?? '—' },
+          { label: 'WhatsApp messages', value: stats?.overview.total_messages ?? '—' },
           { label: 'Last 24 hours', value: stats?.overview.recent_24h ?? '—' },
           { label: 'Tasks created', value: stats?.overview.tasks_created ?? '—' },
           { label: 'Pending review', value: stats?.overview.pending_review ?? '—' },
