@@ -12,6 +12,7 @@ const Search = lazy(() => import('./pages/Search'))
 const Analytics = lazy(() => import('./pages/Analytics'))
 const Digest = lazy(() => import('./pages/Digest'))
 const Login = lazy(() => import('./pages/Login'))
+const Landing = lazy(() => import('./pages/Landing'))
 const Register = lazy(() => import('./pages/Register'))
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
         <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-gray-500">Loading…</div>}>
         <Routes>
           {/* Public Routes */}
+          <Route path="/welcome" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           

@@ -34,10 +34,10 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (import.meta.env.VITE_DEMO_BYPASS === '1') return <>{children}</>;
 
-  // Redirect to login if not authenticated
+  // Redirect signed-out visitors to the public landing page
   if (!user) {
     // Save the attempted location so we can redirect after login
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    return <Navigate to="/welcome" state={{ from: location.pathname }} replace />;
   }
 
   // Render the protected content
