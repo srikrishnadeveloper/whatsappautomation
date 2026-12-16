@@ -436,6 +436,14 @@ test('whatsapp session credentials are encrypted at rest', () => {
 });
 
 
+test('persisted whatsapp media protos are encrypted at rest', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/whatsapp-integrated.ts'), 'utf8');
+  assert.match(source, /encryptBinaryContent\(serialised\)/);
+  assert.match(source, /decryptBinaryContent\(stored\)/);
+  assert.match(source, /!isBinaryEncrypted\(stored\) && isEncryptionEnabled\(\)/);
+});
+
+
 test('activity stdout redacts private details by default', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/activity-log.ts'), 'utf8');
   assert.match(source, /LOG_SENSITIVE_DETAILS/);

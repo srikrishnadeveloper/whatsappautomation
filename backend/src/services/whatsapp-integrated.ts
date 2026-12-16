@@ -30,7 +30,7 @@ import { supabase } from '../config/supabase';
 import log from './activity-log';
 import clog from './console-logger';
 import { systemState } from './system-state';
-import { encryptBinaryContent, decryptBinaryContent } from './encryption';
+import { encryptBinaryContent, decryptBinaryContent, isBinaryEncrypted, isEncryptionEnabled } from './encryption';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -382,12 +382,12 @@ function saveMessageProto(messageKey: string, msg: proto.IWebMessageInfo) {
     if (!fs.existsSync(PROTO_DIR)) fs.mkdirSync(PROTO_DIR, { recursive: true });
     const safeKey = messageKey.replace(/[^a-zA-Z0-9_\-]/g, '_');
     // Store a minimal subset of the proto — only the fields needed by downloadMediaMessage
-    const serialised = JSON.stringify({
+    const serialised = Buffer.from(JSON.stringify({
       key: msg.key,
       message: msg.message,
       messageTimestamp: msg.messageTimestamp,
-    });
-    fs.writeFileSync(path.join(PROTO_DIR, `${safeKey}.json`), serialised, 'utf-8');
+    }), 'utf-8');
+    fs.writeFileSync(path.join(PROTO_DIR, `${safeKey}.json`), encryptBinaryContent(serialised));
   } catch (err: any) {
     log.warning('Failed to save message proto', err.message);
   }
@@ -398,7 +398,15 @@ function loadMessageProto(messageKey: string): proto.IWebMessageInfo | null {
     const safeKey = messageKey.replace(/[^a-zA-Z0-9_\-]/g, '_');
     const filePath = path.join(PROTO_DIR, `${safeKey}.json`);
     if (!fs.existsSync(filePath)) return null;
-    return JSON.parse(fs.readFileSync(filePath, 'utf-8')) as proto.IWebMessageInfo;
+    const stored = fs.readFileSync(filePath);
+    const plaintext = decryptBinaryContent(stored);
+    if (!plaintext) return null;
+
+    // Migrate legacy plaintext proto files when they are next used.
+    if (!isBinaryEncrypted(stored) && isEncryptionEnabled()) {
+      try { fs.writeFileSync(filePath, encryptBinaryContent(plaintext)); } catch {}
+    }
+    return JSON.parse(plaintext.toString('utf-8')) as proto.IWebMessageInfo;
   } catch {
     return null;
   }
