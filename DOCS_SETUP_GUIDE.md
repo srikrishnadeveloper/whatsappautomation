@@ -546,11 +546,8 @@ WHERE table_schema = 'public';
 
 ### Option 3: In-Memory (No Database)
 
-**Set in backend `.env`:**
-```env
-USE_FIREBASE=false
-USE_SUPABASE=false
-```
+Simply omit the Supabase credentials from backend `.env` — the hybrid
+message store automatically falls back to in-memory storage.
 
 **Pros:**
 - No external dependencies
@@ -560,6 +557,8 @@ USE_SUPABASE=false
 **Cons:**
 - Data lost on server restart
 - No persistent storage
+- Authentication requires Supabase, so most of the app is unusable —
+  in-memory mode is only useful for limited local development
 - Not suitable for production
 
 ---
