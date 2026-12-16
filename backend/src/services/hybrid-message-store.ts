@@ -7,10 +7,83 @@ import { StoredMessage } from './message-store';
 import { hasSupabaseCredentials } from '../config/supabase';
 import { encryptContent, decryptContent, isEncryptionEnabled } from './encryption';
 
-/** Decrypt the content field on a message (no-op if not encrypted). */
-function decryptMessage<T extends { content?: string }>(msg: T): T {
-  if (!msg.content) return msg;
-  return { ...msg, content: decryptContent(msg.content) };
+function encryptMetadata(metadata: any): any {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata) || metadata.enc) return metadata;
+  const { messageKey, ...sensitiveMetadata } = metadata;
+  return {
+    enc: encryptContent(JSON.stringify(sensitiveMetadata)),
+    // Keep the deduplication key outside the encrypted payload so
+    // existsByMessageKey can enforce idempotency without decrypting every row.
+    ...(messageKey ? { messageKey } : {}),
+  };
+}
+
+function decryptMetadata(metadata: any): any {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata) || typeof metadata.enc !== 'string') return metadata;
+  try {
+    const parsed = JSON.parse(decryptContent(metadata.enc));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return metadata;
+    return {
+      ...parsed,
+      ...(metadata.messageKey ? { messageKey: metadata.messageKey } : {}),
+    };
+  } catch {
+    return metadata;
+  }
+}
+
+function encryptMessageForStorage<T extends {
+  content?: string | null;
+  sender?: string | null;
+  chat_name?: string | null;
+  ai_reasoning?: string | null;
+  metadata?: any;
+}>(message: T): T {
+  if (!isEncryptionEnabled()) return message;
+  return {
+    ...message,
+    content: message.content ? encryptContent(message.content) : message.content,
+    sender: message.sender ? encryptContent(message.sender) : message.sender,
+    chat_name: message.chat_name ? encryptContent(message.chat_name) : message.chat_name,
+    ai_reasoning: message.ai_reasoning ? encryptContent(message.ai_reasoning) : message.ai_reasoning,
+    metadata: encryptMetadata(message.metadata),
+  };
+}
+
+/** Decrypt sensitive fields on a message (no-op for legacy plaintext). */
+function decryptMessage<T extends {
+  content?: string | null;
+  sender?: string | null;
+  chat_name?: string | null;
+  ai_reasoning?: string | null;
+  metadata?: any;
+}>(msg: T): T {
+  return {
+    ...msg,
+    content: msg.content ? decryptContent(msg.content) : msg.content,
+    sender: msg.sender ? decryptContent(msg.sender) : msg.sender,
+    chat_name: msg.chat_name ? decryptContent(msg.chat_name) : msg.chat_name,
+    ai_reasoning: msg.ai_reasoning ? decryptContent(msg.ai_reasoning) : msg.ai_reasoning,
+    metadata: decryptMetadata(msg.metadata),
+  };
+}
+
+function messageMatchesSearch(message: StoredMessage, search: string): boolean {
+  const searchTerms = search.toLowerCase().split(/\s+/).filter(t => t.length >= 2);
+  if (searchTerms.length === 0) return true;
+  const blob = [
+    message.content,
+    message.sender,
+    message.chat_name || '',
+    message.metadata?.document?.fileName || '',
+    message.metadata?.imageAnalysis?.description || '',
+    message.metadata?.imageAnalysis?.extractedText || '',
+    message.metadata?.documentAnalysis?.summary || '',
+    message.metadata?.documentAnalysis?.extractedText || '',
+    message.metadata?.documentAnalysis?.topics?.join(' ') || '',
+    message.metadata?.documentAnalysis?.keyEntities?.join(' ') || '',
+  ].join(' ').toLowerCase();
+  return searchTerms.some(term => blob.includes(term));
 }
 
 // In-memory fallback store
@@ -207,9 +280,7 @@ class HybridMessageStore {
     if (this.useSupabase && this.supabaseStore && userId) {
       try {
         // Encrypt content at rest (only when ENCRYPTION_SECRET is configured)
-        const msgToStore = isEncryptionEnabled()
-          ? { ...message, content: encryptContent(message.content) }
-          : message;
+        const msgToStore = encryptMessageForStorage(message);
         const result = await this.supabaseStore.add(msgToStore, userId, jwt);
         console.log(`💾 Message SAVED to Supabase (ID: ${result.id}, User: ${userId}${isEncryptionEnabled() ? ', encrypted' : ''})`);
         // Return with decrypted content so callers see plaintext
@@ -267,8 +338,28 @@ class HybridMessageStore {
 
     if (this.useSupabase && this.supabaseStore) {
       try {
+        if (filters?.search && isEncryptionEnabled()) {
+          // Encrypted content cannot be matched with PostgREST ILIKE. Scan a
+          // bounded recent window server-side, decrypt locally, then apply the
+          // same multi-field keyword semantics as the in-memory store.
+          const scanWindow = await this.supabaseStore.getAll({
+            ...filters,
+            search: undefined,
+            limit: 2000,
+            offset: 0,
+          });
+          const decrypted = scanWindow.data.map(decryptMessage);
+          const matched = decrypted.filter((message: StoredMessage) => messageMatchesSearch(message, filters.search!));
+          const offset = filters.offset || 0;
+          const limit = filters.limit || 50;
+          return {
+            data: matched.slice(offset, offset + limit),
+            total: matched.length,
+          };
+        }
+
         const raw = await this.supabaseStore.getAll(filters);
-        // Decrypt content on every message returned (no-op if not encrypted)
+        // Decrypt sensitive fields on every message returned (no-op if not encrypted)
         return { ...raw, data: raw.data.map(decryptMessage) };
       } catch (error: any) {
         console.error('Supabase getAll failed (falling back to in-memory):', error.message);
@@ -283,7 +374,9 @@ class HybridMessageStore {
     
     if (this.useSupabase && this.supabaseStore) {
       try {
-        return await this.supabaseStore.update(id, updates, userId, jwt);
+        const encryptedUpdates = encryptMessageForStorage(updates);
+        const updated = await this.supabaseStore.update(id, encryptedUpdates, userId, jwt);
+        return updated ? decryptMessage(updated) : updated;
       } catch (error: any) {
         console.error('Supabase update failed:', error.message);
       }
@@ -377,9 +470,7 @@ class HybridMessageStore {
     for (const msg of pending) {
       try {
         const { id, created_at, ...data } = msg;
-        const msgToStore = isEncryptionEnabled()
-          ? { ...data, content: encryptContent(data.content) }
-          : data;
+        const msgToStore = encryptMessageForStorage(data);
         await this.supabaseStore.add(msgToStore, userId, jwt);
         flushed++;
       } catch (err: any) {

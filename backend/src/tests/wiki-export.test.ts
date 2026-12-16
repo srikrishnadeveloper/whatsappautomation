@@ -398,6 +398,27 @@ test('ai user memory values are encrypted at rest', () => {
 });
 
 
+test('whatsapp message sensitive fields and metadata are encrypted at rest', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/hybrid-message-store.ts'), 'utf8');
+  assert.match(source, /sender: message\.sender \? encryptContent\(message\.sender\)/);
+  assert.match(source, /chat_name: message\.chat_name \? encryptContent\(message\.chat_name\)/);
+  assert.match(source, /ai_reasoning: message\.ai_reasoning \? encryptContent\(message\.ai_reasoning\)/);
+  assert.match(source, /metadata: encryptMetadata\(message\.metadata\)/);
+  assert.match(source, /enc: encryptContent\(JSON\.stringify\(sensitiveMetadata\)\)/);
+  assert.match(source, /sender: msg\.sender \? decryptContent\(msg\.sender\)/);
+  assert.match(source, /metadata: decryptMetadata\(msg\.metadata\)/);
+});
+
+
+test('encrypted whatsapp message search decrypts a bounded server-side window', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/hybrid-message-store.ts'), 'utf8');
+  assert.match(source, /filters\?\.search && isEncryptionEnabled\(\)/);
+  assert.match(source, /limit: 2000/);
+  assert.match(source, /scanWindow\.data\.map\(decryptMessage\)/);
+  assert.match(source, /matched\.slice\(offset, offset \+ limit\)/);
+});
+
+
 test('activity stdout redacts private details by default', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/activity-log.ts'), 'utf8');
   assert.match(source, /LOG_SENSITIVE_DETAILS/);
