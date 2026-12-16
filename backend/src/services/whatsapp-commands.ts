@@ -21,7 +21,7 @@ import { spawnNextRecurrence } from './recurrence-spawn';
 import { broadcastActionEvent } from './action-events';
 
 export interface CommandParse {
-  kind: 'done' | 'list' | 'help' | 'add' | null;
+  kind: 'done' | 'list' | 'help' | 'add' | 'snooze' | null;
   query: string;
   dueDate?: string | null;
 }
@@ -39,6 +39,26 @@ export function parseCommand(content: string): CommandParse {
   const doneMatch = lower.match(/^done\s+(.+)$/);
   if (doneMatch) {
     return { kind: 'done', query: text.slice(text.toLowerCase().indexOf(doneMatch[1])).trim() };
+  }
+  // Snooze: push a task's due date forward without opening the app.
+  // "snooze report" → tomorrow; "snooze report next week" → +7 days.
+  const snoozeMatch = lower.match(/^snooze\s+(.+)$/);
+  if (snoozeMatch) {
+    let body = text.slice(text.toLowerCase().indexOf(snoozeMatch[1])).trim();
+    let days = 1;
+    const weekSuffix = body.match(/\s+next week$/i);
+    if (weekSuffix) {
+      body = body.slice(0, body.length - weekSuffix[0].length).trim();
+      days = 7;
+    } else {
+      const tomorrowSuffix = body.match(/\s+tomorrow$/i);
+      if (tomorrowSuffix) body = body.slice(0, body.length - tomorrowSuffix[0].length).trim();
+    }
+    if (body) {
+      const base = new Date();
+      base.setUTCDate(base.getUTCDate() + days);
+      return { kind: 'snooze', query: body, dueDate: base.toISOString().slice(0, 10) };
+    }
   }
   // Quick capture: "task <text>", "add <text>", "remind me to <text>" — with
   // an optional trailing today/tomorrow for the due date. Anything more
@@ -112,6 +132,7 @@ export function helpText(): string {
     '🤖 MindLine commands (this chat only):',
     '• "tasks" — list your pending tasks',
     '• "done <task name>" — complete a task',
+    '• "snooze <task name> [tomorrow|next week]" — push the due date forward',
     '• "task <something> [today|tomorrow]" — quick-capture a new task',
     '• "help" — show this message',
   ].join('\n');
@@ -162,6 +183,20 @@ export async function executeCommand(parse: CommandParse, userId: string): Promi
       if (spawned) broadcastActionEvent(userId, 'created', spawned);
       const recurNote = spawned ? `\n🔁 Next instance created for ${spawned.dueDate}` : '';
       return { reply: `✅ Done: ${match.title}${recurNote}`, handled: true };
+    }
+    if (parse.kind === 'snooze') {
+      const result = await hybridActionItems.getAll({ status: 'pending', userId, limit: 200 });
+      const items = result?.data || [];
+      const match = matchTask(items, parse.query);
+      if (!match) {
+        return { reply: `❓ No pending task matches "${parse.query}" — nothing snoozed.`, handled: true };
+      }
+      const updated = await hybridActionItems.update(match.id, { dueDate: parse.dueDate }, userId);
+      if (!updated) {
+        return { reply: `⚠️ Couldn't snooze "${match.title}" — try the web app.`, handled: true };
+      }
+      broadcastActionEvent(userId, 'updated', updated);
+      return { reply: `😴 Snoozed: ${match.title} → ${parse.dueDate}`, handled: true };
     }
     if (parse.kind === 'add') {
       const item = await hybridActionItems.add({

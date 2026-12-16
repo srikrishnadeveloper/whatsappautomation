@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCommand, matchTask, formatTaskList, isSelfChat } from '../services/whatsapp-commands';
+import { parseCommand, matchTask, formatTaskList, isSelfChat, helpText } from '../services/whatsapp-commands';
 
 test('parseCommand recognizes list commands', () => {
   assert.equal(parseCommand('tasks').kind, 'list');
@@ -102,4 +102,30 @@ test('parseCommand quick-capture preserves case and rejects empty bodies', () =>
   assert.equal(parsed.query, 'Submit the AICTE Report');
   assert.equal(parseCommand('task').kind, null);
   assert.equal(parseCommand('add   ').kind, null);
+});
+
+test('parseCommand snooze defaults to tomorrow', () => {
+  const parsed = parseCommand('snooze submit report');
+  assert.equal(parsed.kind, 'snooze');
+  assert.equal(parsed.query, 'submit report');
+  const tomorrow = new Date();
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  assert.equal(parsed.dueDate, tomorrow.toISOString().slice(0, 10));
+});
+
+test('parseCommand snooze next week adds seven days', () => {
+  const parsed = parseCommand('snooze Submit Report next week');
+  assert.equal(parsed.kind, 'snooze');
+  assert.equal(parsed.query, 'Submit Report');
+  const week = new Date();
+  week.setUTCDate(week.getUTCDate() + 7);
+  assert.equal(parsed.dueDate, week.toISOString().slice(0, 10));
+});
+
+test('parseCommand snooze without a query is not a command', () => {
+  assert.equal(parseCommand('snooze').kind, null);
+});
+
+test('helpText documents the snooze command', () => {
+  assert.ok(helpText().includes('snooze'));
 });
