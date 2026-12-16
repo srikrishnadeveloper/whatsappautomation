@@ -17,7 +17,8 @@ import {
   Mail
 } from 'lucide-react'
 import clsx from 'clsx'
-import { API_BASE, authFetch, authSSEUrl } from '../services/api'
+import { API_BASE, authFetch } from '../services/api'
+import { connectAuthSSE, AuthSSEConnection } from '../services/authSSE'
 import { formatContact, contactInitial } from '../utils/formatContact'
 
 interface Task {
@@ -191,7 +192,7 @@ export default function Tasks() {
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'all' | 'pending' | 'completed'>('all')
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
-  const sseRef = useRef<EventSource | null>(null)
+  const sseRef = useRef<AuthSSEConnection | null>(null)
 
   const loadTasks = useCallback(async () => {
     try {
@@ -244,26 +245,19 @@ export default function Tasks() {
 
   // Real-time updates via SSE - reload tasks when new messages arrive
   useEffect(() => {
-    const eventSource = new EventSource(authSSEUrl(`${API_BASE}/whatsapp/events`))
-    sseRef.current = eventSource
-
-    eventSource.onmessage = (event) => {
+    const connection = connectAuthSSE(`${API_BASE}/whatsapp/events`, (_eventName, eventData) => {
       try {
-        const data = JSON.parse(event.data)
+        const data = JSON.parse(eventData)
         // Reload tasks when messages are processed
         if (data.messagesProcessed > 0) {
           loadTasks()
         }
       } catch { /* best-effort background operation */ }
-    }
-
-    eventSource.onerror = () => {
-      eventSource.close()
-      sseRef.current = null
-    }
+    })
+    sseRef.current = connection
 
     return () => {
-      eventSource.close()
+      connection.close()
       sseRef.current = null
     }
   }, [loadTasks])

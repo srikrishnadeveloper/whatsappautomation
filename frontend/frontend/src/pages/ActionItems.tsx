@@ -11,7 +11,8 @@ import {
   X
 } from 'lucide-react'
 import clsx from 'clsx'
-import { API_BASE, authFetch, authSSEUrl } from '../services/api'
+import { API_BASE, authFetch } from '../services/api'
+import { connectAuthSSE } from '../services/authSSE'
 
 interface ActionItem {
   id: string
@@ -119,27 +120,23 @@ export default function ActionItems() {
 
   // SSE for real-time updates
   useEffect(() => {
-    const eventSource = new EventSource(authSSEUrl(`${API_BASE}/actions/stream`))
-
-    eventSource.addEventListener('created', (e) => {
-      const item = JSON.parse(e.data)
-      setItems(prev => [item, ...prev])
-      fetchStats()
+    const connection = connectAuthSSE(`${API_BASE}/actions/stream`, (eventName, data) => {
+      if (eventName === 'created') {
+        const item = JSON.parse(data)
+        setItems(prev => [item, ...prev])
+        fetchStats()
+      } else if (eventName === 'updated') {
+        const item = JSON.parse(data)
+        setItems(prev => prev.map(i => i.id === item.id ? item : i))
+        fetchStats()
+      } else if (eventName === 'deleted') {
+        const { id } = JSON.parse(data)
+        setItems(prev => prev.filter(i => i.id !== id))
+        fetchStats()
+      }
     })
 
-    eventSource.addEventListener('updated', (e) => {
-      const item = JSON.parse(e.data)
-      setItems(prev => prev.map(i => i.id === item.id ? item : i))
-      fetchStats()
-    })
-
-    eventSource.addEventListener('deleted', (e) => {
-      const { id } = JSON.parse(e.data)
-      setItems(prev => prev.filter(i => i.id !== id))
-      fetchStats()
-    })
-
-    return () => eventSource.close()
+    return () => connection.close()
   }, [])
 
   const toggleComplete = async (item: ActionItem) => {

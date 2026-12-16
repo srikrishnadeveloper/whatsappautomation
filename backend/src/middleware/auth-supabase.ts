@@ -31,15 +31,9 @@ export function extractToken(req: Request): string | null {
     return authHeader.substring(7);
   }
 
-  // Fallback: check query param only on SSE endpoints used by EventSource.
-  // Bearer tokens in query strings are easier to leak through browser history,
-  // analytics, and infrastructure logs, so they must not authenticate every API.
-  const queryToken = req.query.token as string;
-  const path = (req.originalUrl || req.url || '').split('?')[0];
-  if (queryToken && /\/(stream|events)$/.test(path)) {
-    return queryToken;
-  }
-
+  // Query-string bearer tokens are intentionally unsupported. They leak through
+  // browser history, analytics, and infrastructure logs; SSE clients must use
+  // fetch streaming with an Authorization header instead of EventSource.
   return null;
 }
 

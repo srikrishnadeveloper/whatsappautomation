@@ -99,10 +99,10 @@ test('registration is closed unless explicitly enabled or allowlisted', () => {
   }
 });
 
-test('query-string tokens only authenticate SSE endpoints', () => {
+test('query-string tokens never authenticate API endpoints', () => {
   const req = (url: string) => ({ headers: {}, query: { token: 'abc' }, originalUrl: url, url } as any);
-  assert.equal(extractToken(req('/api/actions/stream?token=abc')), 'abc');
-  assert.equal(extractToken(req('/api/whatsapp/events?token=abc')), 'abc');
+  assert.equal(extractToken(req('/api/actions/stream?token=abc')), null);
+  assert.equal(extractToken(req('/api/whatsapp/events?token=abc')), null);
   assert.equal(extractToken(req('/api/messages?token=abc')), null);
   assert.equal(extractToken(req('/api/actions/streamextra?token=abc')), null);
 });

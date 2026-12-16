@@ -17,7 +17,8 @@ import {
 import { useState, useEffect } from 'react'
 import clsx from 'clsx'
 import { useAuth } from '../context/AuthContext'
-import { API_BASE, authFetch, authSSEUrl } from '../services/api'
+import { API_BASE, authFetch } from '../services/api'
+import { connectAuthSSE } from '../services/authSSE'
 
 const navigation = [
   { name: 'Inbox',           href: '/dashboard', icon: Inbox },
@@ -64,15 +65,13 @@ export default function Layout() {
   }, [])
 
   useEffect(() => {
-    const eventSource = new EventSource(authSSEUrl(`${API_BASE}/whatsapp/events`))
-    eventSource.onmessage = (event) => {
+    const connection = connectAuthSSE(`${API_BASE}/whatsapp/events`, (_eventName, eventData) => {
       try {
-        const data = JSON.parse(event.data)
+        const data = JSON.parse(eventData)
         setWaStatus(data)
       } catch { /* best-effort background operation */ }
-    }
-    eventSource.onerror = () => eventSource.close()
-    return () => eventSource.close()
+    })
+    return () => connection.close()
   }, [])
 
   const isConnected = waStatus.status === 'connected'

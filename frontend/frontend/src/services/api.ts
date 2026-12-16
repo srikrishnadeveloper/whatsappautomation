@@ -49,14 +49,6 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
   return fetch(url, { ...options, headers });
 }
 
-// Helper to create SSE URL with auth token in query param
-export function authSSEUrl(url: string): string {
-  const token = getAccessToken();
-  if (!token) return url;
-  const sep = url.includes('?') ? '&' : '?';
-  return `${url}${sep}token=${encodeURIComponent(token)}`;
-}
-
 export interface Message {
   id: string;
   sender: string;

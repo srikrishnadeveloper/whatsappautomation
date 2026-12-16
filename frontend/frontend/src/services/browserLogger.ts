@@ -4,26 +4,20 @@
  * Open DevTools → Console to see the full live pipeline output.
  */
 
-import { API_BASE, getAccessToken } from './api';
+import { API_BASE } from './api';
+import { connectAuthSSE, AuthSSEConnection } from './authSSE';
 
 const PREFIX = '%c[SERVER]';
 const STYLE  = 'color:#22d3ee;font-weight:bold;font-family:monospace';
 
-let es: EventSource | null = null;
-let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let es: AuthSSEConnection | null = null;
 
 function connect() {
   if (es) return;                       // already connected
 
-  const token = getAccessToken();
-  const sep   = API_BASE.includes('?') ? '&' : '?';
-  const url   = `${API_BASE}/whatsapp/logs${token ? `${sep}token=${encodeURIComponent(token)}` : ''}`;
-
-  es = new EventSource(url);
-
-  es.onmessage = (e) => {
+  es = connectAuthSSE(`${API_BASE}/whatsapp/logs`, (_eventName, data) => {
     try {
-      const { line } = JSON.parse(e.data) as { line: string };
+      const { line } = JSON.parse(data) as { line: string };
       if (!line || line.trim() === '') return;
       // Print each non-empty text line individually
       line.split('\n').forEach(l => {
@@ -31,16 +25,7 @@ function connect() {
         if (t) console.log(PREFIX, STYLE, t);
       });
     } catch { /* ignore parse errors */ }
-  };
-
-  es.onerror = () => {
-    es?.close();
-    es = null;
-    // Reconnect after 5 s
-    if (!retryTimer) {
-      retryTimer = setTimeout(() => { retryTimer = null; connect(); }, 5000);
-    }
-  };
+  });
 
   console.log(PREFIX, STYLE, '── browser log stream connected ──');
 }
@@ -52,7 +37,6 @@ export function startBrowserLogger() {
 
 /** Tear down the stream (e.g. on logout). */
 export function stopBrowserLogger() {
-  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
   es?.close();
   es = null;
 }

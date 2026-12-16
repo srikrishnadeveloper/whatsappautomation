@@ -26,7 +26,8 @@ import {
   ArrowRight,
   X
 } from 'lucide-react'
-import { API_BASE, authFetch, authSSEUrl } from '../services/api'
+import { API_BASE, authFetch } from '../services/api'
+import { connectAuthSSE, AuthSSEConnection } from '../services/authSSE'
 
 // ---- QR Notification Sound ----
 function playQrNotificationSound() {
@@ -133,8 +134,7 @@ export default function Connect() {
   const [wakingMessage, setWakingMessage] = useState('')
   const [initialLoadMessage, setInitialLoadMessage] = useState('Checking connection status...')
   const [showQrBanner, setShowQrBanner] = useState(false)
-  const sseRef = useRef<EventSource | null>(null)
-  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sseRef = useRef<AuthSSEConnection | null>(null)
   const hasInitialized = useRef(false)
   const prevStatusRef = useRef<string>('disconnected')
 
@@ -485,32 +485,21 @@ export default function Connect() {
   const connectSSE = useCallback(() => {
     if (sseRef.current) sseRef.current.close()
 
-    const eventSource = new EventSource(authSSEUrl(`${API_BASE}/whatsapp/events`))
-    sseRef.current = eventSource
-
-    eventSource.onmessage = (event) => {
+    sseRef.current = connectAuthSSE(`${API_BASE}/whatsapp/events`, (_eventName, eventData) => {
       try {
-        const data = JSON.parse(event.data)
+        const data = JSON.parse(eventData)
         setState(prev => ({
           ...data,
           messagesProcessed: data.messagesProcessed || prev.messagesProcessed
         }))
       } catch { /* best-effort background operation */ }
-    }
-
-    eventSource.onerror = () => {
-      eventSource.close()
-      sseRef.current = null
-      if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current)
-      reconnectTimeoutRef.current = setTimeout(() => connectSSE(), 2000)
-    }
+    }, { retryMs: 2000 })
   }, [])
 
   useEffect(() => {
     connectSSE()
     return () => {
       if (sseRef.current) sseRef.current.close()
-      if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current)
     }
   }, [connectSSE])
 
