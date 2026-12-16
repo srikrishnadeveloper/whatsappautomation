@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Ping backend health
         run: |
-          status=$(curl -s -o /dev/null -w "%{http_code}" -m 120 "https://whatsappautomationb.onrender.com/health")
+          status=$(curl -s -o /dev/null -w "%{http_code}" -m 120 "https://whatsappautomationb.onrender.com/api/health")
           echo "health status: $status"
           if [ "$status" != "200" ]; then
             echo "::warning::backend health returned $status"
