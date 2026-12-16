@@ -16,6 +16,7 @@
 // A recognized command message is consumed (not stored as task fodder) so
 // "done groceries" doesn't itself become a new extracted task.
 
+import { ownerLocalDate } from './local-date';
 import { hybridActionItems } from './hybrid-action-items';
 import { spawnNextRecurrence } from './recurrence-spawn';
 import { broadcastActionEvent } from './action-events';
@@ -26,14 +27,6 @@ export interface CommandParse {
   dueDate?: string | null;
 }
 
-// Owner-local calendar date N days from now, as YYYY-MM-DD. The owner is in a
-// non-UTC timezone: before 05:30 IST the UTC date is still yesterday, so naive
-// UTC arithmetic makes "today" tasks instantly overdue and "tomorrow" land a
-// day early. Shares the digest scheduler's configurable offset (default IST).
-function ownerLocalDate(daysFromNow = 0): string {
-  const offsetMin = parseInt(process.env.DIGEST_UTC_OFFSET_MINUTES || '330', 10);
-  return new Date(Date.now() + (offsetMin + daysFromNow * 24 * 60) * 60 * 1000).toISOString().slice(0, 10);
-}
 
 export function parseCommand(content: string): CommandParse {
   const text = (content || '').trim();
@@ -225,7 +218,7 @@ export async function executeCommand(parse: CommandParse, userId: string): Promi
         completedAt: null,
       } as any, userId);
       broadcastActionEvent(userId, 'created', item);
-      const dueNote = parse.dueDate ? (parse.dueDate === new Date().toISOString().slice(0, 10) ? ' — due today' : ` — due ${parse.dueDate}`) : '';
+      const dueNote = parse.dueDate ? (parse.dueDate === ownerLocalDate(0) ? ' — due today' : ` — due ${parse.dueDate}`) : '';
       return { reply: `📌 Captured: ${parse.query}${dueNote}`, handled: true };
     }
     return { reply: '', handled: false };

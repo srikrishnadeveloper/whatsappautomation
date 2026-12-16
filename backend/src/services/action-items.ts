@@ -3,6 +3,7 @@
  * Manages action items extracted from WhatsApp messages using AI
  */
 
+import { ownerLocalDate } from './local-date';
 import { classifyWithAI } from './ai-classifier';
 import log from './activity-log';
 import { EventEmitter } from 'events';
@@ -251,7 +252,7 @@ class ActionItemsService extends EventEmitter {
   // Get statistics
   getStats(): ActionItemStats {
     const items = Array.from(this.items.values());
-    const today = new Date().toISOString().split('T')[0];
+    const today = ownerLocalDate(0);
 
     const stats: ActionItemStats = {
       total: items.length,
@@ -286,15 +287,13 @@ class ActionItemsService extends EventEmitter {
     
     // Relative dates
     if (lower.includes('today')) {
-      return { date: now.toISOString().split('T')[0], time: null };
+      return { date: ownerLocalDate(0), time: null };
     }
     if (lower.includes('tomorrow')) {
-      now.setDate(now.getDate() + 1);
-      return { date: now.toISOString().split('T')[0], time: null };
+      return { date: ownerLocalDate(1), time: null };
     }
     if (lower.includes('next week')) {
-      now.setDate(now.getDate() + 7);
-      return { date: now.toISOString().split('T')[0], time: null };
+      return { date: ownerLocalDate(7), time: null };
     }
 
     // Try to extract time

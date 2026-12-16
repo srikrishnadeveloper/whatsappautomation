@@ -18,6 +18,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { randomUUID } from 'crypto';
 import log from './activity-log';
+import { ownerLocalDate } from './local-date';
 import { supabase } from '../config/supabase';
 import { encryptContent, decryptContent } from './encryption';
 import { isDemoMode } from '../utils/demo-mode';
@@ -605,7 +606,7 @@ export async function searchWeb(
   ).join('\n');
 
   const prompt = `You are Mindline AI — a smart, helpful assistant.
-Today: ${new Date().toISOString().slice(0, 10)}
+Today: ${ownerLocalDate(0)}
 ${memSection}
 ${histLines ? `Recent conversation:\n${histLines}\n` : ''}
 User's question: ${userQuery}
@@ -1074,7 +1075,7 @@ function buildConversationPrompt(
   return `You are Mindline AI — a smart personal assistant with full access to the user's WhatsApp and Gmail inbox.
 You can read every message, document, image, and attachment they've received.
 
-TODAY: ${new Date().toISOString().slice(0, 10)}
+TODAY: ${ownerLocalDate(0)}
 DATABASE: ${totalMessages} total messages | ${candidateCount} relevant messages shown below
 ${memorySection}${conversationSection}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -1142,7 +1143,7 @@ function buildStreamingPrompt(
   return `You are Mindline AI — a smart personal assistant with full access to the user's WhatsApp and Gmail inbox.
 You can read every message, document, image, and attachment they've received.
 
-TODAY: ${new Date().toISOString().slice(0, 10)}
+TODAY: ${ownerLocalDate(0)}
 DATABASE: ${totalMessages} total messages | ${candidateCount} relevant messages shown below
 ${memorySection}${conversationSection}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
