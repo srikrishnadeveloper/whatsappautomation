@@ -25,14 +25,14 @@ router.post('/', async (req: Request, res: Response) => {
     const { query } = req.body;
     const userId = req.userId!;
 
-    if (!query || typeof query !== 'string' || query.trim().length === 0) {
+    if (!query || typeof query !== 'string' || query.trim().length === 0 || query.length > 1000) {
       return res.status(400).json({
         success: false,
         error: 'Search query is required'
       });
     }
 
-    log.info('AI Search request', `Query: "${query.substring(0, 50)}..."`);
+    log.info('AI Search request', `Query length: ${query.length}`);
 
     // Get all messages from store (pass JWT so Supabase RLS sees auth.uid())
     const { data: messages } = await hybridMessageStore.getAll({
@@ -80,14 +80,14 @@ router.get('/person/:name', async (req: Request, res: Response) => {
     const { name } = req.params;
     const userId = req.userId!;
 
-    if (!name || name.trim().length === 0) {
+    if (!name || name.trim().length === 0 || name.length > 200) {
       return res.status(400).json({
         success: false,
         error: 'Person name is required'
       });
     }
 
-    log.info('Person search request', `Looking for: "${name}"`);
+    log.info('Person search request', `Name length: ${name.length}`);
 
     // Get all messages (pass JWT for RLS)
     const { data: messages } = await hybridMessageStore.getAll({

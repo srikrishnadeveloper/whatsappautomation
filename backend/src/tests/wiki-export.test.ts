@@ -444,6 +444,18 @@ test('persisted whatsapp media protos are encrypted at rest', () => {
 });
 
 
+test('ai search cache is user scoped and query logs avoid private content', () => {
+  const serviceSource = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/ai-search.ts'), 'utf8');
+  const routeSource = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/search.ts'), 'utf8');
+  assert.match(serviceSource, /cacheKey\(query, messages\.length, userId\)/);
+  assert.match(serviceSource, /update\(`\$\{userId\}:\$\{query\}:\$\{messageCount\}`\)/);
+  assert.match(serviceSource, /sha256/);
+  assert.match(routeSource, /query\.length > 1000/);
+  assert.equal(routeSource.includes('Query: "${query.substring'), false);
+  assert.equal(routeSource.includes('Looking for: "${name}"'), false);
+});
+
+
 test('account deletion clears local whatsapp artifacts after logout', () => {
   const routeSource = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/auth-supabase.ts'), 'utf8');
   const serviceSource = readFileSync(path.resolve(__dirname, '..', '..', 'src/services/whatsapp-integrated.ts'), 'utf8');

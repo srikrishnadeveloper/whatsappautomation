@@ -22,8 +22,8 @@ const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 interface CacheEntry { result: AISearchResponse; expiresAt: number; }
 const queryCache = new Map<string, CacheEntry>();
 
-function cacheKey(query: string, messageCount: number): string {
-  return createHash('md5').update(`${query}:${messageCount}`).digest('hex');
+function cacheKey(query: string, messageCount: number, userId: string = 'anonymous'): string {
+  return createHash('sha256').update(`${userId}:${query}:${messageCount}`).digest('hex');
 }
 
 function getCached(key: string): AISearchResponse | null {
@@ -192,7 +192,7 @@ export async function aiSearch(
   }
 
   // ── Cache check ──────────────────────────────────────────────────────────
-  const ck = cacheKey(query, messages.length);
+  const ck = cacheKey(query, messages.length, userId);
   const cached = getCached(ck);
   if (cached) {
     log.info('AI Search (cache hit)', `"${query.slice(0, 40)}"`);
