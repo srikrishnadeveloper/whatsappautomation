@@ -7,6 +7,8 @@
  * fixed-interval model cannot surprise anyone the way cron-like rules do.
  */
 
+import { localTodayString } from './local-date';
+
 export type Recurrence = 'daily' | 'weekly';
 
 export function normalizeRecurrence(value: unknown): Recurrence | null {
@@ -17,15 +19,20 @@ const INTERVAL_DAYS: Record<Recurrence, number> = { daily: 1, weekly: 7 };
 
 /**
  * The next instance's due date (YYYY-MM-DD), advanced from the current due
- * date when one exists — otherwise from today. Advanced in calendar days
- * using UTC-safe date-only arithmetic so neither server nor user timezone
- * can shift the result across a day boundary.
+ * date when one exists — otherwise from the owner's local today. Advanced in
+ * calendar days using date-only arithmetic so no timezone can shift the
+ * result across a day boundary; the fallback "today" is owner-local because
+ * that is the calendar the owner lives in.
  */
 export function nextRecurrenceDueDate(dueDate: string | null | undefined, recurrence: Recurrence, now: Date = new Date()): string {
+  // Owner-local calendar days: due dates in this system are the owner's local
+  // day, never UTC — completing a recurring task at 2am IST (still yesterday
+  // in UTC) must not spawn the next instance off the wrong base date.
+  const localToday = localTodayString(now);
   const base = dueDate && /^\d{4}-\d{2}-\d{2}/.test(dueDate)
     ? dueDate.slice(0, 10)
-    : now.toISOString().slice(0, 10);
-  const today = now.toISOString().slice(0, 10);
+    : localToday;
+  const today = localToday;
   const [y, m, d] = base.split('-').map(Number);
   // Roll forward in whole intervals until the next occurrence is in the
   // future — completing a week-late daily task must not spawn an instance

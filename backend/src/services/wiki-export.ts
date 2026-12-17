@@ -4,6 +4,7 @@
  */
 
 import type { DailySummaryData } from './daily-summary';
+import { localDateString, localTodayString } from './local-date';
 
 export interface WikiExportOptions {
   includeSenders?: boolean;
@@ -31,8 +32,11 @@ function yamlQuote(value: string): string {
 }
 
 function dayKey(iso: string): string {
+  // Owner-local day buckets: the wiki export is a diary of the owner's days,
+  // and UTC boundaries would scatter late-evening/early-morning IST activity
+  // across the wrong dates.
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? new Date().toISOString().slice(0, 10) : d.toISOString().slice(0, 10);
+  return Number.isNaN(d.getTime()) ? localTodayString() : localDateString(d);
 }
 
 function privateNarrative(data: DailySummaryData): string {
