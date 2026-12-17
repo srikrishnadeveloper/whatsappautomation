@@ -6,6 +6,7 @@
  */
 
 import { API_BASE, authFetch } from './api'
+import { localDateString } from '../utils/dates'
 
 const PERMISSION_KEY = 'mindline_notify_permission_asked'
 const NOTIFIED_KEY = 'mindline_notified_tasks'
@@ -21,7 +22,7 @@ interface ActionItemLite {
 function notifiedToday(): Set<string> {
   try {
     const raw = JSON.parse(localStorage.getItem(NOTIFIED_KEY) || '{}')
-    const today = new Date().toISOString().slice(0, 10)
+    const today = localDateString()
     return new Set(Array.isArray(raw[today]) ? raw[today] : [])
   } catch {
     return new Set()
@@ -30,7 +31,7 @@ function notifiedToday(): Set<string> {
 
 function markNotified(ids: string[]) {
   try {
-    const today = new Date().toISOString().slice(0, 10)
+    const today = localDateString()
     const set = notifiedToday()
     ids.forEach(id => set.add(id))
     localStorage.setItem(NOTIFIED_KEY, JSON.stringify({ [today]: [...set] }))
@@ -55,7 +56,7 @@ async function ensurePermission(): Promise<boolean> {
 
 function dueState(item: ActionItemLite): 'overdue' | 'due-today' | null {
   if (!item.dueDate || item.status === 'completed' || item.status === 'cancelled') return null
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localDateString()
   const due = item.dueDate.slice(0, 10)
   if (due < today) return 'overdue'
   if (due === today) return 'due-today'
