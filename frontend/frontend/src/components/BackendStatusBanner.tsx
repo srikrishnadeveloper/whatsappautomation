@@ -25,16 +25,42 @@ export default function BackendStatusBanner() {
         const timeout = setTimeout(() => controller.abort(), 45000)
         const res = await fetch(`${API_BASE}/health`, { signal: controller.signal })
         clearTimeout(timeout)
-        if (!cancelled) setState(res.ok ? 'up' : 'down')
+        if (cancelled) return
+        if (!res.ok) {
+          setState('down')
+          return
+        }
+        // A 200 health response can still report degraded dependencies —
+        // production ran for weeks with supabase "not configured", meaning
+        // every authenticated feature failed while the app looked merely
+        // empty. Treat that as down so users get an honest explanation.
+        try {
+          const body = await res.clone().json()
+          const supabaseState = body?.services?.supabase
+          if (supabaseState && supabaseState !== 'ok' && supabaseState !== 'configured') {
+            setState('down')
+            return
+          }
+        } catch {
+          // Non-JSON health body — the plain status is all we have.
+        }
+        setState('up')
       } catch {
         if (!cancelled) setState('down')
       }
     }
     probe()
 
+    // While degraded, re-probe so the banner clears itself when the service
+    // recovers instead of pinning a stale warning until reload.
+    const interval = setInterval(() => {
+      probe()
+    }, 30000)
+
     return () => {
       cancelled = true
       clearTimeout(slowTimer)
+      clearInterval(interval)
     }
   }, [])
 
