@@ -37,7 +37,8 @@ export default function BackendStatusBanner() {
         try {
           const body = await res.clone().json()
           const supabaseState = body?.services?.supabase
-          if (supabaseState && supabaseState !== 'ok' && supabaseState !== 'configured') {
+          const demoMode = body?.demoMode === true
+          if (!demoMode && supabaseState && supabaseState !== 'ok' && supabaseState !== 'configured') {
             setState('down')
             return
           }

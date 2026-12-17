@@ -6,6 +6,7 @@ import { Router } from 'express';
 import { supabase } from '../config/supabase';
 import { systemState } from '../services/system-state';
 import { isMLClassifierReady, getMLClassifierStatus } from '../classifier/ml';
+import { isDemoMode } from '../utils/demo-mode';
 
 const router = Router();
 
@@ -19,6 +20,7 @@ router.get('/', async (req, res) => {
     // deploy staleness debugging a single curl instead of guesswork.
     commit: process.env.RENDER_GIT_COMMIT || null,
     systemState: systemState.getState(),
+    demoMode: isDemoMode(),
     services: {
       api: 'ok',
       supabase: 'not configured',
