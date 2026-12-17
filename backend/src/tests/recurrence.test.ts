@@ -67,3 +67,20 @@ test('despawn ignores non-recurring parents and foreign spawns', async () => {
   const { despawnOnUncomplete } = await import('../services/recurrence-spawn');
   assert.deepEqual(await despawnOnUncomplete({ id: 'x', recurrence: null }, 'nobody'), []);
 });
+
+test('no-due-date completion before 5:30am IST bases the next instance on the owner-local date', () => {
+  // 2026-12-16T20:30Z is 02:00 IST on Dec 17. UTC date math would base the
+  // next instance on Dec 16 — spawning tomorrow's task a day early and
+  // misaligning the owner's actual calendar.
+  const now = new Date('2026-12-16T20:30:00Z');
+  assert.equal(nextRecurrenceDueDate(null, 'daily', now), '2026-12-18');
+  assert.equal(nextRecurrenceDueDate(undefined, 'weekly', now), '2026-12-24');
+});
+
+test('the roll-forward comparison is owner-local too', () => {
+  // Due Dec 16, completed 02:00 IST Dec 17 (20:30 UTC Dec 16): owner-local
+  // today is Dec 17, so a daily roll from Dec 16 must land on a date after
+  // Dec 17 — Dec 18 — even though UTC "today" is still Dec 16.
+  const now = new Date('2026-12-16T20:30:00Z');
+  assert.equal(nextRecurrenceDueDate('2026-12-16', 'daily', now), '2026-12-18');
+});
