@@ -3,7 +3,7 @@
  */
 
 import { Router } from 'express';
-import { supabase } from '../config/supabase';
+import { supabase, supabaseAdmin } from '../config/supabase';
 import { systemState } from '../services/system-state';
 import { isMLClassifierReady, getMLClassifierStatus } from '../classifier/ml';
 import { isDemoMode } from '../utils/demo-mode';
@@ -24,6 +24,12 @@ router.get('/', async (req, res) => {
     services: {
       api: 'ok',
       supabase: 'not configured',
+      // The service-role key silently falls back to the anon client when
+      // missing (see config/supabase.ts) — every RLS-bypassing server operation
+      // then fails in confusing ways. Surfacing it here is the difference
+      // between a one-curl diagnosis and an hour of wondering why the
+      // redeployed backend "connects" but nothing works.
+      supabaseServiceRole: process.env.SUPABASE_SERVICE_ROLE_KEY ? 'configured' : 'MISSING — server operations degraded',
       gemini: process.env.GOOGLE_AI_API_KEY ? 'configured' : 'not configured',
       ml_classifier: isMLClassifierReady() ? 'ready' : (mlStatus.error || 'not loaded'),
     },

@@ -243,6 +243,13 @@ app.listen(PORT, async () => {
     log.error('Weak Encryption Configuration', 'ENCRYPTION_SECRET must be at least 32 characters; encrypted writes will fail closed');
   }
 
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    // The anon fallback keeps user-scoped reads working, but every operation
+    // designed to bypass RLS (writes, aggregation, cross-user jobs) silently
+    // degrades. This is the single most common production misconfiguration.
+    log.error('Service Role Missing', 'SUPABASE_SERVICE_ROLE_KEY is not set; server-side operations fall back to the RLS-restricted anon key and will fail or return empty results');
+  }
+
   console.log('');
   console.log('🚀 WhatsApp Task Manager v2.0 - Supabase Edition');
   console.log('━'.repeat(50));
