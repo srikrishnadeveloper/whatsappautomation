@@ -456,7 +456,7 @@ h1, h2, h3, h4, h5, h6 {
   background-size: 22px 22px, auto;
   color: #F2F8F5;
   box-shadow: 0 18px 46px rgba(14, 28, 42, 0.2);
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .signal-hero::after {
@@ -477,10 +477,10 @@ h1, h2, h3, h4, h5, h6 {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 18px;
   align-items: stretch;
-  padding: 20px 22px 18px;
+  padding: 16px 18px 14px;
 }
 
 .signal-hero-copy {
@@ -512,24 +512,24 @@ h1, h2, h3, h4, h5, h6 {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .signal-hero h1 {
   margin: 0;
   color: #F7FBF9;
-  font-size: clamp(24px, 3vw, 34px);
+  font-size: clamp(22px, 2.4vw, 28px);
   font-weight: 800;
   letter-spacing: -0.035em;
   line-height: 0.98;
 }
 
 .signal-hero p {
-  margin: 8px 0 0;
-  max-width: 660px;
+  margin: 6px 0 0;
+  max-width: 700px;
   color: rgba(220, 234, 229, 0.78);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  line-height: 1.35;
 }
 
 .signal-hero-action {
@@ -548,12 +548,12 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 10px;
 }
 
 .signal-stat {
-  min-width: 88px;
-  padding: 8px 10px;
+  min-width: 78px;
+  padding: 6px 8px;
   border-radius: 13px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.055);
@@ -563,7 +563,7 @@ h1, h2, h3, h4, h5, h6 {
   display: block;
   color: #FFFFFF;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.1;
 }
 
