@@ -72,6 +72,7 @@ function isOverdue(dueDate: string | null): boolean {
 
 export default function ActionItems() {
   const [items, setItems] = useState<ActionItem[]>([])
+  const [fetchError, setFetchError] = useState(false)
   const [stats, setStats] = useState<ActionStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -157,9 +158,13 @@ export default function ActionItems() {
       const json = await res.json()
       if (json.success) {
         setItems(json.data)
+        setFetchError(false)
+      } else {
+        setFetchError(true)
       }
     } catch (err) {
       console.error('Failed to fetch actions:', err)
+      setFetchError(true)
     } finally {
       setLoading(false)
     }
@@ -605,9 +610,23 @@ export default function ActionItems() {
       {/* Action Items List */}
       {viewMode === 'list' && filteredItems.length === 0 ? (
         <div className="py-12 text-center">
-          <p className="text-[var(--text-muted)] text-sm">
-            No action items found.
-          </p>
+          {fetchError ? (
+            <div className="inline-flex flex-col items-center gap-2">
+              <p className="text-[var(--text-muted)] text-sm">
+                Couldn't load your action items — the server may be waking up or unreachable.
+              </p>
+              <button
+                onClick={() => { setLoading(true); fetchItems() }}
+                className="text-xs px-3 py-1.5 rounded-md border border-[var(--border-medium)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors"
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <p className="text-[var(--text-muted)] text-sm">
+              No action items found.
+            </p>
+          )}
         </div>
       ) : viewMode === 'list' ? (
         <div>
