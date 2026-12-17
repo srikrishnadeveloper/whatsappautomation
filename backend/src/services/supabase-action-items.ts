@@ -5,6 +5,7 @@
  */
 
 import { getSupabaseClient, createAuthenticatedClient } from '../config/supabase';
+import { localTodayString } from './local-date';
 import log from './activity-log';
 import { EventEmitter } from 'events';
 import { encryptContent, decryptContent } from './encryption';
@@ -319,9 +320,9 @@ class SupabaseActionItemsService extends EventEmitter {
     if (error) throw new Error(`Stats query failed: ${error.message}`);
 
     const items = data || [];
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayStr = today.toISOString().split('T')[0];
+    // "Today" is the owner's local calendar day, not UTC — on a UTC server
+    // the naive split makes tasks due today look not-yet-due until 5:30am IST.
+    const todayStr = localTodayString();
 
     const stats: ActionItemStats = {
       total: items.length,

@@ -8,6 +8,7 @@ import { Router } from 'express';
 import { hybridMessageStore } from '../services/hybrid-message-store';
 import { hybridActionItems } from '../services/hybrid-action-items';
 import { buildContinuousSeries } from '../services/timeline-series';
+import { localDateString } from '../services/local-date';
 
 const router = Router();
 
@@ -70,7 +71,7 @@ router.get('/timeline', async (req, res) => {
       .filter((m: any) => m.created_at >= daysAgo || m.timestamp >= daysAgo)
       .forEach((m: any) => {
         const dateStr = m.timestamp || m.created_at;
-        const date = dateStr.split('T')[0];
+        const date = localDateString(dateStr);
         if (!timeline[date]) {
           timeline[date] = { total: 0, work: 0, study: 0, ignore: 0 };
         }
