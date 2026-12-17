@@ -552,3 +552,10 @@ test('explicit demo mode can read non-sensitive seeded activity logs', () => {
   assert.match(source, /isDemoMode\(\)[\s\S]*?return next\(\)/);
   assert.match(source, /Activity logs are available only to the WhatsApp session owner/);
 });
+
+test('wiki daily path uses the owner-local calendar date', () => {
+  // A summary dated 2026-12-16T20:30Z is 02:00 IST on Dec 17 — the diary
+  // page must land on the owner's Dec 17, not UTC's Dec 16.
+  const p = wikiPathForDate('2026-12-16T20:30:00.000Z');
+  assert.ok(p.includes('2026-12-17'), `expected owner-local date in path, got ${p}`);
+});
