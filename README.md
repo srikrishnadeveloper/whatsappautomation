@@ -533,6 +533,8 @@ Set `VITE_*` environment variables in Vercel project settings.
 | Service | URL |
 |:--------|:----|
 | Backend | `https://whatsappautomationb.onrender.com` |
+
+After redeploying, verify everything in one pass: `bash scripts/verify-production.sh` — it checks the frontend, backend health, Supabase wiring, and auth posture, and says in plain language what is still wrong.
 | Frontend | `https://whatsappautomation-gamma.vercel.app` |
 
 ---
