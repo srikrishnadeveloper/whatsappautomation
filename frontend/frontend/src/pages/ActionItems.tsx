@@ -1174,7 +1174,7 @@ function CalendarView({
               key={iso}
               onClick={() => onSelectDay(isSelected ? null : iso)}
               className={clsx(
-                'aspect-square rounded-lg text-xs flex flex-col items-center justify-center gap-0.5 border transition-colors',
+                'h-14 md:h-16 rounded-lg text-xs flex flex-col items-center justify-center gap-0.5 border transition-colors',
                 isSelected
                   ? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-900/30'
                   : 'border-transparent hover:bg-[var(--bg-hover)]',
