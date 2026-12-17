@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { API_BASE, authFetch } from '../services/api'
 import { parseLocalDate } from '../utils/dates'
+import { SignalHero } from '../components/SignalHero'
 
 interface DigestData {
   date: string
@@ -80,18 +81,29 @@ export default function Digest() {
   const dateLabel = date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
   return (
-    <div className="max-w-2xl">
-      <div className="flex items-center justify-between mb-1">
-        <h1 className="text-xl font-semibold text-[var(--text-primary)]">Daily Digest</h1>
-        <div className="flex items-center gap-2">
-          <button onClick={() => shiftDay(-1)} className="notion-btn text-sm" aria-label="Previous day">&larr;</button>
-          {!isToday && (
-            <button onClick={() => setDate(new Date())} className="notion-btn text-sm">Today</button>
-          )}
-          <button onClick={() => shiftDay(1)} disabled={isToday} className="notion-btn text-sm disabled:opacity-40" aria-label="Next day">&rarr;</button>
-        </div>
-      </div>
-      <p className="text-sm text-[var(--text-muted)] mb-5">{dateLabel}</p>
+    <div className="max-w-4xl">
+      <SignalHero
+        eyebrow="daily closeout"
+        title="A daily brief, not another inbox."
+        description="The digest compresses a day of passive message intake into the few senders, deadlines and completed actions that deserve attention."
+        accent="amber"
+        stats={[
+          { label: 'messages', value: data?.stats.totalMessages ?? '—', tone: 'blue' },
+          { label: 'contacts', value: data?.stats.totalSenders ?? '—', tone: 'green' },
+          { label: 'created', value: data?.stats.tasksCreated ?? '—', tone: 'violet' },
+          { label: 'completed', value: data?.stats.tasksCompleted ?? '—', tone: 'amber' },
+        ]}
+        action={(
+          <div className="flex items-center gap-2">
+            <button onClick={() => shiftDay(-1)} className="px-2.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-colors" aria-label="Previous day">&larr;</button>
+            {!isToday && (
+              <button onClick={() => setDate(new Date())} className="px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-colors">Today</button>
+            )}
+            <button onClick={() => shiftDay(1)} disabled={isToday} className="px-2.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-colors disabled:opacity-40" aria-label="Next day">&rarr;</button>
+          </div>
+        )}
+      />
+      <p className="signal-page-date">{dateLabel}</p>
 
       {loading && <p className="text-sm text-[var(--text-muted)]">Loading…</p>}
       {error && <p className="text-sm text-red-500">{error}</p>}

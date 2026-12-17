@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { API_BASE, authFetch } from '../services/api'
 import { connectAuthSSE, AuthSSEConnection } from '../services/authSSE'
+import { SignalHero } from '../components/SignalHero'
 
 // ---- QR Notification Sound ----
 function playQrNotificationSound() {
@@ -715,6 +716,24 @@ export default function Connect() {
             </div>
           </div>
           
+          <div className="mb-5 rounded-xl border border-emerald-200/70 bg-emerald-50/45 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-800 font-mono mb-2">passive-read proof</p>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <p className="text-[10px] text-[var(--text-muted)]">read receipts</p>
+                <p className="text-xs font-semibold text-emerald-800">not sent</p>
+              </div>
+              <div>
+                <p className="text-[10px] text-[var(--text-muted)]">presence</p>
+                <p className="text-xs font-semibold text-emerald-800">passive</p>
+              </div>
+              <div>
+                <p className="text-[10px] text-[var(--text-muted)]">phone unread</p>
+                <p className="text-xs font-semibold text-emerald-800">preserved</p>
+              </div>
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-2 pt-4 border-t border-[var(--border-subtle)]">
             <button 
               onClick={handleDisconnect} 
@@ -931,29 +950,49 @@ export default function Connect() {
       {showQrBanner && <QrScanBanner onDismiss={() => setShowQrBanner(false)} />}
 
       {/* Desktop Layout - Two columns */}
-      <div className="hidden lg:flex flex-1 gap-6 p-6 max-w-7xl mx-auto w-full">
-        {/* Left: Connection + Quick Links + Recent Messages */}
-        <div className="w-[420px] shrink-0 space-y-4">
-          <div className="soft-card p-6 bg-[var(--bg-surface)]">
-            <ConnectionContent />
+      <div className="hidden lg:flex flex-1 flex-col gap-5 p-6 max-w-7xl mx-auto w-full">
+        <SignalHero
+          eyebrow="passive device link"
+          title="Read the signal without touching the receipt."
+          description="The WhatsApp link ingests messages for classification while staying passive: no blue ticks, no presence noise and no cleanup of the unread state on your phone."
+          accent="green"
+          stats={[
+            { label: 'state', value: state.status, tone: state.status === 'connected' ? 'green' : 'amber' },
+            { label: 'processed', value: state.messagesProcessed.toLocaleString(), tone: 'blue' },
+            { label: 'activity', value: logs.length, tone: 'violet' },
+          ]}
+        />
+        <div className="flex flex-1 gap-6 min-h-0">
+          {/* Left: Connection + Quick Links + Recent Messages */}
+          <div className="w-[420px] shrink-0 space-y-4 overflow-y-auto pb-4">
+            <div className="soft-card p-6 bg-[var(--bg-surface)]">
+              <ConnectionContent />
+            </div>
+            {state.status === 'connected' && (
+              <>
+                <QuickLinks />
+                <RecentMessages />
+              </>
+            )}
           </div>
-          {state.status === 'connected' && (
-            <>
-              <QuickLinks />
-              <RecentMessages />
-            </>
-          )}
-        </div>
-        
-        {/* Right: Activity Log - takes remaining space */}
-        <div className="flex-1 min-w-0 min-h-[calc(100vh-120px)]">
-          <ActivityLog />
+
+          {/* Right: Activity Log - takes remaining space */}
+          <div className="flex-1 min-w-0 min-h-[calc(100vh-270px)]">
+            <ActivityLog />
+          </div>
         </div>
       </div>
 
       {/* Mobile Layout - Single column (unchanged) */}
       <div className="lg:hidden flex-1 overflow-y-auto px-4 py-4">
         <div className="w-full max-w-md mx-auto">
+          <SignalHero
+            eyebrow="passive device link"
+            title="Read the signal without touching the receipt."
+            description="Passive ingestion keeps WhatsApp unread state intact while Mindline classifies the message stream."
+            accent="green"
+            stats={[{ label: 'state', value: state.status, tone: state.status === 'connected' ? 'green' : 'amber' }]}
+          />
           <div className="soft-card p-6 bg-[var(--bg-surface)]">
             <ConnectionContent />
           </div>

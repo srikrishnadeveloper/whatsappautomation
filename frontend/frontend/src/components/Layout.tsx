@@ -13,7 +13,8 @@ import {
   LogOut,
   ChevronDown,
   MessageSquare,
-  BarChart3, CalendarDays
+  BarChart3, CalendarDays,
+  Zap
 } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import clsx from 'clsx'
@@ -125,19 +126,22 @@ export default function Layout() {
 
       {/* Sidebar */}
       <aside className={clsx(
-        "fixed top-0 left-0 z-50 h-full w-64 bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col lg:translate-x-0 transition-transform duration-300 ease-in-out shadow-soft-lg lg:shadow-none",
+        "fixed top-0 left-0 z-50 h-full w-64 switchboard-sidebar border-r border-[rgba(101,221,163,0.18)] flex flex-col lg:translate-x-0 transition-transform duration-300 ease-in-out shadow-soft-lg lg:shadow-none",
         sidebarOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         {/* Workspace Header */}
         <div className="px-4 py-5 mb-2">
           <div className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-[var(--bg-surface-soft)] cursor-pointer transition-colors group">
-            <img src="/mindline-logo.png" alt="Mindline Logo" className="w-8 h-8 object-contain" />
+            <div className="w-8 h-8 rounded-xl bg-[var(--accent-light)] border border-[rgba(101,221,163,0.35)] flex items-center justify-center relative shrink-0" aria-label="Mindline Logo">
+              <Zap className="w-4 h-4 text-[var(--accent-primary)]" />
+              <span className="absolute -right-0.5 -top-0.5 w-2 h-2 rounded-full bg-[var(--accent-primary)] border border-[var(--signal-dark)]" />
+            </div>
             <div className="flex-1 min-w-0">
               <h1 className="text-sm font-semibold text-[var(--text-primary)] truncate leading-tight">
                 Mindline
               </h1>
               <p className="text-xs text-[var(--text-muted)] truncate">
-                Productivity
+                Attention switchboard
               </p>
               {import.meta.env.VITE_DEMO_BYPASS === '1' && (
                 <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
@@ -152,7 +156,7 @@ export default function Layout() {
         {/* Navigation */}
         <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
           <div className="px-3 mb-2 text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
-            Menu
+            Switchboard
           </div>
           {navigation.map((item) => {
             const isItemActive = location.pathname === item.href
@@ -213,7 +217,7 @@ export default function Layout() {
       </aside>
 
       {/* Main content */}
-      <div className="flex-1 lg:ml-64 h-screen flex flex-col transition-all duration-300 min-w-0 w-full overflow-hidden">
+      <div className="signal-main flex-1 lg:ml-64 h-screen flex flex-col transition-all duration-300 min-w-0 w-full overflow-hidden">
         {/* Top bar - mobile only */}
         <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/80 backdrop-blur-md sticky top-0 z-30 flex-shrink-0">
           <div className="flex items-center gap-3">
@@ -230,7 +234,7 @@ export default function Layout() {
         </header>
 
         {/* Page content */}
-        <main className="flex-1 p-2 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full animate-fade-in overflow-x-hidden overflow-y-auto relative min-h-0">
+        <main className="flex-1 p-3 sm:p-6 lg:p-7 max-w-7xl mx-auto w-full animate-fade-in overflow-x-hidden overflow-y-auto relative min-h-0">
           <BackendStatusBanner />
           <Outlet />
         </main>

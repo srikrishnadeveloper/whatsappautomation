@@ -8,30 +8,37 @@
    ======================================== */
 
 :root {
-  /* Base Colors - Mapped to Tailwind Config */
-  --bg-primary: #F9FAFB; /* Gray 50 */
-  --bg-surface: #FFFFFF;
-  --bg-surface-soft: #F3F4F6; /* Gray 100 */
-  
-  --text-primary: #111827; /* Gray 900 */
-  --text-secondary: #4B5563; /* Gray 600 */
-  --text-muted: #9CA3AF; /* Gray 400 */
-  
-  --border-subtle: #E5E7EB; /* Gray 200 */
-  --border-medium: #D1D5DB; /* Gray 300 */
-  
-  --accent-primary: #4F46E5; /* Indigo 600 */
-  --accent-hover: #4338CA; /* Indigo 700 */
-  --accent-light: #EEF2FF; /* Indigo 50 */
-  
+  /* Signal-switchboard palette: cool pinboard surfaces, deep navy routing rail,
+     WhatsApp green as the primary route, blue/violet/amber only as signal states. */
+  --bg-primary: #EDF2F0;
+  --bg-surface: #FBFCFB;
+  --bg-surface-soft: #E3EAE6;
+
+  --text-primary: #10202A;
+  --text-secondary: #44565F;
+  --text-muted: #71838A;
+
+  --border-subtle: #CFDCD6;
+  --border-medium: #B9C9C2;
+
+  --accent-primary: #0B8F6C;
+  --accent-hover: #087456;
+  --accent-light: #DDF4EB;
+  --signal-blue: #355FCE;
+  --signal-violet: #7352C7;
+  --signal-amber: #C97706;
+  --signal-dark: #0E1C2A;
+  --signal-dark-2: #17293B;
+  --signal-mint: #65DDA3;
+
   /* Legacy aliases — older components reference these names */
-  --bg-secondary: #FFFFFF;
-  --bg-tertiary: #F3F4F6;
-  --bg-hover: rgba(0, 0, 0, 0.045);
-  --bg-active: rgba(0, 0, 0, 0.08);
-  --border: #E5E7EB;
-  --border-strong: #D1D5DB;
-  --divider: #E5E7EB;
+  --bg-secondary: #FBFCFB;
+  --bg-tertiary: #E3EAE6;
+  --bg-hover: rgba(16, 32, 42, 0.055);
+  --bg-active: rgba(11, 143, 108, 0.12);
+  --border: #CFDCD6;
+  --border-strong: #AFC2BA;
+  --divider: #CFDCD6;
   --transition-fast: 150ms ease;
 
   /* Transitions */
@@ -91,10 +98,11 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   
-  /* Subtle background texture/gradient */
-  background-image: 
-    radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.03) 0px, transparent 50%),
-    radial-gradient(at 100% 0%, rgba(16, 185, 129, 0.03) 0px, transparent 50%);
+  /* Pinboard texture: the product is a routing board for messages, not a generic SaaS canvas. */
+  background-image:
+    radial-gradient(rgba(14, 28, 42, 0.075) 0.8px, transparent 0.8px),
+    linear-gradient(90deg, rgba(14, 28, 42, 0.025) 1px, transparent 1px);
+  background-size: 24px 24px, 96px 96px;
   background-attachment: fixed;
 }
 
@@ -145,9 +153,9 @@ body {
 /* Soft Card */
 .soft-card {
   background-color: var(--bg-surface);
-  border-radius: 12px;
+  border-radius: 18px;
   border: 1px solid var(--border-subtle);
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 1px 2px 0 rgba(0, 0, 0, 0.01);
+  box-shadow: 0 1px 2px rgba(14, 28, 42, 0.035), 0 14px 34px rgba(14, 28, 42, 0.045);
   transition: all var(--transition-base);
 }
 
@@ -244,13 +252,13 @@ h1, h2, h3, h4, h5, h6 {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 4px 12px;
+  padding: 7px 12px;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-primary);
-  background: transparent;
-  border: none;
-  border-radius: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
   cursor: pointer;
   transition: background var(--transition-fast);
 }
@@ -275,7 +283,7 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--text-primary);
   background: var(--bg-primary);
   border: 1px solid var(--border-medium);
-  border-radius: 4px;
+  border-radius: 10px;
   transition: border-color var(--transition-fast);
 }
 
@@ -315,9 +323,9 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  min-height: 34px;
-  padding: 6px 8px;
-  border-radius: 4px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 12px;
   cursor: pointer;
   transition: background var(--transition-fast);
 }
@@ -397,6 +405,392 @@ h1, h2, h3, h4, h5, h6 {
 .bg-secondary { background: var(--bg-secondary); }
 .bg-tertiary { background: var(--bg-tertiary); }
 .bg-hover { background: var(--bg-hover); }
+
+/* ========================================
+   Mindline signal-switchboard system
+   ======================================== */
+
+.switchboard-sidebar {
+  --bg-surface: #101D2D;
+  --bg-surface-soft: #182A3C;
+  --bg-hover: rgba(255, 255, 255, 0.065);
+  --bg-active: rgba(101, 221, 163, 0.16);
+  --text-primary: #F2F8F5;
+  --text-secondary: #B7C8C7;
+  --text-muted: #748A94;
+  --border-subtle: #24384B;
+  --border-medium: #355066;
+  --accent-primary: #65DDA3;
+  --accent-light: rgba(101, 221, 163, 0.15);
+  background:
+    linear-gradient(180deg, rgba(101, 221, 163, 0.035), transparent 26%),
+    #101D2D;
+  color: var(--text-primary);
+}
+
+.switchboard-sidebar nav {
+  scrollbar-width: thin;
+}
+
+.switchboard-sidebar nav a {
+  border: 1px solid transparent;
+}
+
+.switchboard-sidebar nav a[class*="bg-"] {
+  border-color: rgba(101, 221, 163, 0.22);
+  box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+
+.signal-main {
+  isolation: isolate;
+}
+
+.signal-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid rgba(101, 221, 163, 0.22);
+  background:
+    radial-gradient(rgba(101, 221, 163, 0.15) 1px, transparent 1px),
+    linear-gradient(135deg, #0E1C2A 0%, #13283A 62%, #10202A 100%);
+  background-size: 22px 22px, auto;
+  color: #F2F8F5;
+  box-shadow: 0 18px 46px rgba(14, 28, 42, 0.2);
+  margin-bottom: 18px;
+}
+
+.signal-hero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: var(--hero-accent, #65DDA3);
+  opacity: 0.9;
+}
+
+.signal-accent-green { --hero-accent: #65DDA3; }
+.signal-accent-blue { --hero-accent: #6D8EFF; }
+.signal-accent-violet { --hero-accent: #AA8DFF; }
+.signal-accent-amber { --hero-accent: #F0B34E; }
+
+.signal-hero-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 24px;
+  align-items: stretch;
+  padding: 20px 22px 18px;
+}
+
+.signal-hero-copy {
+  min-width: 0;
+}
+
+.signal-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: rgba(210, 231, 224, 0.78);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.signal-eyebrow-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--hero-accent, #65DDA3);
+  box-shadow: 0 0 0 4px rgba(101, 221, 163, 0.11), 0 0 16px rgba(101, 221, 163, 0.65);
+}
+
+.signal-hero-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.signal-hero h1 {
+  margin: 0;
+  color: #F7FBF9;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+}
+
+.signal-hero p {
+  margin: 8px 0 0;
+  max-width: 660px;
+  color: rgba(220, 234, 229, 0.78);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.signal-hero-action {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.signal-hero-action button,
+.signal-hero-action a {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+
+.signal-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.signal-stat {
+  min-width: 88px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.signal-stat strong {
+  display: block;
+  color: #FFFFFF;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.signal-stat span {
+  display: block;
+  margin-top: 3px;
+  color: rgba(214, 231, 225, 0.66);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.signal-stat-green strong { color: #65DDA3; }
+.signal-stat-blue strong { color: #8CA4FF; }
+.signal-stat-violet strong { color: #BBA4FF; }
+.signal-stat-amber strong { color: #F0B34E; }
+
+.signal-flow {
+  position: relative;
+  min-height: 132px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    rgba(6, 15, 24, 0.34);
+  background-size: 22px 22px;
+  overflow: hidden;
+}
+
+.signal-flow-label {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  color: rgba(218, 235, 228, 0.52);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.signal-flow-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.signal-flow-svg path {
+  fill: none;
+  stroke: var(--hero-accent, #65DDA3);
+  stroke-width: 2;
+  stroke-dasharray: 5 7;
+  opacity: 0.82;
+  animation: signal-route 2.8s linear infinite;
+}
+
+.signal-source,
+.signal-core,
+.signal-output {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 800;
+}
+
+.signal-source {
+  left: 18px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.075);
+  color: rgba(242, 248, 245, 0.86);
+  font-size: 10px;
+}
+
+.signal-source-wa { top: 18px; }
+.signal-source-mail { bottom: 18px; color: #FFB3A7; }
+
+.signal-core {
+  left: 135px;
+  top: 38px;
+  width: 66px;
+  height: 58px;
+  flex-direction: column;
+  border: 1px solid rgba(101, 221, 163, 0.42);
+  background: rgba(101, 221, 163, 0.13);
+  color: #8FF0BE;
+  box-shadow: 0 0 28px rgba(101, 221, 163, 0.18);
+}
+
+.signal-core span,
+.signal-output span {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.signal-core small,
+.signal-output small {
+  margin-top: 4px;
+  color: rgba(226, 241, 235, 0.58);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.signal-output {
+  right: 18px;
+  top: 38px;
+  width: 58px;
+  height: 58px;
+  flex-direction: column;
+  background: var(--hero-accent, #65DDA3);
+  color: #0E1C2A;
+  box-shadow: 0 8px 26px rgba(101, 221, 163, 0.22);
+}
+
+.signal-output small {
+  color: rgba(14, 28, 42, 0.66);
+}
+
+.notion-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(14, 28, 42, 0.03), 0 12px 30px rgba(14, 28, 42, 0.04);
+}
+
+
+.chat-command-header,
+.chat-sessions-panel {
+  --bg-surface: #16283A;
+  --bg-surface-soft: #1D3245;
+  --bg-primary: #101D2D;
+  --bg-hover: rgba(255, 255, 255, 0.07);
+  --text-primary: #F2F8F5;
+  --text-secondary: #B7C8C7;
+  --text-muted: #748A94;
+  --border-subtle: #294055;
+  --accent-primary: #AA8DFF;
+  --accent-light: rgba(170, 141, 255, 0.14);
+}
+
+.chat-command-header {
+  background: #0E1C2A;
+  color: var(--text-primary);
+}
+
+.chat-sessions-panel {
+  background: #101D2D;
+  color: var(--text-primary);
+}
+
+.signal-page-date {
+  margin: -6px 0 18px;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+@keyframes signal-route {
+  to { stroke-dashoffset: -24; }
+}
+
+@media (max-width: 900px) {
+  .signal-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .signal-flow {
+    min-height: 104px;
+  }
+}
+
+@media (max-width: 620px) {
+  .signal-hero {
+    border-radius: 20px;
+  }
+  .signal-hero-grid {
+    padding: 14px;
+  }
+  .signal-hero h1 {
+    font-size: clamp(22px, 7vw, 28px);
+    line-height: 1;
+  }
+  .signal-hero p {
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .signal-hero-title-row {
+    flex-direction: column;
+  }
+  .signal-hero-action {
+    align-self: flex-start;
+  }
+  .signal-flow {
+    display: none;
+  }
+  .signal-hero-stats {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-top: 12px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .signal-hero-stats::-webkit-scrollbar {
+    display: none;
+  }
+  .signal-stat {
+    flex: 0 0 auto;
+    min-width: 76px;
+    padding: 7px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signal-flow-svg path {
+    animation: none;
+  }
+}
 
 @keyframes fadeIn {
   from { opacity: 0; }

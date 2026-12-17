@@ -44,7 +44,7 @@ import { startWhatsApp, stopWhatsApp, logoutWhatsApp, setSessionOwner, getSessio
 import log from './services/activity-log';
 import clog from './services/console-logger';
 import { initMLClassifier } from './classifier/ml';
-import { seedDemoData } from './services/demo-data';
+import { seedDemoData, ensureDemoDataFresh } from './services/demo-data';
 
 // Wire up WhatsApp functions to routes
 setWhatsAppFunctions(startWhatsApp, stopWhatsApp, logoutWhatsApp, setSessionOwner, getSessionOwner);
@@ -147,23 +147,36 @@ const refreshJwtMiddleware = (req: any, _res: any, next: any) => {
   next();
 };
 
+// Keep the credential-free review harness anchored to the current day. The
+// dataset is isolated memory in demo mode, so this never rewrites real user data.
+const demoFreshnessMiddleware = async (req: any, _res: any, next: any) => {
+  if (isDemoMode() && req.userId) {
+    try {
+      await ensureDemoDataFresh(req.userId);
+    } catch (error: any) {
+      console.warn('Demo freshness check failed:', error.message);
+    }
+  }
+  next();
+};
+
 // ── Public routes (no auth required) ──
 app.use('/api/auth', authRouter);
 app.use('/api/health', healthRouter);
-app.use('/api/whatsapp', requireAuth, refreshJwtMiddleware, whatsappRouter);
+app.use('/api/whatsapp', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, whatsappRouter);
 
 // ── Protected routes (requireAuth) ──
-app.use('/api/messages', requireAuth, refreshJwtMiddleware, messagesRouter);
-app.use('/api/classify', requireAuth, refreshJwtMiddleware, classifyRouter);
-app.use('/api/stats', requireAuth, refreshJwtMiddleware, statsRouter);
-app.use('/api/logs', requireAuth, refreshJwtMiddleware, logsRouter);
-app.use('/api/actions', requireAuth, refreshJwtMiddleware, actionItemsRouter);
-app.use('/api/search', requireAuth, refreshJwtMiddleware, searchRouter);
-app.use('/api/chat', requireAuth, refreshJwtMiddleware, chatRouter);
-app.use('/api/daily-summary', requireAuth, refreshJwtMiddleware, dailySummaryRouter);
-app.use('/api/gmail',   requireAuth, refreshJwtMiddleware, gmailRouter);
-app.use('/api/privacy', requireAuth, refreshJwtMiddleware, privacyRouter);
-app.use('/api/wiki-export', requireAuth, refreshJwtMiddleware, wikiExportRouter);
+app.use('/api/messages', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, messagesRouter);
+app.use('/api/classify', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, classifyRouter);
+app.use('/api/stats', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, statsRouter);
+app.use('/api/logs', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, logsRouter);
+app.use('/api/actions', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, actionItemsRouter);
+app.use('/api/search', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, searchRouter);
+app.use('/api/chat', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, chatRouter);
+app.use('/api/daily-summary', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, dailySummaryRouter);
+app.use('/api/gmail',   requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, gmailRouter);
+app.use('/api/privacy', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, privacyRouter);
+app.use('/api/wiki-export', requireAuth, refreshJwtMiddleware, demoFreshnessMiddleware, wikiExportRouter);
 
 const frontendDist = path.resolve(__dirname, '../../frontend/frontend/dist');
 const frontendIndex = path.join(frontendDist, 'index.html');

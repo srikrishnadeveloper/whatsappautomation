@@ -35,6 +35,7 @@ function App() {
             <Route index element={<Connect />} />
             <Route path="connect" element={<Connect />} />
             <Route path="dashboard" element={<Dashboard />} />
+            <Route path="inbox" element={<Navigate to="/dashboard" replace />} />
             <Route path="tasks" element={<ActionItems />} />
             <Route path="actions" element={<Navigate to="/tasks" replace />} />
             <Route path="search" element={<Search />} />

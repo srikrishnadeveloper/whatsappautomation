@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import { API_BASE, authFetch } from '../services/api'
+import { SignalHero } from '../components/SignalHero'
 import { connectAuthSSE } from '../services/authSSE'
 import { downloadIcs } from '../utils/ics'
 import { localDateString, parseLocalDate } from '../utils/dates'
@@ -421,51 +422,59 @@ export default function ActionItems() {
   }
 
   return (
-    <div className="max-w-3xl">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-1 flex-wrap gap-y-2">
-        <h1 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)]">Action Items</h1>
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={() => {
-              const withDates = items.filter((i) => i.dueDate)
-              if (!withDates.length) return
-              downloadIcs(withDates.map((i) => ({
-                id: i.id,
-                title: i.title,
-                description: i.description || undefined,
-                dueDate: i.dueDate as string,
-                priority: i.priority,
-                status: i.status,
-              })))
-            }}
-            className="notion-btn text-sm"
-            title="Download items with due dates as an .ics calendar file"
-          >
-            Export .ics
-          </button>
-          <button
-            onClick={() => setViewMode(viewMode === 'list' ? 'calendar' : 'list')}
-            className="notion-btn text-sm"
-          >
-            {viewMode === 'list' ? 'Calendar' : 'List'}
-          </button>
-          <button
-            onClick={() => selectMode ? exitSelectMode() : setSelectMode(true)}
-            className="notion-btn text-sm"
-          >
-            {selectMode ? 'Cancel' : 'Select'}
-          </button>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="notion-btn flex items-center gap-1.5 text-sm"
-          >
-            <Plus className="w-4 h-4" />
-            New
-          </button>
-        </div>
+    <div className="max-w-5xl">
+      <SignalHero
+        eyebrow="classified commitments"
+        title="Every extracted promise gets a next move."
+        description="Tasks are not detached todos here: each one stays linked to the message evidence, priority, deadline and sender that created it."
+        accent="violet"
+        stats={[
+          { label: 'pending', value: stats?.pending ?? 0, tone: 'amber' },
+          { label: 'in motion', value: stats?.inProgress ?? 0, tone: 'blue' },
+          { label: 'completed', value: stats?.completed ?? 0, tone: 'green' },
+          { label: 'overdue', value: stats?.overdue ?? 0, tone: 'violet' },
+        ]}
+      />
+
+      <div className="flex items-center justify-end mb-4 flex-wrap gap-2">
+        <button
+          onClick={() => {
+            const withDates = items.filter((i) => i.dueDate)
+            if (!withDates.length) return
+            downloadIcs(withDates.map((i) => ({
+              id: i.id,
+              title: i.title,
+              description: i.description || undefined,
+              dueDate: i.dueDate as string,
+              priority: i.priority,
+              status: i.status,
+            })))
+          }}
+          className="notion-btn text-sm"
+          title="Download items with due dates as an .ics calendar file"
+        >
+          Export .ics
+        </button>
+        <button
+          onClick={() => setViewMode(viewMode === 'list' ? 'calendar' : 'list')}
+          className="notion-btn text-sm"
+        >
+          {viewMode === 'list' ? 'Calendar' : 'List'}
+        </button>
+        <button
+          onClick={() => selectMode ? exitSelectMode() : setSelectMode(true)}
+          className="notion-btn text-sm"
+        >
+          {selectMode ? 'Cancel' : 'Select'}
+        </button>
+        <button
+          onClick={() => setShowAddModal(true)}
+          className="notion-btn notion-btn-filled flex items-center gap-1.5 text-sm"
+        >
+          <Plus className="w-4 h-4" />
+          New
+        </button>
       </div>
-      
       {/* WhatsApp command discovery — one-time dismissible hint */}
       {!cmdHintDismissed && (
         <div className="mb-4 flex items-start gap-2 rounded-lg border border-[var(--border-light)] bg-[var(--bg-secondary)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
@@ -484,13 +493,6 @@ export default function ActionItems() {
         </div>
       )}
 
-      {/* Subtitle stats */}
-      {stats && (
-        <p className="text-sm text-[var(--text-muted)] mb-6">
-          {stats.pending} pending · {stats.inProgress} in progress · {stats.completed} completed
-          {stats.overdue > 0 && <span className="text-red-500"> · {stats.overdue} overdue</span>}
-        </p>
-      )}
 
       {/* Search & Filters */}
       <div className="flex items-center gap-3 mb-6 flex-wrap">

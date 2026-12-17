@@ -13,6 +13,7 @@ import {
 import clsx from 'clsx'
 import { API_BASE, authFetch } from '../services/api'
 import { useAuth } from '../context/AuthContext'
+import { SignalHero } from '../components/SignalHero'
 
 interface HealthStatus {
   status: string
@@ -252,10 +253,27 @@ export default function Settings() {
   const isWhatsAppConnected = whatsappState?.status === 'connected'
 
   return (
-    <div className="max-w-xl mx-auto overflow-hidden pb-10 px-4">
-      {/* Header */}
-      <h1 className="text-xl font-semibold text-[var(--text-primary)] mb-1">Settings</h1>
-      <p className="text-sm text-[var(--text-muted)] mb-6 sm:mb-8">Manage your preferences</p>
+    <div className="max-w-3xl mx-auto overflow-hidden pb-10 px-4">
+      <SignalHero
+        eyebrow="control room"
+        title="Privacy controls stay inspectable."
+        description="Connection health, private contacts, passive sync and export controls are exposed as operational evidence instead of hidden account magic."
+        accent="blue"
+        stats={[
+          { label: 'whatsapp', value: isWhatsAppConnected ? 'linked' : 'offline', tone: isWhatsAppConnected ? 'green' : 'amber' },
+          { label: 'gemini', value: health?.services.gemini === 'configured' ? 'active' : 'inactive', tone: health?.services.gemini === 'configured' ? 'violet' : 'amber' },
+          { label: 'ignored', value: blockedSenders.length, tone: 'blue' },
+        ]}
+        action={(
+          <button
+            onClick={() => { fetchHealth(); fetchWhatsAppStatus(); }}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-colors"
+          >
+            <RefreshCw className={clsx('w-3.5 h-3.5', loading && 'animate-spin')} />
+            Refresh
+          </button>
+        )}
+      />
 
       {/* Connection Status */}
       <section className="mb-8">

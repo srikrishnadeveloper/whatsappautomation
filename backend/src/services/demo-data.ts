@@ -76,6 +76,32 @@ export function getDemoGmailMessages() {
   ];
 }
 
+
+/**
+ * Demo review data is intentionally relative to "today". A long-running demo
+ * process otherwise becomes stale overnight and the digest opens empty even
+ * though the inbox looks populated. Rebase the isolated in-memory dataset once
+ * per calendar day; this is demo-only and never touches Supabase.
+ */
+export async function ensureDemoDataFresh(userId = 'demo-user'): Promise<boolean> {
+  if (!isDemoMode()) return false;
+
+  const existing = await hybridMessageStore.getAll({ limit: 100, userId });
+  if (existing.total === 0) return seedDemoData(userId);
+
+  const today = new Date().toDateString();
+  const hasCurrentDayEvidence = existing.data.some((message: any) => {
+    const timestamp = message.timestamp || message.created_at;
+    return timestamp && new Date(timestamp).toDateString() === today;
+  });
+  if (hasCurrentDayEvidence) return false;
+
+  await hybridActionItems.clearAll(userId);
+  await hybridMessageStore.clearAll(userId);
+  log.info('Demo productivity dataset rebased', 'Rolling the deterministic review evidence forward to today');
+  return seedDemoData(userId);
+}
+
 export async function seedDemoData(userId = 'demo-user'): Promise<boolean> {
   if (!isDemoMode()) return false;
 

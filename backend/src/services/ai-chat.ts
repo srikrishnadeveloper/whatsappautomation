@@ -862,7 +862,7 @@ function detectTaskIntent(query: string): TaskIntent {
  * PASS 1 filter — search all messages for keyword matches, return top hits.
  * Optionally pre-filters by a date range before keyword matching.
  */
-function searchByKeywords(keywords: string[], messages: MessageData[], limit = 300, dateRange?: DateRange | null): MessageData[] {
+function searchByKeywords(keywords: string[], messages: MessageData[], limit = 300, dateRange?: DateRange | null, padContext = true): MessageData[] {
   // Pre-filter by date range if provided (B5/E11 fix)
   const pool = dateRange ? (() => {
     const from = new Date(dateRange.dateFrom).getTime();
@@ -907,7 +907,7 @@ function searchByKeywords(keywords: string[], messages: MessageData[], limit = 3
 
   // If we got fewer than 30 hits, pad with the most recent messages so AI
   // always has some context (handles brand-new messages not yet indexed)
-  if (top.length < 30 && !dateRange) {
+  if (padContext && top.length < 30 && !dateRange) {
     const topIds = new Set(top.map(m => m.id));
     const recent = pool
       .slice()
@@ -954,6 +954,51 @@ export function rankForFallback(keywords: string[], messages: MessageData[]): Me
   return scored.map(r => r.msg);
 }
 
+function prioritizeDirectEvidence(userQuery: string, evidence: MessageData[]): MessageData[] {
+  const queryKeywords = extractKeywordsSync(userQuery);
+  if (queryKeywords.length <= 1 || evidence.length === 0) return evidence;
+
+  const scored = evidence.map(message => {
+    const blob = [message.sender, message.chat_name || '', message.content].join(' ').toLowerCase();
+    const hits = queryKeywords.reduce((count, keyword) => count + (blob.includes(keyword) ? 1 : 0), 0);
+    return { message, hits };
+  });
+  const maxHits = Math.max(...scored.map(entry => entry.hits));
+  return maxHits > 1
+    ? scored.filter(entry => entry.hits === maxHits).map(entry => entry.message)
+    : evidence;
+}
+
+function buildExtractiveFallback(userQuery: string, evidence: MessageData[]): string {
+  if (evidence.length === 0) {
+    return `I couldn't find direct message evidence for "${userQuery}". Try a sender name, deadline phrase, file name or topic keyword.`;
+  }
+
+  const newestFirst = evidence.slice().sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  const primary = newestFirst[0];
+  const quote = primary.content.length > 220 ? `${primary.content.slice(0, 220)}…` : primary.content;
+  const chatName = primary.chat_name || 'direct chat';
+  const suggestedTask = primary.metadata?.suggestedTask;
+
+  let reply = `I found **${evidence.length}** direct evidence ${evidence.length === 1 ? 'match' : 'matches'}. The clearest one is from **${primary.sender}** in **${chatName}**:
+
+> ${quote}`;
+  if (suggestedTask) {
+    reply += `
+
+**Extracted next move:** ${suggestedTask}`;
+  }
+  if (newestFirst.length > 1) {
+    reply += `
+
+Other matching evidence:
+${newestFirst.slice(1, 3).map(m => `- **${m.sender}**: "${m.content.slice(0, 110)}${m.content.length > 110 ? '…' : ''}"`).join('\n')}`;
+  }
+  reply += `
+
+_AI synthesis is unavailable in this demo environment, so this answer is extractive evidence rather than a generated summary._`;
+  return reply;
+}
 // ── Build message context ───────────────────────────────────────────────────
 
 function fmtTs(ts: string): string {
@@ -1257,6 +1302,13 @@ export async function chat(
       .reverse();
   }
 
+  // The generative prompt can receive padded recent context, but a no-AI
+  // evidence answer must only count strict keyword/date matches. Otherwise
+  // every query appears to "match" the whole inbox.
+  const strictEvidence = (keywords.length > 0 || dateRange)
+    ? prioritizeDirectEvidence(userQuery, searchByKeywords(keywords, cleanedMessages, 300, dateRange, false))
+    : candidates;
+
   // 4. Load user memory + detect intent
   const memory = await loadUserMemory(userId);
   const memSection = buildMemorySection(memory);
@@ -1308,14 +1360,12 @@ export async function chat(
   // 5. If no AI available, return a basic response
   const model = getModelInstance(modelId);
   if (!model) {
-    const offlineRanked = rankForFallback(extractKeywordsSync(userQuery), candidates);
+    const offlineRanked = rankForFallback(extractKeywordsSync(userQuery), strictEvidence);
     const offlineShown = offlineRanked.length > 0 ? offlineRanked : [];
     const fallbackMsg: ChatMessage = {
       id: genId(),
       role: 'assistant',
-      content: offlineShown.length > 0
-        ? `I found **${offlineShown.length}** messages matching your query, but AI is currently unavailable. Top matches:\n\n${offlineShown.slice(0, 5).map(m => `- **${m.sender}**: "${m.content.slice(0, 100)}…"`).join('\n')}`
-        : `I couldn't find messages matching "${userQuery}". Try different keywords.`,
+      content: buildExtractiveFallback(userQuery, offlineShown),
       timestamp: new Date().toISOString(),
       sources: offlineShown.slice(0, 5).map(m => buildSource(m, 'Keyword match')),
       suggestions: ['Show all my messages', 'Find recent tasks', 'Summarize today\'s messages'],
@@ -1465,6 +1515,10 @@ export async function chatStream(
     ).slice(0, 300).reverse();
   }
 
+  const strictEvidence = (keywords.length > 0 || dateRange)
+    ? prioritizeDirectEvidence(userQuery, searchByKeywords(keywords, cleanedMessages, 300, dateRange, false))
+    : candidates;
+
   // Load memory + detect intent
   const streamMemory = await loadUserMemory(userId);
   const streamMemSection = buildMemorySection(streamMemory);
@@ -1510,14 +1564,12 @@ export async function chatStream(
   const model = getModelInstance(modelId);
   if (!model) {
     const taskIntent = streamIntent === 'task';
-    const fallbackRanked = taskIntent ? [] : rankForFallback(extractKeywordsSync(userQuery), candidates);
-    const fallbackShown = fallbackRanked.length > 0 ? fallbackRanked : candidates.slice().sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    const fallbackRanked = taskIntent ? [] : rankForFallback(extractKeywordsSync(userQuery), strictEvidence);
+    const fallbackShown = fallbackRanked.length > 0 ? fallbackRanked : [];
     const sources = taskIntent ? [] : fallbackShown.slice(0, 5).map(m => buildSource(m, 'Keyword match'));
     const fallbackReply = taskIntent
       ? 'AI generation is currently unavailable, but this task command was interpreted locally. The deterministic task result is shown below; no messages were sent to an AI provider.'
-      : fallbackRanked.length > 0
-        ? `AI generation is currently unavailable, but I found **${fallbackRanked.length}** relevant message${fallbackRanked.length === 1 ? '' : 's'}:\n\n${fallbackRanked.slice(0, 5).map(m => `- **${m.sender}**${m.chat_name ? ` in ${m.chat_name}` : ''}: “${m.content.replace(/\n/g, ' ').slice(0, 140)}”`).join('\n')}\n\nYou can still use filters, task actions, and source citations while the AI provider is offline.`
-        : `AI generation is currently unavailable, and I couldn't find messages matching “${userQuery}”. Try a contact name, deadline, project keyword, or “create task: …”.`;
+      : buildExtractiveFallback(userQuery, fallbackShown);
     const fallbackMsg: ChatMessage = {
       id: genId(),
       role: 'assistant',

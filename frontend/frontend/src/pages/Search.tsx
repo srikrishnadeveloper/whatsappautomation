@@ -48,6 +48,7 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import { API_BASE, authFetch } from '../services/api'
+import { SignalHero } from '../components/SignalHero'
 
 /* ── Types ──────────────────────────────────────────────────────────────── */
 
@@ -1147,7 +1148,7 @@ export default function SearchPage() {
         <div className="fixed inset-0 z-50 md:hidden" onClick={() => setMobileSidebarOpen(false)}>
           <div className="absolute inset-0 bg-black/40" />
           <div
-            className="absolute left-0 top-0 bottom-0 w-[260px] bg-[var(--bg-secondary)] border-r border-[var(--border-subtle)] flex flex-col animate-in slide-in-from-left duration-200"
+            className="chat-sessions-panel absolute left-0 top-0 bottom-0 w-[260px] bg-[var(--bg-secondary)] border-r border-[var(--border-subtle)] flex flex-col animate-in slide-in-from-left duration-200"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-3 py-3 border-b border-[var(--border-subtle)]">
@@ -1190,7 +1191,7 @@ export default function SearchPage() {
       )}
 
       {/* ── Desktop sessions sidebar ───────────────────────────────── */}
-      <div className="hidden md:flex flex-col w-[220px] lg:w-[240px] flex-shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
+      <div className="chat-sessions-panel hidden md:flex flex-col w-[220px] lg:w-[240px] flex-shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-secondary)]">
         <div className="flex items-center justify-between px-3 py-3 border-b border-[var(--border-subtle)]">
           <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">Chats</span>
           <button
@@ -1270,7 +1271,7 @@ export default function SearchPage() {
       {/* ── Main chat column ───────────────────────────────────────── */}
       <div className="flex-1 flex flex-col min-w-0">
       {/* ── Header ─────────────────────────────────────────────────────── */}
-      <div className="flex-none flex items-center justify-between px-4 sm:px-6 py-3 border-b border-[var(--border-subtle)]">
+      <div className="chat-command-header flex-none flex items-center justify-between px-4 sm:px-6 py-3 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setMobileSidebarOpen(true)}
@@ -1358,18 +1359,22 @@ export default function SearchPage() {
 
       {/* ── Chat area ──────────────────────────────────────────────────── */}
       <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
-        <div className="max-w-3xl mx-auto space-y-5">
+        <div className="max-w-4xl mx-auto space-y-5">
           {/* Empty state */}
           {empty && (
-            <div className="flex flex-col items-center pt-8 sm:pt-16">
-              <div className="w-14 h-14 rounded-2xl bg-[var(--accent-light)] flex items-center justify-center mb-4">
-                <Sparkles className="w-7 h-7 text-[var(--accent-primary)]" />
-              </div>
-              <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-1">Ask Mindline anything</h2>
-              <p className="text-sm text-[var(--text-muted)] mb-8 text-center max-w-sm">
-                Search, summarize, and analyze your messages with AI.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-2xl">
+            <div className="flex flex-col pt-4 sm:pt-8">
+              <SignalHero
+                eyebrow="natural-language evidence query"
+                title="Query the evidence, not your memory."
+                description="Ask across passive WhatsApp and Gmail intake, then inspect the answer as citations, task evidence and media context rather than a generic chat response."
+                accent="violet"
+                stats={[
+                  { label: 'sessions', value: sessions.length, tone: 'blue' },
+                  { label: 'messages', value: messages.length, tone: 'green' },
+                  { label: 'model', value: models.find(m => m.id === currentModel)?.label || 'local', tone: 'violet' },
+                ]}
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-2xl mt-4">
                 {STARTERS.map((s, i) => (
                   <button
                     key={i}
@@ -1428,7 +1433,7 @@ export default function SearchPage() {
 
       {/* ── Input bar ──────────────────────────────────────────────────── */}
       <div className="flex-none border-t border-[var(--border-subtle)] px-4 sm:px-6 py-3">
-        <div className="max-w-3xl mx-auto">
+        <div className="max-w-4xl mx-auto">
           <div className="flex items-end gap-2">
             <textarea
               ref={inputRef}

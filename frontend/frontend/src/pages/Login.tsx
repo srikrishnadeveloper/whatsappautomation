@@ -2,9 +2,53 @@
  * Login Page - Google Sign-In only
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ShieldCheck, MessageSquare, CheckSquare, EyeOff } from 'lucide-react';
+import { SignalHero } from '../components/SignalHero';
+
+const PROOF_POINTS = [
+  { icon: EyeOff, label: 'passive ingestion', copy: 'messages are read without sending blue ticks or clearing unread state' },
+  { icon: MessageSquare, label: 'unified intake', copy: 'WhatsApp and Gmail evidence land in one routed feed' },
+  { icon: CheckSquare, label: 'action extraction', copy: 'deadlines and commitments become inspectable tasks' },
+  { icon: ShieldCheck, label: 'privacy boundary', copy: 'private contacts and exports remain visible in Settings' },
+]
+
+function LoginFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen bg-[var(--bg-primary)] px-4 py-8 flex items-center justify-center">
+      <div className="w-full max-w-5xl grid lg:grid-cols-[minmax(0,1fr)_350px] gap-5 items-stretch">
+        <SignalHero
+          eyebrow="attention switchboard access"
+          title="Your messages already know what needs doing."
+          description="Mindline separates signal from noise: passive message intake, AI classification, deadline extraction and natural-language evidence search in one privacy-first workspace."
+          accent="green"
+          stats={[
+            { label: 'channels', value: 'WA+GM', tone: 'green' },
+            { label: 'mode', value: 'passive', tone: 'blue' },
+            { label: 'output', value: 'actions', tone: 'violet' },
+          ]}
+        />
+        <div className="soft-card bg-[var(--bg-surface)] p-6 flex flex-col justify-center">
+          {children}
+          <div className="mt-7 pt-5 border-t border-[var(--border-subtle)] space-y-3">
+            {PROOF_POINTS.map((point) => (
+              <div key={point.label} className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-xl bg-[var(--accent-light)] flex items-center justify-center shrink-0">
+                  <point.icon className="w-4 h-4 text-[var(--accent-primary)]" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-[0.09em] text-[var(--text-primary)] font-mono">{point.label}</p>
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed mt-0.5">{point.copy}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function Login() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -23,66 +67,56 @@ export default function Login() {
   // dead-ends on a placeholder domain. Offer a direct entrance instead.
   if (import.meta.env.VITE_DEMO_BYPASS === '1') {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] px-4">
-        <div className="w-full max-w-xs text-center">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
-            <span className="text-2xl text-white font-bold">M</span>
-          </div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Mindline demo</h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1 mb-6">You're reviewing a seeded demo workspace — no sign-in needed.</p>
-          <a
-            href="/"
-            className="block w-full py-3 px-4 bg-indigo-600 text-white rounded-lg font-medium text-sm hover:bg-indigo-700 transition-colors shadow-sm"
-          >
-            Enter the demo
-          </a>
-        </div>
-      </div>
+      <LoginFrame>
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)] font-mono">review mode / seeded evidence</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] mt-2">Enter the Mindline demo</h1>
+        <p className="text-sm text-[var(--text-secondary)] mt-2 leading-relaxed">
+          A deterministic workspace is already linked, classified and seeded — no real Google or WhatsApp account is required.
+        </p>
+        <a
+          href="/"
+          className="mt-6 inline-flex w-full items-center justify-center py-3 px-4 bg-[var(--accent-primary)] text-white rounded-xl font-semibold text-sm hover:bg-[var(--accent-hover)] transition-colors shadow-sm"
+        >
+          Open the switchboard
+        </a>
+        <p className="text-center text-[11px] text-[var(--text-muted)] mt-3 font-mono">passive-read proof included</p>
+      </LoginFrame>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--bg-primary)] px-4">
-      <div className="w-full max-w-xs">
-        {/* Logo */}
-        <div className="text-center mb-10">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
-            <span className="text-2xl text-white font-bold">M</span>
-          </div>
-          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Welcome to Mindline</h1>
-          <p className="text-sm text-[var(--text-secondary)] mt-1">WhatsApp & Gmail AI Assistant</p>
+    <LoginFrame>
+      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)] font-mono">private workspace</p>
+      <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] mt-2">Welcome to Mindline</h1>
+      <p className="text-sm text-[var(--text-secondary)] mt-2 leading-relaxed">Connect Google to start routing WhatsApp and Gmail into action.</p>
+
+      {authError && (
+        <div className="mt-4 p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg">
+          {authError}
         </div>
+      )}
 
-        {/* Error */}
-        {authError && (
-          <div className="mb-4 p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/20 rounded-lg">
-            {authError}
-          </div>
+      <button
+        onClick={handleGoogleLogin}
+        disabled={isGoogleLoading}
+        className="mt-6 w-full py-3 px-4 bg-white dark:bg-gray-800 border border-[var(--border-medium)] rounded-xl font-semibold text-sm hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 flex items-center justify-center gap-3 transition-colors shadow-sm"
+      >
+        {isGoogleLoading ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : (
+          <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
+            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+          </svg>
         )}
+        <span>{isGoogleLoading ? 'Connecting…' : 'Continue with Google'}</span>
+      </button>
 
-        {/* Google Sign-In Button */}
-        <button
-          onClick={handleGoogleLogin}
-          disabled={isGoogleLoading}
-          className="w-full py-3 px-4 bg-white dark:bg-gray-800 border border-[var(--border-medium)] rounded-lg font-medium text-sm hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 flex items-center justify-center gap-3 transition-colors shadow-sm"
-        >
-          {isGoogleLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-            </svg>
-          )}
-          <span>{isGoogleLoading ? 'Connecting…' : 'Continue with Google'}</span>
-        </button>
-
-        <p className="text-center text-xs text-[var(--text-muted)] mt-6">
-          By continuing, you agree to connect your Google account to Mindline.
-        </p>
-      </div>
-    </div>
+      <p className="text-center text-xs text-[var(--text-muted)] mt-4">
+        By continuing, you agree to connect your Google account to Mindline.
+      </p>
+    </LoginFrame>
   );
 }
