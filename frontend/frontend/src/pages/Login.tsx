@@ -8,42 +8,39 @@ import { Loader2, ShieldCheck, MessageSquare, CheckSquare, EyeOff } from 'lucide
 import { SignalHero } from '../components/SignalHero';
 
 const PROOF_POINTS = [
-  { icon: EyeOff, label: 'passive ingestion', copy: 'messages are read without sending blue ticks or clearing unread state' },
-  { icon: MessageSquare, label: 'unified intake', copy: 'WhatsApp and Gmail evidence land in one routed feed' },
-  { icon: CheckSquare, label: 'action extraction', copy: 'deadlines and commitments become inspectable tasks' },
-  { icon: ShieldCheck, label: 'privacy boundary', copy: 'private contacts and exports remain visible in Settings' },
+  { icon: EyeOff, label: 'Passive ingestion', copy: 'Messages are processed without sending blue ticks or clearing unread state.' },
+  { icon: MessageSquare, label: 'Unified intake', copy: 'WhatsApp and Gmail evidence land in one inbox.' },
+  { icon: CheckSquare, label: 'Action extraction', copy: 'Deadlines and commitments become inspectable tasks.' },
+  { icon: ShieldCheck, label: 'Privacy boundary', copy: 'Private-contact and export controls stay in Settings.' },
 ]
 
 function LoginFrame({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] px-4 py-8 flex items-center justify-center">
-      <div className="w-full max-w-5xl grid lg:grid-cols-[minmax(0,1fr)_350px] gap-5 items-stretch">
+      <div className="w-full max-w-5xl grid lg:grid-cols-[minmax(0,1fr)_350px] gap-5 items-start">
         <SignalHero
-          eyebrow="attention switchboard access"
-          title="Your messages already know what needs doing."
-          description="Mindline separates signal from noise: passive message intake, AI classification, deadline extraction and natural-language evidence search in one privacy-first workspace."
+          eyebrow="Mindline sign in"
+          title="Turn messages into clear next actions."
+          description="Mindline classifies messages, extracts deadlines and searches evidence without marking WhatsApp chats as read."
           accent="green"
-          stats={[
-            { label: 'channels', value: 'WA+GM', tone: 'green' },
-            { label: 'mode', value: 'passive', tone: 'blue' },
-            { label: 'output', value: 'actions', tone: 'violet' },
-          ]}
+          footer={(
+            <div className="grid sm:grid-cols-2 gap-3">
+              {PROOF_POINTS.map((point) => (
+                <div key={point.label} className="flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-[var(--accent-light)] flex items-center justify-center shrink-0">
+                    <point.icon className="w-4 h-4 text-[var(--accent-primary)]" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">{point.label}</p>
+                    <p className="text-xs text-[var(--text-muted)] leading-relaxed mt-0.5">{point.copy}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         />
         <div className="soft-card bg-[var(--bg-surface)] p-6 flex flex-col justify-center">
           {children}
-          <div className="mt-7 pt-5 border-t border-[var(--border-subtle)] space-y-3">
-            {PROOF_POINTS.map((point) => (
-              <div key={point.label} className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-xl bg-[var(--accent-light)] flex items-center justify-center shrink-0">
-                  <point.icon className="w-4 h-4 text-[var(--accent-primary)]" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-[0.09em] text-[var(--text-primary)] font-mono">{point.label}</p>
-                  <p className="text-xs text-[var(--text-muted)] leading-relaxed mt-0.5">{point.copy}</p>
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
     </div>
@@ -68,25 +65,25 @@ export default function Login() {
   if (import.meta.env.VITE_DEMO_BYPASS === '1') {
     return (
       <LoginFrame>
-        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)] font-mono">review mode / seeded evidence</p>
+        <p className="text-xs font-semibold text-[var(--accent-primary)]">Demo workspace</p>
         <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] mt-2">Enter the Mindline demo</h1>
         <p className="text-sm text-[var(--text-secondary)] mt-2 leading-relaxed">
-          A deterministic workspace is already linked, classified and seeded — no real Google or WhatsApp account is required.
+          The demo workspace is already linked and seeded with realistic messages — no real Google or WhatsApp account is required.
         </p>
         <a
           href="/"
           className="mt-6 inline-flex w-full items-center justify-center py-3 px-4 bg-[var(--accent-primary)] text-white rounded-xl font-semibold text-sm hover:bg-[var(--accent-hover)] transition-colors shadow-sm"
         >
-          Open the switchboard
+          Open the demo workspace
         </a>
-        <p className="text-center text-[11px] text-[var(--text-muted)] mt-3 font-mono">passive-read proof included</p>
+        <p className="text-center text-[11px] text-[var(--text-muted)] mt-3">Passive-read proof included</p>
       </LoginFrame>
     );
   }
 
   return (
     <LoginFrame>
-      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent-primary)] font-mono">private workspace</p>
+      <p className="text-xs font-semibold text-[var(--accent-primary)]">Private workspace</p>
       <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text-primary)] mt-2">Welcome to Mindline</h1>
       <p className="text-sm text-[var(--text-secondary)] mt-2 leading-relaxed">Connect Google to start routing WhatsApp and Gmail into action.</p>
 

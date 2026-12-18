@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { 
+import {
   Check,
   Calendar,
   ChevronDown,
@@ -40,27 +40,12 @@ interface ActionItem {
   completedAt: string | null
 }
 
-interface ActionStats {
-  total: number
-  pending: number
-  inProgress: number
-  completed: number
-  byPriority: {
-    urgent: number
-    high: number
-    medium: number
-    low: number
-  }
-  todayDue: number
-  overdue: number
-}
-
 function formatDueDate(dueDate: string | null): string {
   if (!dueDate) return ''
-  
+
   const today = localDateString()
   const tomorrow = localDateString(new Date(Date.now() + 86400000))
-  
+
   if (dueDate === today) return 'Today'
   if (dueDate === tomorrow) return 'Tomorrow'
   return parseLocalDate(dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -74,7 +59,6 @@ function isOverdue(dueDate: string | null): boolean {
 export default function ActionItems() {
   const [items, setItems] = useState<ActionItem[]>([])
   const [fetchError, setFetchError] = useState(false)
-  const [stats, setStats] = useState<ActionStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'pending' | 'in_progress' | 'completed'>('all')
@@ -171,21 +155,9 @@ export default function ActionItems() {
     }
   }, [filter, priorityFilter, search, tagFilter])
 
-  const fetchStats = async () => {
-    try {
-      const res = await authFetch(`${API_BASE}/actions/stats`)
-      const json = await res.json()
-      if (json.success) {
-        setStats(json.data)
-      }
-    } catch (err) {
-      console.error('Failed to fetch stats:', err)
-    }
-  }
 
   useEffect(() => {
     fetchItems()
-    fetchStats()
   }, [fetchItems])
 
   // SSE for real-time updates
@@ -194,15 +166,12 @@ export default function ActionItems() {
       if (eventName === 'created') {
         const item = JSON.parse(data)
         setItems(prev => [item, ...prev])
-        fetchStats()
       } else if (eventName === 'updated') {
         const item = JSON.parse(data)
         setItems(prev => prev.map(i => i.id === item.id ? item : i))
-        fetchStats()
       } else if (eventName === 'deleted') {
         const { id } = JSON.parse(data)
         setItems(prev => prev.filter(i => i.id !== id))
-        fetchStats()
       }
     })
 
@@ -232,7 +201,6 @@ export default function ActionItems() {
           }
           return next
         })
-        fetchStats()
       }
     } catch (err) {
       console.error('Failed to update:', err)
@@ -246,7 +214,6 @@ export default function ActionItems() {
     try {
       await authFetch(`${API_BASE}/actions/${id}`, { method: 'DELETE' })
       setItems(prev => prev.filter(i => i.id !== id))
-      fetchStats()
     } catch (err) {
       console.error('Failed to delete:', err)
     }
@@ -285,7 +252,6 @@ export default function ActionItems() {
         const json = await res.json()
         setItems(prev => prev.map(i => i.id === editingItem.id ? json.data : i))
         setEditingItem(null)
-        fetchStats()
       }
     } catch (err) {
       console.error('Failed to save edit:', err)
@@ -311,7 +277,6 @@ export default function ActionItems() {
         fetchItems()
         setShowAddModal(false)
         setNewItem({ title: '', description: '', priority: 'medium', category: 'other', dueDate: '', recurrence: '', tags: '' })
-        fetchStats()
       }
     } catch (err) {
       console.error('Failed to create:', err)
@@ -344,7 +309,6 @@ export default function ActionItems() {
       ))
       const done = new Set([...selectedIds].filter((_, i) => results[i].status === 'fulfilled' && (results[i] as PromiseFulfilledResult<Response>).value.ok))
       setItems(prev => prev.map(i => done.has(i.id) ? { ...i, status: 'completed' as const } : i))
-      fetchStats()
       exitSelectMode()
     } finally {
       setBulkBusy(false)
@@ -360,7 +324,6 @@ export default function ActionItems() {
       ))
       const done = new Set([...selectedIds].filter((_, i) => results[i].status === 'fulfilled' && (results[i] as PromiseFulfilledResult<Response>).value.ok))
       setItems(prev => prev.filter(i => !done.has(i.id)))
-      fetchStats()
       exitSelectMode()
     } finally {
       setBulkBusy(false)
@@ -424,16 +387,10 @@ export default function ActionItems() {
   return (
     <div className="max-w-5xl">
       <SignalHero
-        eyebrow="classified commitments"
-        title="Every extracted promise gets a next move."
-        description="Tasks are not detached todos here: each one stays linked to the message evidence, priority, deadline and sender that created it."
+        eyebrow="Tasks"
+        title="Commitments extracted from your messages."
+        description="Each task stays linked to the sender, deadline and message evidence that created it."
         accent="violet"
-        stats={[
-          { label: 'pending', value: stats?.pending ?? 0, tone: 'amber' },
-          { label: 'in motion', value: stats?.inProgress ?? 0, tone: 'blue' },
-          { label: 'completed', value: stats?.completed ?? 0, tone: 'green' },
-          { label: 'overdue', value: stats?.overdue ?? 0, tone: 'violet' },
-        ]}
       />
 
       <div className="flex items-center justify-end mb-4 flex-wrap gap-2">
@@ -501,6 +458,7 @@ export default function ActionItems() {
           <input
             type="text"
             placeholder="Search..."
+            aria-label="Search tasks"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="notion-input pl-9 w-full"
@@ -509,17 +467,19 @@ export default function ActionItems() {
         </div>
         <select
           value={filter}
+          aria-label="Filter tasks by status"
           onChange={(e) => setFilter(e.target.value as any)}
           className="notion-input text-sm"
           style={{ width: 'auto' }}
         >
-          <option value="all">All</option>
+          <option value="all">All statuses</option>
           <option value="pending">Pending</option>
           <option value="in_progress">In Progress</option>
           <option value="completed">Completed</option>
         </select>
         <select
           value={priorityFilter}
+          aria-label="Filter tasks by priority"
           onChange={(e) => setPriorityFilter(e.target.value)}
           className="notion-input text-sm"
           style={{ width: 'auto' }}
@@ -543,8 +503,9 @@ export default function ActionItems() {
             </button>
           </span>
         )}
-        <button 
+        <button
           onClick={fetchItems}
+          aria-label="Refresh tasks"
           className="p-1.5 rounded hover:bg-[var(--bg-hover)] transition-colors"
         >
           <RefreshCw className="w-4 h-4 text-[var(--text-muted)]" />
@@ -705,7 +666,7 @@ export default function ActionItems() {
             {bulkBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
             Complete
           </button>
-          <button onClick={bulkDelete} disabled={bulkBusy} className="notion-btn text-sm text-red-500 flex items-center gap-1">
+          <button onClick={bulkDelete} disabled={bulkBusy} className="notion-btn text-sm text-red-600 flex items-center gap-1">
             <Trash2 className="w-3.5 h-3.5" />
             Delete
           </button>
@@ -716,14 +677,14 @@ export default function ActionItems() {
       {/* Add Modal */}
       {editingItem && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={() => setEditingItem(null)}>
-          <div className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-[calc(100%-2rem)] max-w-md max-h-[calc(100vh-2rem)] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--divider)]">
-              <h3 className="font-medium text-[var(--text-primary)]">Edit Action Item</h3>
-              <button onClick={() => setEditingItem(null)} className="p-1 hover:bg-[var(--bg-hover)] rounded">
+              <h3 className="font-medium text-[var(--text-primary)]">Edit task</h3>
+              <button onClick={() => setEditingItem(null)} aria-label="Close edit task" className="p-1 hover:bg-[var(--bg-hover)] rounded">
                 <X className="w-4 h-4 text-[var(--text-muted)]" />
               </button>
             </div>
-            <div className="p-4 space-y-4">
+            <div className="p-4 space-y-4 overflow-y-auto">
               <div>
                 <label className="block text-xs text-[var(--text-muted)] mb-1">Title</label>
                 <input
@@ -812,7 +773,7 @@ export default function ActionItems() {
               <button
                 onClick={saveEdit}
                 disabled={!editForm.title.trim()}
-                className="notion-btn bg-[var(--text-primary)] text-[var(--bg-primary)] disabled:opacity-50"
+                className="notion-btn notion-btn-filled disabled:opacity-50"
               >
                 Save changes
               </button>
@@ -823,14 +784,14 @@ export default function ActionItems() {
 
       {showAddModal && (
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
-          <div className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-full max-w-md mx-4">
+          <div className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-[calc(100%-2rem)] max-w-md max-h-[calc(100vh-2rem)] flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--divider)]">
-              <h3 className="font-medium text-[var(--text-primary)]">New Action Item</h3>
-              <button onClick={() => setShowAddModal(false)} className="p-1 hover:bg-[var(--bg-hover)] rounded">
+              <h3 className="font-medium text-[var(--text-primary)]">New task</h3>
+              <button onClick={() => setShowAddModal(false)} aria-label="Close new task" className="p-1 hover:bg-[var(--bg-hover)] rounded">
                 <X className="w-4 h-4 text-[var(--text-muted)]" />
               </button>
             </div>
-            <div className="p-4 space-y-4">
+            <div className="p-4 space-y-4 overflow-y-auto">
               <div>
                 <label className="block text-xs text-[var(--text-muted)] mb-1">Title</label>
                 <input
@@ -918,7 +879,7 @@ export default function ActionItems() {
               <button onClick={() => setShowAddModal(false)} className="notion-btn">
                 Cancel
               </button>
-              <button onClick={createItem} className="notion-btn bg-[var(--text-primary)] text-[var(--bg-primary)]">
+              <button onClick={createItem} className="notion-btn notion-btn-filled">
                 Create
               </button>
             </div>
@@ -967,7 +928,7 @@ function ActionItemRow({
           type="checkbox"
           checked={selected}
           onChange={onToggleSelect}
-          className="mr-2 accent-indigo-500 w-3.5 h-3.5 shrink-0"
+          className="mr-2 accent-[var(--accent-primary)] w-3.5 h-3.5 shrink-0"
           onClick={(e) => e.stopPropagation()}
         />
       )}
@@ -975,40 +936,42 @@ function ActionItemRow({
       <button
         onClick={onToggleComplete}
         className="notion-checkbox mr-3"
+        aria-label={isCompleted ? 'Mark task as not completed' : 'Mark task as completed'}
       >
         {isCompleted && <Check className="w-3 h-3" />}
       </button>
 
       {/* Title */}
-      <span 
+      <button
+        type="button"
         className={clsx(
-          'flex-1 text-sm text-[var(--text-primary)] cursor-pointer',
+          'flex-1 text-left text-sm text-[var(--text-primary)] cursor-pointer bg-transparent border-0 p-0',
           isCompleted && 'line-through text-[var(--text-muted)]'
         )}
         onClick={onToggleExpand}
       >
         {item.title}
-      </span>
+      </button>
 
       {/* Inline metadata */}
       <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
         {item.dueDate && (
           <span className={clsx(
             'flex items-center gap-1',
-            overdue && 'text-red-500'
+            overdue && 'text-red-600'
           )}>
             <Calendar className="w-3 h-3" />
             {formatDueDate(item.dueDate)}
           </span>
         )}
         {item.recurrence && (
-          <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-medium" title={`Repeats ${item.recurrence} — completing spawns the next instance`}>
+          <span className="hidden md:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-[10px] font-medium" title={`Repeats ${item.recurrence} — completing spawns the next instance`}>
             <RefreshCw className="w-2.5 h-2.5" />
             {item.recurrence}
           </span>
         )}
         {item.tags?.slice(0, 3).map(tag => (
-          <button key={tag} type="button" onClick={(e) => { e.stopPropagation(); onTagClick?.(tag) }} className="hidden md:inline px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-medium hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer">
+          <button key={tag} type="button" onClick={(e) => { e.stopPropagation(); onTagClick?.(tag) }} className="hidden md:inline px-1.5 py-0.5 rounded-full bg-[var(--bg-surface-soft)] text-[var(--text-muted)] border border-[var(--border-subtle)] text-[10px] font-medium hover:text-[var(--text-primary)] hover:border-[var(--border-medium)] cursor-pointer">
             #{tag}
           </button>
         ))}
@@ -1022,14 +985,15 @@ function ActionItemRow({
       {/* Expand/Delete */}
       <button
         onClick={onToggleExpand}
-        className="opacity-0 group-hover:opacity-100 ml-2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-opacity"
+        aria-label={expanded ? 'Collapse task details' : 'Expand task details'}
+        className="ml-2 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
       >
         {expanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
       </button>
       {onEdit && (
         <button
           onClick={onEdit}
-          className="opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-opacity"
+          className="hidden sm:block opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-opacity"
           aria-label="Edit task"
         >
           <Pencil className="w-3.5 h-3.5" />
@@ -1037,7 +1001,8 @@ function ActionItemRow({
       )}
       <button
         onClick={onDelete}
-        className="opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-red-500 transition-opacity"
+        aria-label="Delete task"
+        className="hidden sm:block opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-red-600 transition-opacity"
       >
         <Trash2 className="w-3.5 h-3.5" />
       </button>
@@ -1054,7 +1019,7 @@ function ActionItemRow({
           {onEditTags && (
             <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
               {(item.tags || []).map(tag => (
-                <button key={tag} type="button" onClick={() => onTagClick?.(tag)} className="px-1.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-medium hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer">
+                <button key={tag} type="button" onClick={() => onTagClick?.(tag)} className="px-1.5 py-0.5 rounded-full bg-[var(--bg-surface-soft)] text-[var(--text-muted)] border border-[var(--border-subtle)] text-[10px] font-medium hover:text-[var(--text-primary)] hover:border-[var(--border-medium)] cursor-pointer">
                   #{tag}
                 </button>
               ))}
@@ -1090,6 +1055,26 @@ function ActionItemRow({
               )}
             </div>
           )}
+          <div className="mt-3 flex justify-end gap-2 sm:hidden">
+            {onEdit && (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="notion-btn px-2.5 py-1.5 text-xs"
+              >
+                <Pencil className="w-3 h-3" />
+                Edit
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onDelete}
+              className="notion-btn px-2.5 py-1.5 text-xs text-red-600 border-red-100 hover:bg-red-50"
+            >
+              <Trash2 className="w-3 h-3" />
+              Delete
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -1178,7 +1163,7 @@ function CalendarView({
                 isSelected
                   ? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-900/30'
                   : 'border-transparent hover:bg-[var(--bg-hover)]',
-                iso === today && 'font-bold text-indigo-500'
+                iso === today && 'font-bold text-indigo-600'
               )}
             >
               <span className="text-[var(--text-primary)]">{dayNum}</span>

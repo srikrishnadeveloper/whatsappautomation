@@ -8,7 +8,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Zain', 'sans-serif'],
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
         mono: ['JetBrains Mono', 'monospace'],
       },
       colors: {
@@ -16,12 +16,12 @@ export default {
         background: '#F9FAFB', // Gray 50
         surface: '#FFFFFF',
         'surface-soft': '#F3F4F6', // Gray 100
-        
+
         // Text hierarchy
         primary: '#111827', // Gray 900
         secondary: '#4B5563', // Gray 600
         muted: '#9CA3AF', // Gray 400
-        
+
         // Accent - Desaturated Indigo
         accent: {
           50: '#EEF2FF',
@@ -35,7 +35,7 @@ export default {
           800: '#3730A3',
           900: '#312E81',
         },
-        
+
         // Semantic
         success: '#10B981', // Emerald 500
         warning: '#F59E0B', // Amber 500

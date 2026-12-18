@@ -6,7 +6,7 @@
 import { useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { MessageSquare, Calendar, Search, Bell, Shield, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { MessageSquare, Calendar, Search, Bell, Shield, ArrowRight } from 'lucide-react';
 import { SignalHero } from '../components/SignalHero';
 
 export default function Landing() {
@@ -24,7 +24,7 @@ export default function Landing() {
       {/* Nav */}
       <nav className="max-w-5xl mx-auto flex items-center justify-between px-5 py-5">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[var(--signal-dark)] border border-[var(--accent-primary)]/30 flex items-center justify-center shadow">
+          <div className="w-9 h-9 rounded-xl bg-[var(--accent-primary)] border border-[var(--accent-primary)] flex items-center justify-center shadow">
             <span className="text-white font-bold">M</span>
           </div>
           <span className="font-semibold text-lg">Mindline</span>
@@ -40,44 +40,41 @@ export default function Landing() {
       {/* Hero */}
       <section className="max-w-5xl mx-auto px-5 pt-10 pb-12">
         <SignalHero
-          eyebrow="privacy-first message intelligence"
-          title="Unread messages become an attention switchboard."
-          description="Mindline passively reads WhatsApp and Gmail, separates noise from commitments, and routes deadlines into tasks, digests and evidence-backed search — without touching read receipts on your phone."
+          eyebrow="privacy-first message tasks"
+          title="Turn unread messages into clear next actions."
+          description="Mindline processes WhatsApp and Gmail, extracts commitments, and organizes deadlines, digests and evidence-backed search without marking WhatsApp chats as read."
           accent="green"
-          stats={[
-            { label: 'channels', value: 'WA+GM', tone: 'green' },
-            { label: 'classifier', value: '96.7%', tone: 'blue' },
-            { label: 'read receipts', value: '0 sent', tone: 'violet' },
-          ]}
           action={(
-            <Link
-              to="/login"
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--accent-primary)] text-white text-sm font-semibold hover:bg-[var(--accent-hover)] transition-colors"
-            >
-              Get started
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+            <div className="signal-hero-cta">
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--accent-primary)] text-white text-sm font-semibold hover:bg-[var(--accent-hover)] transition-colors"
+              >
+                Get started
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
           )}
         />
       </section>
 
       {/* Product preview — real screenshots from the running app */}
       <section className="max-w-5xl mx-auto px-5 pb-16">
-        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--bg-secondary)] shadow-xl overflow-hidden">
-          <div className="flex items-center gap-1.5 px-4 py-2.5 border-b border-[var(--border-light)]">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-400" />
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-            <span className="w-2.5 h-2.5 rounded-full bg-green-400" />
-            <span className="ml-3 text-xs text-[var(--text-muted)]">Mindline — action items extracted from real chats</span>
-          </div>
-          <img
-            src="/images/landing-tasks.webp"
-            alt="Mindline action items view — tasks extracted from WhatsApp messages, grouped by priority with deadlines and tags"
-            className="w-full block"
-            loading="lazy"
-          />
-        </div>
-        <div className="grid sm:grid-cols-2 gap-4 mt-4">
+        <figure className="rounded-2xl border border-[var(--border-light)] bg-[var(--bg-secondary)] shadow-sm overflow-hidden">
+          <picture>
+            <source media="(max-width: 639px)" srcSet="/images/landing-mobile-tasks.webp" />
+            <img
+              src="/images/landing-tasks.webp"
+              alt="Mindline action items view — tasks extracted from WhatsApp messages, grouped by priority with deadlines and tags"
+              className="w-full block"
+              loading="lazy"
+            />
+          </picture>
+          <figcaption className="text-xs text-[var(--text-muted)] px-4 py-2.5 border-t border-[var(--border-light)]">
+            Action items extracted from real chats
+          </figcaption>
+        </figure>
+        <div className="hidden sm:grid sm:grid-cols-2 gap-4 mt-4">
           {[
             {
               src: '/images/landing-digest.webp',
@@ -98,60 +95,47 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Features */}
-      <section className="max-w-5xl mx-auto px-5 pb-16">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* Capabilities */}
+      <section className="max-w-3xl mx-auto px-5 pb-16">
+        <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--bg-secondary)] overflow-hidden">
           {[
             {
               icon: MessageSquare,
               title: 'Automatic task extraction',
-              body: 'A self-trained classifier (96%+ accuracy) reads incoming messages and pulls out tasks, deadlines and priorities — no manual copying.',
+              body: 'A hybrid rules, local-model and Gemini pipeline pulls tasks, deadlines and priorities out of incoming WhatsApp and Gmail messages.',
             },
             {
               icon: Calendar,
-              title: 'Daily digest & calendar',
-              body: 'A morning summary of what changed, plus a calendar view of everything due. Export to your calendar app with one tap.',
+              title: 'Digest, calendar and reminders',
+              body: 'A concise morning summary, a calendar of upcoming deadlines and browser reminders keep commitments visible without another inbox to manage.',
             },
             {
               icon: Search,
-              title: 'Natural-language search',
-              body: 'Ask "what did Priya say about the internship?" and get answers over your own messages, powered by Gemini.',
-            },
-            {
-              icon: Bell,
-              title: 'Deadline reminders',
-              body: 'Browser reminders before things are due — so nothing living in a chat thread slips past you.',
+              title: 'Evidence-backed search',
+              body: 'Ask natural-language questions and inspect the original message evidence behind each answer.',
             },
             {
               icon: Shield,
-              title: 'Privacy by design',
-              body: 'Message content encrypted at rest, PII redacted before AI processing, per-user isolation. Your data never trains anything.',
-            },
-            {
-              icon: CheckCircle2,
-              title: 'Gmail integration',
-              body: 'The same extraction pipeline runs over your inbox — action items from email and chat in one place.',
-            },
-            {
-              icon: MessageSquare,
-              title: 'WhatsApp-native commands',
-              body: 'Message yourself "task buy milk tomorrow", "done groceries", "snooze report next week" or "tasks" — capture, complete and defer your list without leaving WhatsApp. Recurring tasks reschedule themselves.',
+              title: 'Privacy controls before classification',
+              body: 'Private contacts are excluded before AI processing, storage encryption is available when configured, and exports redact sensitive identifiers.',
             },
             {
               icon: Bell,
-              title: 'Morning digest on WhatsApp',
-              body: 'Start the day with a brief self-chat summary of what\'s due today and what\'s overdue — sent only when there\'s something worth saying.',
+              title: 'WhatsApp-native control',
+              body: 'Message yourself to capture, complete, snooze or review tasks — and receive the morning digest only when there is something worth saying.',
             },
-          ].map(({ icon: Icon, title, body }) => (
+          ].map(({ icon: Icon, title, body }, index, items) => (
             <div
               key={title}
-              className="p-5 rounded-2xl border border-[var(--border-light)] bg-[var(--bg-secondary)] hover:shadow-md transition-shadow"
+              className={`flex gap-4 p-5 ${index < items.length - 1 ? 'border-b border-[var(--border-light)]' : ''}`}
             >
-              <div className="w-9 h-9 rounded-lg bg-[var(--accent-light)] flex items-center justify-center mb-3">
+              <div className="w-9 h-9 rounded-lg bg-[var(--accent-light)] flex items-center justify-center shrink-0">
                 <Icon className="w-[18px] h-[18px] text-[var(--accent-primary)]" />
               </div>
-              <h3 className="font-semibold mb-1.5 text-sm">{title}</h3>
-              <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{body}</p>
+              <div>
+                <h3 className="font-semibold mb-1 text-sm">{title}</h3>
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{body}</p>
+              </div>
             </div>
           ))}
         </div>
@@ -181,12 +165,12 @@ export default function Landing() {
 
       {/* Footer CTA */}
       <section className="max-w-3xl mx-auto px-5 pb-20 text-center">
-        <div className="rounded-3xl bg-[var(--signal-dark)] border border-[var(--accent-primary)]/25 p-10 text-white shadow-xl">
+        <div className="rounded-3xl bg-[var(--accent-light)] border border-emerald-200/70 p-10 text-[var(--text-primary)] shadow-sm">
           <h2 className="text-2xl font-bold mb-3">Stop losing tasks in chat threads</h2>
-          <p className="text-emerald-100/80 mb-6 text-sm">Free while in beta — built by a student, for people drowning in messages.</p>
+          <p className="text-[var(--text-secondary)] mb-6 text-sm">Free while in beta — built by a student, for people drowning in messages.</p>
           <Link
             to="/login"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white text-[var(--signal-dark)] font-semibold hover:bg-emerald-50 transition-colors"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--accent-primary)] text-white font-semibold hover:bg-[var(--accent-hover)] transition-colors"
           >
             Try Mindline now
             <ArrowRight className="w-4 h-4" />

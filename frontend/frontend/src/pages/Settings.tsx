@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { 
+import {
   RefreshCw,
   Trash2,
   Loader2,
@@ -135,7 +135,7 @@ export default function Settings() {
     fetchHealth()
     fetchWhatsAppStatus()
     fetchBlockedSenders()
-    
+
     // Poll WhatsApp status every 5 seconds
     const interval = setInterval(fetchWhatsAppStatus, 5000)
     return () => clearInterval(interval)
@@ -143,7 +143,7 @@ export default function Settings() {
 
   const clearAllData = async () => {
     if (!confirm('Are you sure you want to clear all messages and tasks? This cannot be undone.')) return
-    
+
     setClearing(true)
     try {
       await authFetch(`${API_BASE}/logs`, { method: 'DELETE' })
@@ -255,38 +255,27 @@ export default function Settings() {
   return (
     <div className="max-w-3xl mx-auto overflow-hidden pb-10 px-4">
       <SignalHero
-        eyebrow="control room"
-        title="Privacy controls stay inspectable."
-        description="Connection health, private contacts, passive sync and export controls are exposed as operational evidence instead of hidden account magic."
+        eyebrow="Settings"
+        title="Privacy and connection."
+        description="Inspect connection health, private contacts, passive sync and export controls in one place."
         accent="blue"
-        stats={[
-          { label: 'whatsapp', value: isWhatsAppConnected ? 'linked' : 'offline', tone: isWhatsAppConnected ? 'green' : 'amber' },
-          { label: 'gemini', value: health?.services.gemini === 'configured' ? 'active' : 'inactive', tone: health?.services.gemini === 'configured' ? 'violet' : 'amber' },
-          { label: 'ignored', value: blockedSenders.length, tone: 'blue' },
-        ]}
         action={(
           <button
             onClick={() => { fetchHealth(); fetchWhatsAppStatus(); }}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-colors"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-surface-soft)] hover:text-[var(--text-primary)] transition-colors"
           >
             <RefreshCw className={clsx('w-3.5 h-3.5', loading && 'animate-spin')} />
-            Refresh
+            <span className="hidden sm:inline">Refresh</span>
           </button>
         )}
       />
 
       {/* Connection Status */}
       <section className="mb-8">
-        <div className="flex items-center justify-between mb-3">
+        <div className="mb-3">
           <h2 className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wide">Status</h2>
-          <button 
-            onClick={() => { fetchHealth(); fetchWhatsAppStatus(); }}
-            className="p-1 rounded hover:bg-[var(--bg-hover)]"
-          >
-            <RefreshCw className={clsx('w-3.5 h-3.5 text-[var(--text-muted)]', loading && 'animate-spin')} />
-          </button>
         </div>
-        
+
         <div className="text-sm space-y-1">
           <div className="flex items-center gap-2">
             <span className={clsx(
@@ -332,8 +321,8 @@ export default function Settings() {
         <div className="flex items-center gap-2 py-2 px-3 bg-[var(--bg-surface-soft)] rounded-lg">
           <Zap className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
           <div>
-            <p className="text-sm text-[var(--text-primary)]">AI always enabled</p>
-            <p className="text-xs text-[var(--text-muted)]">Gemini AI classifies every message automatically</p>
+            <p className="text-sm text-[var(--text-primary)]">Automatic classification enabled</p>
+            <p className="text-xs text-[var(--text-muted)]">Messages are classified automatically; Gemini enhancement depends on service availability.</p>
           </div>
         </div>
       </section>
@@ -368,7 +357,7 @@ export default function Settings() {
                 <button
                   onClick={() => removeBlockedSender(s.jid)}
                   disabled={privacyLoading}
-                  className="p-0.5 rounded hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-red-500 transition-colors"
+                  className="p-0.5 rounded hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-red-600 transition-colors"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -497,8 +486,8 @@ export default function Settings() {
 
       {/* Danger Zone */}
       <section>
-        <h2 className="text-xs font-medium text-red-500 uppercase tracking-wide mb-3">Danger Zone</h2>
-        
+        <h2 className="text-xs font-medium text-red-600 uppercase tracking-wide mb-3">Danger Zone</h2>
+
         {/* Sign Out */}
         <div className="flex items-center justify-between py-3">
           <div>
@@ -524,7 +513,7 @@ export default function Settings() {
           <button
             onClick={clearAllData}
             disabled={clearing}
-            className="text-sm text-red-500 hover:text-red-600 flex items-center gap-1"
+            className="text-sm text-red-600 hover:text-red-600 flex items-center gap-1"
           >
             {clearing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
             {clearing ? 'Clearing...' : 'Clear'}
@@ -534,7 +523,7 @@ export default function Settings() {
         {/* Delete Account */}
         <div className="flex items-center justify-between py-3">
           <div>
-            <p className="text-sm text-red-500">Delete Account</p>
+            <p className="text-sm text-red-600">Delete Account</p>
             <p className="text-xs text-[var(--text-muted)]">Permanently erase your account and all data</p>
           </div>
           <button

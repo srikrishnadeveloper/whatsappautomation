@@ -118,20 +118,14 @@ export default function Analytics() {
   return (
     <div className="max-w-5xl mx-auto px-4 pb-10">
       <SignalHero
-        eyebrow="attention telemetry"
-        title="The switchboard shows where attention actually went."
-        description="Volume, sender concentration, classification mix and completion rate make the cost of incoming chatter visible instead of anecdotal."
+        eyebrow="Analytics"
+        title="Message activity at a glance."
+        description="Volume, sender concentration, classification mix and completion rate across your inbox."
         accent="blue"
-        stats={[
-          { label: 'messages', value: stats?.overview.total_messages ?? '—', tone: 'blue' },
-          { label: 'last 24h', value: stats?.overview.recent_24h ?? '—', tone: 'green' },
-          { label: 'tasks', value: stats?.overview.tasks_created ?? '—', tone: 'violet' },
-          { label: 'review', value: stats?.overview.pending_review ?? '—', tone: 'amber' },
-        ]}
         action={(
-          <button onClick={load} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-colors" title="Refresh">
+          <button onClick={load} className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-surface-soft)] hover:text-[var(--text-primary)] transition-colors" title="Refresh">
             <RefreshCw className={clsx('w-3.5 h-3.5', loading && 'animate-spin')} />
-            Refresh
+            <span className="hidden sm:inline">Refresh</span>
           </button>
         )}
       />
@@ -325,7 +319,7 @@ export default function Analytics() {
                 </div>
                 {actionStats.overdue > 0 && (
                   <div className="p-2 rounded bg-red-50 dark:bg-red-900/20 col-span-2 flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 text-red-500" />
+                    <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
                     <p className="text-red-600 dark:text-red-400">{actionStats.overdue} overdue</p>
                   </div>
                 )}

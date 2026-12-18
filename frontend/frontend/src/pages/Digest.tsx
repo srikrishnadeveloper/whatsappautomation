@@ -83,47 +83,30 @@ export default function Digest() {
   return (
     <div className="max-w-4xl">
       <SignalHero
-        eyebrow="daily closeout"
-        title="A daily brief, not another inbox."
-        description="The digest compresses a day of passive message intake into the few senders, deadlines and completed actions that deserve attention."
+        eyebrow="Daily digest"
+        title="A concise summary of what changed."
+        description="Review the senders, deadlines and completed actions that mattered today."
         accent="amber"
-        stats={[
-          { label: 'messages', value: data?.stats.totalMessages ?? '—', tone: 'blue' },
-          { label: 'contacts', value: data?.stats.totalSenders ?? '—', tone: 'green' },
-          { label: 'created', value: data?.stats.tasksCreated ?? '—', tone: 'violet' },
-          { label: 'completed', value: data?.stats.tasksCompleted ?? '—', tone: 'amber' },
-        ]}
         action={(
           <div className="flex items-center gap-2">
-            <button onClick={() => shiftDay(-1)} className="px-2.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-colors" aria-label="Previous day">&larr;</button>
+            <button onClick={() => shiftDay(-1)} className="px-2.5 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-surface-soft)] hover:text-[var(--text-primary)] transition-colors" aria-label="Previous day">&larr;</button>
             {!isToday && (
-              <button onClick={() => setDate(new Date())} className="px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-colors">Today</button>
+              <button onClick={() => setDate(new Date())} className="px-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-surface-soft)] hover:text-[var(--text-primary)] transition-colors">Today</button>
             )}
-            <button onClick={() => shiftDay(1)} disabled={isToday} className="px-2.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-colors disabled:opacity-40" aria-label="Next day">&rarr;</button>
+            <button onClick={() => shiftDay(1)} disabled={isToday} className="px-2.5 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-surface-soft)] hover:text-[var(--text-primary)] transition-colors disabled:opacity-40" aria-label="Next day">&rarr;</button>
           </div>
         )}
       />
       <p className="signal-page-date">{dateLabel}</p>
 
       {loading && <p className="text-sm text-[var(--text-muted)]">Loading…</p>}
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
 
       {!loading && !error && data && (
         <div className="space-y-6">
           <div className="notion-card p-5">
             <p className="text-[15px] leading-relaxed text-[var(--text-primary)]">{data.narrative}</p>
           </div>
-
-          {data.highlights?.length > 0 && (
-            <div>
-              <h2 className="text-sm font-medium text-[var(--text-secondary)] mb-2">Highlights</h2>
-              <div className="flex flex-wrap gap-2">
-                {data.highlights.map((h, i) => (
-                  <span key={i} className="px-3 py-1.5 text-sm rounded-full bg-[var(--bg-surface-soft)] text-[var(--text-primary)] border border-[var(--border-subtle)]">{h}</span>
-                ))}
-              </div>
-            </div>
-          )}
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="notion-card p-4"><p className="text-2xl font-semibold text-[var(--text-primary)]">{data.stats.totalMessages}</p><p className="text-xs text-[var(--text-muted)]">messages</p></div>
@@ -149,7 +132,7 @@ export default function Digest() {
                       title={`${dayDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}: ${d.messageCount} messages, ${d.tasksCompleted} tasks completed`}
                     >
                       <div
-                        className={`w-full rounded-sm transition-colors ${isSelected ? 'bg-indigo-500' : 'bg-indigo-200 dark:bg-indigo-900 group-hover:bg-indigo-300 dark:group-hover:bg-indigo-800'}`}
+                        className={`w-full rounded-sm transition-colors ${isSelected ? 'bg-[var(--accent-primary)]' : 'bg-emerald-100 group-hover:bg-emerald-200'}`}
                         style={{ height: `${heightPx}px` }}
                       />
                       <span className={`text-[10px] ${isSelected ? 'text-[var(--text-primary)] font-medium' : 'text-[var(--text-muted)]'}`}>

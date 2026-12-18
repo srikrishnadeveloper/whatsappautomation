@@ -41,7 +41,6 @@ import {
   Check,
   RotateCcw,
   Edit3,
-  Menu,
   X,
   Globe,
   Brain,
@@ -135,10 +134,10 @@ function getFileIcon(mediaType: string | null | undefined) {
 
 function getFileIconColor(mediaType: string | null | undefined) {
   switch (mediaType) {
-    case 'image':    return 'text-blue-500 bg-blue-50 dark:bg-blue-900/30'
-    case 'video':    return 'text-purple-500 bg-purple-50 dark:bg-purple-900/30'
-    case 'audio':    return 'text-green-500 bg-green-50 dark:bg-green-900/30'
-    default:         return 'text-amber-500 bg-amber-50 dark:bg-amber-900/30'
+    case 'image':    return 'text-blue-600 bg-blue-50 dark:bg-blue-900/30'
+    case 'video':    return 'text-purple-600 bg-purple-50 dark:bg-purple-900/30'
+    case 'audio':    return 'text-green-700 bg-green-50 dark:bg-green-900/30'
+    default:         return 'text-amber-800 bg-amber-50 dark:bg-amber-900/30'
   }
 }
 
@@ -455,12 +454,12 @@ function SourceList({
                   {s.content.length > 160 ? s.content.slice(0, 160) + '\u2026' : s.content}
                 </p>
                 {s.imageDescription && (
-                  <p className="text-[10px] text-blue-500 italic mt-0.5 line-clamp-1">
+                  <p className="text-[10px] text-blue-600 italic mt-0.5 line-clamp-1">
                     Image: {s.imageDescription}
                   </p>
                 )}
                 {s.documentSummary && (
-                  <p className="text-[10px] text-amber-500 italic mt-0.5 line-clamp-1">
+                  <p className="text-[10px] text-amber-800 italic mt-0.5 line-clamp-1">
                     Doc: {s.documentSummary}
                   </p>
                 )}
@@ -585,7 +584,7 @@ function AiBubble({
             </span>
           )}
           {message.retryCount && message.retryCount > 0 && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-[9px] font-medium text-amber-600 dark:text-amber-400">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-[9px] font-medium text-amber-800 dark:text-amber-400">
               <RefreshCw className="w-2.5 h-2.5" />
               Retried {message.retryCount}x
             </span>
@@ -619,7 +618,7 @@ function AiBubble({
           </div>
         )}
         {message.taskAction && message.taskAction.error && done && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg border bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-xs font-medium text-amber-600 dark:text-amber-400">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg border bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800 text-xs font-medium text-amber-800 dark:text-amber-400">
             <AlertCircle className="w-3.5 h-3.5" />
             {message.taskAction.error}
           </div>
@@ -652,7 +651,7 @@ function AiBubble({
               className="flex items-center gap-1 px-2 py-1 text-[10px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-primary)] hover:bg-[var(--bg-surface-soft)] rounded-md transition-colors"
               title="Copy response"
             >
-              {copied ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+              {copied ? <Check className="w-3 h-3 text-green-700" /> : <Copy className="w-3 h-3" />}
               {copied ? 'Copied' : 'Copy'}
             </button>
             {onRegenerate && (
@@ -1154,8 +1153,8 @@ export default function SearchPage() {
             <div className="flex items-center justify-between px-3 py-3 border-b border-[var(--border-subtle)]">
               <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">Chats</span>
               <div className="flex items-center gap-1">
-                <button onClick={newSession} className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-colors" title="New chat"><Plus className="w-3.5 h-3.5" /></button>
-                <button onClick={() => setMobileSidebarOpen(false)} className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"><X className="w-3.5 h-3.5" /></button>
+                <button onClick={newSession} aria-label="New chat" className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-colors" title="New chat"><Plus className="w-3.5 h-3.5" /></button>
+                <button onClick={() => setMobileSidebarOpen(false)} aria-label="Close chat sessions" className="p-1 rounded-md hover:bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"><X className="w-3.5 h-3.5" /></button>
               </div>
             </div>
             <div className="flex-1 overflow-y-auto py-1">
@@ -1169,6 +1168,16 @@ export default function SearchPage() {
                   <div
                     key={s.sessionId}
                     onClick={() => { switchSession(s.sessionId); setMobileSidebarOpen(false) }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Open chat ${s.title || 'New Chat'}`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        switchSession(s.sessionId)
+                        setMobileSidebarOpen(false)
+                      }
+                    }}
                     className={clsx(
                       'group flex items-start justify-between gap-1 px-3 py-2 cursor-pointer rounded-lg mx-1 transition-colors',
                       s.sessionId === currentSessionId ? 'bg-[var(--accent-light)] text-[var(--accent-primary)]' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)]'
@@ -1181,7 +1190,7 @@ export default function SearchPage() {
                         {s.messageCount > 0 && ` · ${s.messageCount} msgs`}
                       </p>
                     </div>
-                    <button onClick={(e) => deleteSession(s.sessionId, e)} className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-[var(--text-muted)] hover:text-red-500 transition-all flex-shrink-0"><Trash2 className="w-3 h-3" /></button>
+                    <button onClick={(e) => deleteSession(s.sessionId, e)} aria-label="Delete chat" className="p-0.5 rounded text-[var(--text-muted)] hover:text-red-600 transition-all flex-shrink-0"><Trash2 className="w-3 h-3" /></button>
                   </div>
                 ))
               )}
@@ -1213,6 +1222,15 @@ export default function SearchPage() {
               <div
                 key={s.sessionId}
                 onClick={() => switchSession(s.sessionId)}
+                role="button"
+                tabIndex={0}
+                aria-label={`Open chat ${s.title || 'New Chat'}`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    switchSession(s.sessionId)
+                  }
+                }}
                 className={clsx(
                   'group flex items-start justify-between gap-1 px-3 py-2 cursor-pointer rounded-lg mx-1 transition-colors',
                   s.sessionId === currentSessionId
@@ -1249,6 +1267,7 @@ export default function SearchPage() {
                 <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-all flex-shrink-0">
                   <button
                     onClick={(e) => startRename(s.sessionId, s.title, e)}
+                    aria-label="Rename chat"
                     className="p-0.5 rounded text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-colors"
                     title="Rename"
                   >
@@ -1256,7 +1275,8 @@ export default function SearchPage() {
                   </button>
                   <button
                     onClick={(e) => deleteSession(s.sessionId, e)}
-                    className="p-0.5 rounded text-[var(--text-muted)] hover:text-red-500 transition-colors"
+                    aria-label="Delete chat"
+                    className="p-0.5 rounded text-[var(--text-muted)] hover:text-red-600 transition-colors"
                     title="Delete"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -1275,10 +1295,11 @@ export default function SearchPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open chat sessions"
             className="md:hidden w-9 h-9 rounded-xl bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-colors"
             title="Chat sessions"
           >
-            <Menu className="w-[18px] h-[18px]" />
+            <MessagesSquare className="w-[18px] h-[18px]" />
           </button>
           <div className="hidden md:flex w-9 h-9 rounded-xl bg-[var(--accent-light)] items-center justify-center">
             <MessageSquare className="w-[18px] h-[18px] text-[var(--accent-primary)]" />
@@ -1334,7 +1355,7 @@ export default function SearchPage() {
                         'px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide',
                         m.tier === 'premium'
                           ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400'
-                          : 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400'
+                          : 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
                       )}>
                         {m.tier}
                       </span>
@@ -1348,7 +1369,7 @@ export default function SearchPage() {
           {messages.length > 0 && (
             <button
               onClick={clearChat}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Clear</span>
@@ -1364,15 +1385,10 @@ export default function SearchPage() {
           {empty && (
             <div className="flex flex-col pt-4 sm:pt-8">
               <SignalHero
-                eyebrow="natural-language evidence query"
-                title="Query the evidence, not your memory."
-                description="Ask across passive WhatsApp and Gmail intake, then inspect the answer as citations, task evidence and media context rather than a generic chat response."
+                eyebrow="AI Chat"
+                title="Ask questions across your message evidence."
+                description="Search WhatsApp and Gmail, then inspect citations, tasks and media context behind each answer."
                 accent="violet"
-                stats={[
-                  { label: 'sessions', value: sessions.length, tone: 'blue' },
-                  { label: 'messages', value: messages.length, tone: 'green' },
-                  { label: 'model', value: models.find(m => m.id === currentModel)?.label || 'local', tone: 'violet' },
-                ]}
               />
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 w-full max-w-2xl mt-4">
                 {STARTERS.map((s, i) => (
@@ -1411,7 +1427,7 @@ export default function SearchPage() {
             <div className="flex justify-center py-1">
               <button
                 onClick={cancelStream}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-red-500 bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-red-300 rounded-full transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:text-red-600 bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-red-300 rounded-full transition-all"
                 title="Cancel"
               >
                 <X className="w-3 h-3" />
@@ -1447,6 +1463,7 @@ export default function SearchPage() {
             />
             <button
               onClick={() => send()}
+              aria-label="Send message"
               disabled={loading || !input.trim() || input.length > 2000}
               className={clsx(
                 'flex-shrink-0 w-10 h-10 rounded-xl flex items-center justify-center transition-all',
@@ -1465,7 +1482,7 @@ export default function SearchPage() {
             {input.length > 100 && (
               <p className={clsx(
                 'text-[10px] tabular-nums transition-colors',
-                input.length > 1800 ? 'text-red-500' : input.length > 1500 ? 'text-amber-500' : 'text-[var(--text-muted)]'
+                input.length > 1800 ? 'text-red-600' : input.length > 1500 ? 'text-amber-800' : 'text-[var(--text-muted)]'
               )}>
                 {input.length}/2000
               </p>

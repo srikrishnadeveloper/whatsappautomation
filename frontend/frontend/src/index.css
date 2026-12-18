@@ -8,35 +8,33 @@
    ======================================== */
 
 :root {
-  /* Signal-switchboard palette: cool pinboard surfaces, deep navy routing rail,
-     WhatsApp green as the primary route, blue/violet/amber only as signal states. */
-  --bg-primary: #EDF2F0;
-  --bg-surface: #FBFCFB;
-  --bg-surface-soft: #E3EAE6;
+  /* Message-productivity palette: warm paper surfaces, quiet green actions,
+     and enough neutral contrast for dense sender/task scanning. */
+  --bg-primary: #F4F6F2;
+  --bg-surface: #FFFFFF;
+  --bg-surface-soft: #EDF3EE;
 
-  --text-primary: #10202A;
-  --text-secondary: #44565F;
-  --text-muted: #71838A;
+  --text-primary: #17231D;
+  --text-secondary: #44544B;
+  --text-muted: #62716A;
 
-  --border-subtle: #CFDCD6;
-  --border-medium: #B9C9C2;
+  --border-subtle: #D9E2DB;
+  --border-medium: #C2D0C6;
+  --border-light: #E4EDE7;
 
-  --accent-primary: #0B8F6C;
-  --accent-hover: #087456;
+  --accent-primary: #087456;
+  --accent-hover: #065F47;
   --accent-light: #DDF4EB;
   --signal-blue: #355FCE;
   --signal-violet: #7352C7;
-  --signal-amber: #C97706;
-  --signal-dark: #0E1C2A;
-  --signal-dark-2: #17293B;
-  --signal-mint: #65DDA3;
+  --signal-amber: #965500;
 
   /* Legacy aliases — older components reference these names */
-  --bg-secondary: #FBFCFB;
-  --bg-tertiary: #E3EAE6;
-  --bg-hover: rgba(16, 32, 42, 0.055);
-  --bg-active: rgba(11, 143, 108, 0.12);
-  --border: #CFDCD6;
+  --bg-secondary: #FFFFFF;
+  --bg-tertiary: #EDF3EE;
+  --bg-hover: rgba(23, 35, 29, 0.055);
+  --bg-active: rgba(8, 116, 86, 0.12);
+  --border: #D9E2DB;
   --border-strong: #AFC2BA;
   --divider: #CFDCD6;
   --transition-fast: 150ms ease;
@@ -44,28 +42,6 @@
   /* Transitions */
   --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.dark {
-  --bg-primary: #111827; /* Gray 900 */
-  --bg-surface: #1F2937; /* Gray 800 */
-  --bg-surface-soft: #374151; /* Gray 700 */
-  
-  --text-primary: #F9FAFB; /* Gray 50 */
-  --text-secondary: #D1D5DB; /* Gray 300 */
-  --text-muted: #9CA3AF; /* Gray 400 */
-  
-  --border-subtle: #374151; /* Gray 700 */
-  --border-medium: #4B5563; /* Gray 600 */
-
-  /* Legacy aliases */
-  --bg-secondary: #1F2937;
-  --bg-tertiary: #374151;
-  --bg-hover: rgba(255, 255, 255, 0.06);
-  --bg-active: rgba(255, 255, 255, 0.1);
-  --border: #374151;
-  --border-strong: #4B5563;
-  --divider: #374151;
 }
 
 html, body {
@@ -94,16 +70,11 @@ body {
   min-height: 100vh;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-family: 'Zain', sans-serif;
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  
-  /* Pinboard texture: the product is a routing board for messages, not a generic SaaS canvas. */
-  background-image:
-    radial-gradient(rgba(14, 28, 42, 0.075) 0.8px, transparent 0.8px),
-    linear-gradient(90deg, rgba(14, 28, 42, 0.025) 1px, transparent 1px);
-  background-size: 24px 24px, 96px 96px;
-  background-attachment: fixed;
+
+  background-image: none;
 }
 
 /* Selection Color */
@@ -145,10 +116,6 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.5);
 }
 
-.dark .glass-panel {
-  background: rgba(31, 41, 55, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
 
 /* Soft Card */
 .soft-card {
@@ -199,6 +166,34 @@ body {
   border-color: var(--border-medium);
 }
 
+
+@media (pointer: coarse) {
+  .notion-btn,
+  .btn-primary,
+  .btn-secondary,
+  main button[class*="py-"],
+  main a[class*="py-"],
+  main input:not([type="checkbox"]),
+  main select {
+    min-height: 40px;
+    min-width: 40px;
+    align-items: center;
+  }
+
+  main button[aria-label] {
+    position: relative;
+    display: inline-flex;
+    justify-content: center;
+  }
+
+  main button[aria-label]::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+  }
+
+}
+
 /* Inputs */
 .input-field {
   width: 100%;
@@ -229,11 +224,6 @@ h1, h2, h3, h4, h5, h6 {
 
 
 
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
 
 /* Focus States */
 *:focus-visible {
@@ -243,7 +233,7 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Selection */
 ::selection {
-  background: rgba(46, 170, 220, 0.3);
+  background: rgba(8, 116, 86, 0.22);
 }
 
 /* Notion-style Components */
@@ -268,12 +258,14 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .notion-btn-filled {
-  background: var(--text-primary);
-  color: var(--bg-primary);
+  background: var(--accent-primary);
+  color: #FFFFFF;
+  border-color: var(--accent-primary);
 }
 
 .notion-btn-filled:hover {
-  opacity: 0.85;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .notion-input {
@@ -298,16 +290,34 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .notion-checkbox {
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 3px;
+  width: 40px;
+  height: 40px;
+  margin-left: -12px;
+  margin-right: 0 !important;
+  border: none;
+  border-radius: 8px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  position: relative;
   transition: all var(--transition-fast);
+}
+
+.notion-checkbox::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--bg-surface);
+  transition: all var(--transition-fast);
+}
+
+.notion-checkbox svg {
+  position: relative;
+  z-index: 1;
 }
 
 .notion-checkbox:hover {
@@ -407,24 +417,22 @@ h1, h2, h3, h4, h5, h6 {
 .bg-hover { background: var(--bg-hover); }
 
 /* ========================================
-   Mindline signal-switchboard system
+   Mindline message-workspace system
    ======================================== */
 
 .switchboard-sidebar {
-  --bg-surface: #101D2D;
-  --bg-surface-soft: #182A3C;
-  --bg-hover: rgba(255, 255, 255, 0.065);
-  --bg-active: rgba(101, 221, 163, 0.16);
-  --text-primary: #F2F8F5;
-  --text-secondary: #B7C8C7;
-  --text-muted: #748A94;
-  --border-subtle: #24384B;
-  --border-medium: #355066;
-  --accent-primary: #65DDA3;
-  --accent-light: rgba(101, 221, 163, 0.15);
-  background:
-    linear-gradient(180deg, rgba(101, 221, 163, 0.035), transparent 26%),
-    #101D2D;
+  --bg-surface: #F8FAF7;
+  --bg-surface-soft: #EEF4EF;
+  --bg-hover: rgba(23, 35, 29, 0.055);
+  --bg-active: rgba(8, 116, 86, 0.11);
+  --text-primary: #17231D;
+  --text-secondary: #48584F;
+  --text-muted: #77847D;
+  --border-subtle: #DCE5DE;
+  --border-medium: #C7D4CB;
+  --accent-primary: #087456;
+  --accent-light: rgba(8, 116, 86, 0.11);
+  background: #F8FAF7;
   color: var(--text-primary);
 }
 
@@ -436,51 +444,47 @@ h1, h2, h3, h4, h5, h6 {
   border: 1px solid transparent;
 }
 
-.switchboard-sidebar nav a[class*="bg-"] {
-  border-color: rgba(101, 221, 163, 0.22);
-  box-shadow: inset 3px 0 0 var(--accent-primary);
+.switchboard-sidebar nav a[class*="bg-[var(--accent-light)]"] {
+  border-color: rgba(8, 116, 86, 0.16);
+  box-shadow: inset 2px 0 0 var(--accent-primary);
 }
 
 .signal-main {
   isolation: isolate;
 }
 
+/* Compact page header. The class name is kept so existing pages do not need
+   structural rewrites, but the visual output is no longer a dark hero. */
 .signal-hero {
   position: relative;
-  overflow: hidden;
-  border-radius: 24px;
-  border: 1px solid rgba(101, 221, 163, 0.22);
-  background:
-    radial-gradient(rgba(101, 221, 163, 0.15) 1px, transparent 1px),
-    linear-gradient(135deg, #0E1C2A 0%, #13283A 62%, #10202A 100%);
-  background-size: 22px 22px, auto;
-  color: #F2F8F5;
-  box-shadow: 0 18px 46px rgba(14, 28, 42, 0.2);
-  margin-bottom: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(23, 35, 29, 0.035);
+  margin-bottom: 16px;
 }
 
 .signal-hero::after {
   content: '';
   position: absolute;
-  inset: auto 0 0 0;
-  height: 3px;
-  background: var(--hero-accent, #65DDA3);
+  inset: 18px auto 18px 0;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--hero-accent, #087456);
   opacity: 0.9;
 }
 
-.signal-accent-green { --hero-accent: #65DDA3; }
-.signal-accent-blue { --hero-accent: #6D8EFF; }
-.signal-accent-violet { --hero-accent: #AA8DFF; }
-.signal-accent-amber { --hero-accent: #F0B34E; }
+.signal-accent-green { --hero-accent: #087456; }
+.signal-accent-blue { --hero-accent: #355FCE; }
+.signal-accent-violet { --hero-accent: #7352C7; }
+.signal-accent-amber { --hero-accent: #C97706; }
 
 .signal-hero-grid {
   position: relative;
   z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 18px;
-  align-items: stretch;
-  padding: 16px 18px 14px;
+  display: block;
+  padding: 15px 18px 14px 20px;
 }
 
 .signal-hero-copy {
@@ -490,46 +494,51 @@ h1, h2, h3, h4, h5, h6 {
 .signal-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  color: rgba(210, 231, 224, 0.78);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.055em;
   text-transform: uppercase;
 }
 
 .signal-eyebrow-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
-  background: var(--hero-accent, #65DDA3);
-  box-shadow: 0 0 0 4px rgba(101, 221, 163, 0.11), 0 0 16px rgba(101, 221, 163, 0.65);
+  background: var(--hero-accent, #087456);
 }
 
 .signal-hero-title-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 6px;
+  margin-top: 5px;
 }
 
 .signal-hero h1 {
   margin: 0;
-  color: #F7FBF9;
-  font-size: clamp(22px, 2.4vw, 28px);
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 0.98;
+  color: var(--text-primary);
+  font-size: clamp(22px, 2.1vw, 27px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.16;
 }
 
 .signal-hero p {
-  margin: 6px 0 0;
-  max-width: 700px;
-  color: rgba(220, 234, 229, 0.78);
-  font-size: 12.5px;
-  line-height: 1.35;
+  margin: 5px 0 0;
+  max-width: 720px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+
+.signal-hero-footer {
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .signal-hero-action {
@@ -539,156 +548,44 @@ h1, h2, h3, h4, h5, h6 {
   gap: 8px;
 }
 
-.signal-hero-action button,
-.signal-hero-action a {
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
-}
-
 .signal-hero-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
   margin-top: 10px;
 }
 
 .signal-stat {
-  min-width: 78px;
-  padding: 6px 8px;
-  border-radius: 13px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.055);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-soft);
 }
 
 .signal-stat strong {
-  display: block;
-  color: #FFFFFF;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 14px;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
   line-height: 1.1;
 }
 
 .signal-stat span {
-  display: block;
-  margin-top: 3px;
-  color: rgba(214, 231, 225, 0.66);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
-.signal-stat-green strong { color: #65DDA3; }
-.signal-stat-blue strong { color: #8CA4FF; }
-.signal-stat-violet strong { color: #BBA4FF; }
-.signal-stat-amber strong { color: #F0B34E; }
+.signal-stat-green strong { color: #087456; }
+.signal-stat-blue strong { color: #355FCE; }
+.signal-stat-violet strong { color: #7352C7; }
+.signal-stat-amber strong { color: #965500; }
 
-.signal-flow {
-  position: relative;
-  min-height: 132px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    rgba(6, 15, 24, 0.34);
-  background-size: 22px 22px;
-  overflow: hidden;
-}
-
-.signal-flow-label {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  color: rgba(218, 235, 228, 0.52);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.signal-flow-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.signal-flow-svg path {
-  fill: none;
-  stroke: var(--hero-accent, #65DDA3);
-  stroke-width: 2;
-  stroke-dasharray: 5 7;
-  opacity: 0.82;
-  animation: signal-route 2.8s linear infinite;
-}
-
-.signal-source,
-.signal-core,
-.signal-output {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 999px;
-  font-family: 'JetBrains Mono', monospace;
-  font-weight: 800;
-}
-
-.signal-source {
-  left: 18px;
-  width: 42px;
-  height: 42px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.075);
-  color: rgba(242, 248, 245, 0.86);
-  font-size: 10px;
-}
-
-.signal-source-wa { top: 18px; }
-.signal-source-mail { bottom: 18px; color: #FFB3A7; }
-
-.signal-core {
-  left: 135px;
-  top: 38px;
-  width: 66px;
-  height: 58px;
-  flex-direction: column;
-  border: 1px solid rgba(101, 221, 163, 0.42);
-  background: rgba(101, 221, 163, 0.13);
-  color: #8FF0BE;
-  box-shadow: 0 0 28px rgba(101, 221, 163, 0.18);
-}
-
-.signal-core span,
-.signal-output span {
-  font-size: 13px;
-  line-height: 1;
-}
-
-.signal-core small,
-.signal-output small {
-  margin-top: 4px;
-  color: rgba(226, 241, 235, 0.58);
-  font-size: 8px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.signal-output {
-  right: 18px;
-  top: 38px;
-  width: 58px;
-  height: 58px;
-  flex-direction: column;
-  background: var(--hero-accent, #65DDA3);
-  color: #0E1C2A;
-  box-shadow: 0 8px 26px rgba(101, 221, 163, 0.22);
-}
-
-.signal-output small {
-  color: rgba(14, 28, 42, 0.66);
-}
 
 .notion-card {
   background: var(--bg-surface);
@@ -700,25 +597,25 @@ h1, h2, h3, h4, h5, h6 {
 
 .chat-command-header,
 .chat-sessions-panel {
-  --bg-surface: #16283A;
-  --bg-surface-soft: #1D3245;
-  --bg-primary: #101D2D;
-  --bg-hover: rgba(255, 255, 255, 0.07);
-  --text-primary: #F2F8F5;
-  --text-secondary: #B7C8C7;
-  --text-muted: #748A94;
-  --border-subtle: #294055;
-  --accent-primary: #AA8DFF;
-  --accent-light: rgba(170, 141, 255, 0.14);
+  --bg-surface: #FFFFFF;
+  --bg-surface-soft: #F0F4F1;
+  --bg-primary: #F7F9F6;
+  --bg-hover: rgba(23, 35, 29, 0.055);
+  --text-primary: #17231D;
+  --text-secondary: #48584F;
+  --text-muted: #77847D;
+  --border-subtle: #DCE5DE;
+  --accent-primary: #087456;
+  --accent-light: rgba(8, 116, 86, 0.11);
 }
 
 .chat-command-header {
-  background: #0E1C2A;
+  background: var(--bg-surface);
   color: var(--text-primary);
 }
 
 .chat-sessions-panel {
-  background: #101D2D;
+  background: var(--bg-surface);
   color: var(--text-primary);
 }
 
@@ -730,65 +627,95 @@ h1, h2, h3, h4, h5, h6 {
   letter-spacing: 0.04em;
 }
 
-@keyframes signal-route {
-  to { stroke-dashoffset: -24; }
-}
-
-@media (max-width: 900px) {
-  .signal-hero-grid {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .signal-flow {
-    min-height: 104px;
-  }
-}
 
 @media (max-width: 620px) {
   .signal-hero {
-    border-radius: 20px;
+    border-radius: 16px;
+    margin-bottom: 12px;
   }
   .signal-hero-grid {
-    padding: 14px;
+    padding: 13px 14px 12px 17px;
   }
   .signal-hero h1 {
-    font-size: clamp(22px, 7vw, 28px);
-    line-height: 1;
+    font-size: 22px;
+    line-height: 1.18;
   }
   .signal-hero p {
-    font-size: 12.5px;
-    line-height: 1.4;
+    font-size: 13px;
+    line-height: 1.42;
   }
   .signal-hero-title-row {
-    flex-direction: column;
+    align-items: flex-start;
   }
   .signal-hero-action {
     align-self: flex-start;
   }
-  .signal-flow {
-    display: none;
+  .signal-hero-title-row:has(.signal-hero-cta) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .signal-hero-title-row:has(.signal-hero-cta) .signal-hero-action,
+  .signal-hero-cta,
+  .signal-hero-cta a {
+    width: 100%;
+  }
+  .signal-hero-cta a {
+    justify-content: center;
   }
   .signal-hero-stats {
-    flex-wrap: nowrap;
-    gap: 6px;
-    margin-top: 12px;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-  }
-  .signal-hero-stats::-webkit-scrollbar {
     display: none;
   }
   .signal-stat {
     flex: 0 0 auto;
-    min-width: 76px;
-    padding: 7px 8px;
+    padding: 5px 8px;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 700px) {
+  .inbox-page > * + * {
+    margin-top: 10px !important;
+  }
+
+  .inbox-page .signal-hero {
+    margin-bottom: 0;
+  }
+
+  .inbox-page .signal-hero-grid {
+    padding: 12px 16px;
+  }
+
+  .inbox-page .signal-hero h1 {
+    font-size: 22px;
+    line-height: 1.14;
+  }
+
+  .inbox-page .signal-hero p {
+    margin-top: 3px;
+    font-size: 12.5px;
+  }
+
+  .inbox-page .signal-hero-stats {
+    display: none;
+  }
+
+  .inbox-page .gmail-status-bar {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .inbox-page input[placeholder*="Search messages"] {
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .signal-flow-svg path {
-    animation: none;
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -818,52 +745,3 @@ h1, h2, h3, h4, h5, h6 {
 .animate-spin {
   animation: spin 1s linear infinite;
 }
-
-.zain-extralight {
-  font-family: 'Zain', sans-serif;
-  font-weight: 200;
-  font-style: normal;
-}
-
-.zain-light {
-  font-family: 'Zain', sans-serif;
-  font-weight: 300;
-  font-style: normal;
-}
-
-.zain-regular {
-  font-family: 'Zain', sans-serif;
-  font-weight: 400;
-  font-style: normal;
-}
-
-.zain-bold {
-  font-family: 'Zain', sans-serif;
-  font-weight: 700;
-  font-style: normal;
-}
-
-.zain-extrabold {
-  font-family: 'Zain', sans-serif;
-  font-weight: 800;
-  font-style: normal;
-}
-
-.zain-black {
-  font-family: 'Zain', sans-serif;
-  font-weight: 900;
-  font-style: normal;
-}
-
-.zain-light-italic {
-  font-family: 'Zain', sans-serif;
-  font-weight: 300;
-  font-style: italic;
-}
-
-.zain-regular-italic {
-  font-family: 'Zain', sans-serif;
-  font-weight: 400;
-  font-style: italic;
-}
-
