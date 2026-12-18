@@ -31,7 +31,7 @@ export function getDemoGmailMessages() {
       from_email: 'priya@productstudio.example',
       from_name: 'Priya Raman',
       subject: 'Release freeze moved to 7 PM',
-      snippet: 'Please finish the payment-retry patch and post the signed build link before 6 PM.',
+      snippet: 'QA accepts one more candidate tonight — finish the payment-retry patch and post the signed build link before 6 PM.',
       body_text: 'Please finish the payment-retry patch and post the signed build link before 6 PM. QA will only accept one more candidate tonight.',
       labels: ['INBOX', 'IMPORTANT'],
       gmail_timestamp: daysAgo(0, 9, 20),
