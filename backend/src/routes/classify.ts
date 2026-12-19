@@ -32,6 +32,17 @@ const URGENCY_KEYWORDS = ['urgent', 'asap', 'immediately', 'emergency', 'critica
 
 const ACTION_VERBS = ['send', 'submit', 'complete', 'finish', 'review', 'check', 'prepare', 'create', 'update'];
 
+// Substring matching produced systematic false positives: "ok" matched inside
+// "broken" (a facilities report silently ignored at 0.9 confidence), "now"
+// inside "know" (every "I don't know" became urgent), "test" inside "latest".
+// Match keywords on word boundaries instead; multi-word phrases keep their
+// internal spaces literal.
+const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const boundaryRegex = (keyword: string): RegExp =>
+  new RegExp(`\\b${keyword.split(' ').map(escapeRegex).join('\\s+')}\\b`, 'i');
+const matchesKeyword = (lowerContent: string, keyword: string): boolean =>
+  boundaryRegex(keyword).test(lowerContent);
+
 interface ClassificationResult {
   category: 'work' | 'study' | 'personal' | 'ignore';
   priority: 'urgent' | 'high' | 'medium' | 'low';
@@ -42,7 +53,7 @@ interface ClassificationResult {
   decision: 'create' | 'ignore' | 'review';
 }
 
-function classifyMessage(content: string): ClassificationResult {
+export function classifyMessage(content: string): ClassificationResult {
   const lowerContent = content.toLowerCase();
   
   const workMatches: string[] = [];
@@ -52,11 +63,11 @@ function classifyMessage(content: string): ClassificationResult {
   const actionMatches: string[] = [];
 
   // Check keywords
-  WORK_KEYWORDS.forEach(k => { if (lowerContent.includes(k)) workMatches.push(k); });
-  STUDY_KEYWORDS.forEach(k => { if (lowerContent.includes(k)) studyMatches.push(k); });
-  IGNORE_KEYWORDS.forEach(k => { if (lowerContent.includes(k)) ignoreMatches.push(k); });
-  URGENCY_KEYWORDS.forEach(k => { if (lowerContent.includes(k)) urgencyMatches.push(k); });
-  ACTION_VERBS.forEach(k => { if (lowerContent.includes(k)) actionMatches.push(k); });
+  WORK_KEYWORDS.forEach(k => { if (matchesKeyword(lowerContent, k)) workMatches.push(k); });
+  STUDY_KEYWORDS.forEach(k => { if (matchesKeyword(lowerContent, k)) studyMatches.push(k); });
+  IGNORE_KEYWORDS.forEach(k => { if (matchesKeyword(lowerContent, k)) ignoreMatches.push(k); });
+  URGENCY_KEYWORDS.forEach(k => { if (matchesKeyword(lowerContent, k)) urgencyMatches.push(k); });
+  ACTION_VERBS.forEach(k => { if (matchesKeyword(lowerContent, k)) actionMatches.push(k); });
 
   // Check for deadline patterns
   const deadlinePatterns = /tomorrow|today|by\s+\w+day|deadline|due|next week|end of/i;
