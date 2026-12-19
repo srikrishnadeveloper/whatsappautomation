@@ -60,8 +60,14 @@ class SupabaseMessageStore {
     userId?: string;
     jwt?: string;
   }): Promise<{ data: StoredMessage[]; total: number }> {
-    const limit = filters?.limit || 50;
-    const offset = filters?.offset || 0;
+    // User-controlled pagination must be clamped before it reaches the
+    // database: NaN degrades to the default, negatives are meaningless, and
+    // an unbounded limit is a whole-table read per request — an amplification
+    // vector on an authenticated endpoint.
+    const rawLimit = Number(filters?.limit);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 500) : 50;
+    const rawOffset = Number(filters?.offset);
+    const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0;
 
     // Build count query
     let countQuery = this.getDb(filters?.jwt).from('messages').select('*', { count: 'exact', head: true });
