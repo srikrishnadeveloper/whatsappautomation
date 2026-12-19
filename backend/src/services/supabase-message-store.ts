@@ -73,7 +73,11 @@ class SupabaseMessageStore {
       // Search individual keywords across content and sender (most relevant fields).
       // Limit to 3 keywords to keep query parsing manageable for PostgREST.
       // The in-memory searchByKeywords() later handles full multi-field ranking.
-      const searchTerms = filters.search.toLowerCase().split(/\s+/).filter((t: string) => t.length >= 2).slice(0, 3);
+      // PostgREST filter injection hardening: the `or` clause is a structural
+      // mini-language — commas, parentheses, dots and percent signs in the raw
+      // search input can break out of the intended ilike clauses. Strip them
+      // exactly as gmail-service does for the same class.
+      const searchTerms = filters.search.toLowerCase().split(/\s+/).map((t: string) => t.replace(/[%,.*()]/g, '')).filter((t: string) => t.length >= 2).slice(0, 3);
       if (searchTerms.length > 0) {
         const orClauses = searchTerms.flatMap(term => [
           `content.ilike.%${term}%`,
@@ -97,7 +101,7 @@ class SupabaseMessageStore {
     if (filters?.decision) query = query.eq('decision', filters.decision);
     if (filters?.priority) query = query.eq('priority', filters.priority);
     if (filters?.search) {
-      const searchTerms = filters.search.toLowerCase().split(/\s+/).filter((t: string) => t.length >= 2).slice(0, 3);
+      const searchTerms = filters.search.toLowerCase().split(/\s+/).map((t: string) => t.replace(/[%,.*()]/g, '')).filter((t: string) => t.length >= 2).slice(0, 3);
       if (searchTerms.length > 0) {
         const orClauses = searchTerms.flatMap(term => [
           `content.ilike.%${term}%`,
