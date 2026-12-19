@@ -5,6 +5,7 @@
  */
 
 import { getSupabaseClient, createAuthenticatedClient } from '../config/supabase';
+import { clampPagination } from '../utils/pagination';
 import { classifyWithAI, classifyWithRules } from './ai-classifier';
 import log from './activity-log';
 import { SupabaseClient } from '@supabase/supabase-js';
@@ -536,8 +537,9 @@ export async function getGmailMessages(
   userToken?: string
 ): Promise<{ data: any[]; total: number }> {
   const db = getDbClient(userToken);
-  const limit = Math.min(options.limit || 50, 100);
-  const offset = options.offset || 0;
+  // clampPagination also closes the negative-limit hole Math.min alone left:
+  // Math.min(-5, 100) is -5, an inverted PostgREST range.
+  const { limit, offset } = clampPagination(options.limit, options.offset, 50, 100);
 
   let query = db
     .from('gmail_messages')

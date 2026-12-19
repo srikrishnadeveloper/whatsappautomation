@@ -5,6 +5,7 @@
  */
 
 import { getSupabaseClient, createAuthenticatedClient } from '../config/supabase';
+import { clampPagination } from '../utils/pagination';
 import { localTodayString } from './local-date';
 import log from './activity-log';
 import { EventEmitter } from 'events';
@@ -194,8 +195,7 @@ class SupabaseActionItemsService extends EventEmitter {
     userId?: string;
     jwt?: string;
   }): Promise<{ data: ActionItem[]; total: number }> {
-    const limit = filters?.limit || 50;
-    const offset = filters?.offset || 0;
+    const { limit, offset } = clampPagination(filters?.limit, filters?.offset);
 
     // Count query
     let countQuery = this.getDb(filters?.jwt).from('action_items').select('*', { count: 'exact', head: true });
