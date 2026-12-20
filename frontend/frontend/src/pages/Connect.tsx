@@ -73,6 +73,7 @@ function QrScanBanner({ onDismiss }: { onDismiss: () => void }) {
           </div>
           <button
             onClick={onDismiss}
+            aria-label="Dismiss WhatsApp connection notice"
             className="p-1 rounded-md hover:bg-[var(--bg-surface-soft)] transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
