@@ -37,6 +37,7 @@ export default function Landing() {
         </Link>
       </nav>
 
+      <main>
       {/* Hero */}
       <section className="max-w-5xl mx-auto px-5 pt-10 pb-12">
         <SignalHero
@@ -96,7 +97,8 @@ export default function Landing() {
       </section>
 
       {/* Capabilities */}
-      <section className="max-w-3xl mx-auto px-5 pb-16">
+      <section className="max-w-3xl mx-auto px-5 pb-16" aria-labelledby="capabilities-heading">
+        <h2 id="capabilities-heading" className="sr-only">Capabilities</h2>
         <div className="rounded-2xl border border-[var(--border-light)] bg-[var(--bg-secondary)] overflow-hidden">
           {[
             {
@@ -180,6 +182,7 @@ export default function Landing() {
           Mindline — WhatsApp &amp; Gmail AI assistant
         </p>
       </section>
+      </main>
     </div>
   );
 }

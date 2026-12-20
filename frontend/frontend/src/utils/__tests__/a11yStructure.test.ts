@@ -35,4 +35,14 @@ describe('accessibility structural pins', () => {
     const main = read('src/main.tsx');
     expect(main).toMatch(/ErrorBoundary/);
   });
+
+  it('public landing page has a main landmark — axe-proven absent in production', () => {
+    const src = read('src/pages/Landing.tsx');
+    expect(src).toContain('<main>');
+  });
+
+  it('landing heading order never skips levels — capabilities cards need a section heading', () => {
+    const src = read('src/pages/Landing.tsx');
+    expect(src).toContain('id="capabilities-heading"');
+  });
 });
