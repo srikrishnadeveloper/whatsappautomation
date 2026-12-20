@@ -100,7 +100,7 @@ export default function Digest() {
       <p className="signal-page-date">{dateLabel}</p>
 
       {loading && <p className="text-sm text-[var(--text-muted)]">Loading…</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       {!loading && !error && data && (
         <div className="space-y-6">
