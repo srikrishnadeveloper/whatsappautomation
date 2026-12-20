@@ -711,8 +711,8 @@ export default function ActionItems() {
             </div>
             <div className="p-4 space-y-4 overflow-y-auto">
               <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">Title</label>
-                <input
+                <label htmlFor="f-editForm-title" className="block text-xs text-[var(--text-muted)] mb-1">Title</label>
+                <input id="f-editForm-title"
                   type="text"
                   value={editForm.title}
                   onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
@@ -721,8 +721,8 @@ export default function ActionItems() {
                 />
               </div>
               <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">Description</label>
-                <textarea
+                <label htmlFor="f-editForm-description" className="block text-xs text-[var(--text-muted)] mb-1">Description</label>
+                <textarea id="f-editForm-description"
                   value={editForm.description}
                   onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
                   className="notion-input w-full resize-none"
@@ -731,8 +731,8 @@ export default function ActionItems() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">Priority</label>
-                  <select
+                  <label htmlFor="f-editForm-priority" className="block text-xs text-[var(--text-muted)] mb-1">Priority</label>
+                  <select id="f-editForm-priority"
                     value={editForm.priority}
                     onChange={(e) => setEditForm({ ...editForm, priority: e.target.value as any })}
                     className="notion-input w-full"
@@ -744,8 +744,8 @@ export default function ActionItems() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">Category</label>
-                  <select
+                  <label htmlFor="f-editForm-category" className="block text-xs text-[var(--text-muted)] mb-1">Category</label>
+                  <select id="f-editForm-category"
                     value={editForm.category}
                     onChange={(e) => setEditForm({ ...editForm, category: e.target.value as any })}
                     className="notion-input w-full"
@@ -759,8 +759,8 @@ export default function ActionItems() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">Due Date</label>
-                  <input
+                  <label htmlFor="f-editForm-dueDate" className="block text-xs text-[var(--text-muted)] mb-1">Due Date</label>
+                  <input id="f-editForm-dueDate"
                     type="date"
                     value={editForm.dueDate}
                     onChange={(e) => setEditForm({ ...editForm, dueDate: e.target.value })}
@@ -768,8 +768,8 @@ export default function ActionItems() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">Repeats</label>
-                  <select
+                  <label htmlFor="f-editForm-recurrence" className="block text-xs text-[var(--text-muted)] mb-1">Repeats</label>
+                  <select id="f-editForm-recurrence"
                     value={editForm.recurrence}
                     onChange={(e) => setEditForm({ ...editForm, recurrence: e.target.value as any })}
                     className="notion-input w-full"
@@ -781,8 +781,8 @@ export default function ActionItems() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">Tags</label>
-                <input
+                <label htmlFor="f-editForm-tags" className="block text-xs text-[var(--text-muted)] mb-1">Tags</label>
+                <input id="f-editForm-tags"
                   type="text"
                   placeholder="Comma-separated"
                   value={editForm.tags}
@@ -818,8 +818,8 @@ export default function ActionItems() {
             </div>
             <div className="p-4 space-y-4 overflow-y-auto">
               <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">Title</label>
-                <input
+                <label htmlFor="f-newItem-title" className="block text-xs text-[var(--text-muted)] mb-1">Title</label>
+                <input id="f-newItem-title"
                   type="text"
                   placeholder="What needs to be done?"
                   value={newItem.title}
@@ -829,8 +829,8 @@ export default function ActionItems() {
                 />
               </div>
               <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">Description</label>
-                <textarea
+                <label htmlFor="f-newItem-description" className="block text-xs text-[var(--text-muted)] mb-1">Description</label>
+                <textarea id="f-newItem-description"
                   placeholder="Add more details..."
                   value={newItem.description}
                   onChange={(e) => setNewItem({ ...newItem, description: e.target.value })}
@@ -840,8 +840,8 @@ export default function ActionItems() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">Priority</label>
-                  <select
+                  <label htmlFor="f-newItem-priority" className="block text-xs text-[var(--text-muted)] mb-1">Priority</label>
+                  <select id="f-newItem-priority"
                     value={newItem.priority}
                     onChange={(e) => setNewItem({ ...newItem, priority: e.target.value as any })}
                     className="notion-input w-full"
@@ -853,8 +853,8 @@ export default function ActionItems() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">Category</label>
-                  <select
+                  <label htmlFor="f-newItem-category" className="block text-xs text-[var(--text-muted)] mb-1">Category</label>
+                  <select id="f-newItem-category"
                     value={newItem.category}
                     onChange={(e) => setNewItem({ ...newItem, category: e.target.value as any })}
                     className="notion-input w-full"
@@ -868,8 +868,8 @@ export default function ActionItems() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">Due Date</label>
-                  <input
+                  <label htmlFor="f-newItem-dueDate" className="block text-xs text-[var(--text-muted)] mb-1">Due Date</label>
+                  <input id="f-newItem-dueDate"
                     type="date"
                     value={newItem.dueDate}
                     onChange={(e) => setNewItem({ ...newItem, dueDate: e.target.value })}
@@ -877,8 +877,8 @@ export default function ActionItems() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[var(--text-muted)] mb-1">Repeats</label>
-                  <select
+                  <label htmlFor="f-newItem-recurrence" className="block text-xs text-[var(--text-muted)] mb-1">Repeats</label>
+                  <select id="f-newItem-recurrence"
                     value={newItem.recurrence}
                     onChange={(e) => setNewItem({ ...newItem, recurrence: e.target.value as any })}
                     className="notion-input w-full"
@@ -890,8 +890,8 @@ export default function ActionItems() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs text-[var(--text-muted)] mb-1">Tags</label>
-                <input
+                <label htmlFor="f-newItem-tags" className="block text-xs text-[var(--text-muted)] mb-1">Tags</label>
+                <input id="f-newItem-tags"
                   type="text"
                   placeholder="Comma-separated, e.g. college, urgent, amma"
                   value={newItem.tags}
