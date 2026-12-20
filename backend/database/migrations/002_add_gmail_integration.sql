@@ -89,9 +89,11 @@ CREATE POLICY "Users can delete their own Gmail messages"
 -- ===========================================
 -- 3. Triggers for updated_at
 -- ===========================================
+DROP TRIGGER IF EXISTS update_gmail_tokens_updated_at ON public.gmail_tokens;
 CREATE TRIGGER update_gmail_tokens_updated_at BEFORE UPDATE ON public.gmail_tokens
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_gmail_messages_updated_at ON public.gmail_messages;
 CREATE TRIGGER update_gmail_messages_updated_at BEFORE UPDATE ON public.gmail_messages
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 

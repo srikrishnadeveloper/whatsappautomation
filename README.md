@@ -269,12 +269,23 @@ Exports omit raw message bodies. Contact names and task titles are opt-in in the
 
 ### 3️⃣ Set Up Database
 
-Run the schema in your Supabase SQL editor:
+Run the legacy baseline first, then every migration in this exact order in your Supabase SQL editor:
 
-```sql
--- Located at backend/database/schema.sql
--- Creates: messages, tasks, rules, profiles tables with indexes
+```text
+backend/database/schema.sql
+backend/database/migrations/001_add_user_auth.sql
+backend/database/migrations/002_add_gmail_integration.sql
+backend/database/migrations/002_gmail_and_session_fixes.sql
+backend/database/migrations/002_privacy_encryption.sql
+backend/database/migrations/002_chat_history_media_refs.sql
+backend/database/migrations/003_multi_session_chat.sql
+backend/database/migrations/004_user_memory.sql
+backend/database/migrations/005_action_item_recurrence.sql
+backend/database/migrations/006_action_item_spawned_from.sql
+backend/database/migrations/007_action_item_contract_alignment.sql
 ```
+
+The baseline alone is not sufficient: user ownership, action items, Gmail provenance, privacy state, chat history, and the current task-status lifecycle are all migration-defined.
 
 ### 4️⃣ Start the Application
 
