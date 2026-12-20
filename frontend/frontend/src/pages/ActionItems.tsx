@@ -1018,7 +1018,7 @@ function ActionItemRow({
       {onEdit && (
         <button
           onClick={onEdit}
-          className="hidden sm:block opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-opacity"
+          className="hidden sm:block opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-opacity"
           aria-label="Edit task"
         >
           <Pencil className="w-3.5 h-3.5" />
@@ -1027,7 +1027,7 @@ function ActionItemRow({
       <button
         onClick={onDelete}
         aria-label="Delete task"
-        className="hidden sm:block opacity-0 group-hover:opacity-100 p-1 text-[var(--text-muted)] hover:text-red-600 transition-opacity"
+        className="hidden sm:block opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 p-1 text-[var(--text-muted)] hover:text-red-600 transition-opacity"
       >
         <Trash2 className="w-3.5 h-3.5" />
       </button>
