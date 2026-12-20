@@ -51,7 +51,19 @@ else
 fi
 
 echo "4. Auth-gated endpoints reject anonymous callers (security posture)"
-check "messages require auth" "$BACKEND/api/whatsapp/messages" 401
+# Current API mounts messages at /api/messages; /api/whatsapp/messages is a
+# stale pre-hybrid path. A healthy deployment answers 401 anonymously, while a
+# deployment missing Supabase configuration may fail closed with 503. Both are
+# safe non-disclosure states, but 503 remains a configuration failure above.
+messages_status=$(curl -s -m 25 -o /tmp/mlverify-messages-body -w "%{http_code}" "$BACKEND/api/messages" 2>/dev/null)
+if [ "$messages_status" = "401" ]; then
+  echo "  PASS  messages require auth (HTTP 401)"
+elif [ "$messages_status" = "503" ]; then
+  echo "  PASS  messages fail closed without backend configuration (HTTP 503)"
+else
+  echo "  FAIL  messages do not expose anonymous data — got HTTP $messages_status, expected 401 or fail-closed 503"
+  FAIL=1
+fi
 
 echo
 if [ "$FAIL" = "0" ]; then
