@@ -745,3 +745,25 @@ h1, h2, h3, h4, h5, h6 {
 .animate-spin {
   animation: spin 1s linear infinite;
 }
+
+/* WCAG 2.4.1 skip navigation: visually hidden until keyboard focus. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  background: #1e293b;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+.skip-link:focus-visible {
+  left: 0;
+  outline: 3px solid #f5c451;
+  outline-offset: 2px;
+}
+#main-content:focus {
+  outline: none;
+}

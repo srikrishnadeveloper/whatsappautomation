@@ -123,6 +123,8 @@ export default function Layout() {
 
   return (
     <div className="h-screen bg-[var(--bg-primary)] flex font-sans text-[var(--text-primary)] overflow-hidden w-full">
+      {/* WCAG 2.4.1: keyboard users must not tab through the whole sidebar per page */}
+      <a href="#main-content" className="skip-link">Skip to main content</a>
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
         <div
@@ -150,7 +152,7 @@ export default function Layout() {
         </header>
 
         {/* Page content */}
-        <main className="flex-1 p-3 sm:p-6 lg:p-7 max-w-7xl mx-auto w-full animate-fade-in overflow-x-hidden overflow-y-auto relative min-h-0">
+        <main id="main-content" tabIndex={-1} className="flex-1 p-3 sm:p-6 lg:p-7 max-w-7xl mx-auto w-full animate-fade-in overflow-x-hidden overflow-y-auto relative min-h-0">
           <BackendStatusBanner />
           <Outlet />
         </main>
