@@ -19,6 +19,13 @@ describe('accessibility structural pins', () => {
     expect(layout).toMatch(/id="main-content"/);
   });
 
+  it('skip target is focusable — id without tabIndex strands activation on <body>', () => {
+    // Production-proven on the storefront: an anchor target without
+    // tabIndex={-1} never receives focus, stranding keyboard users.
+    const layout = read('src/components/Layout.tsx');
+    expect(layout).toMatch(/id="main-content"[^>]*tabIndex/);
+  });
+
   it('skip-link focus styles exist in the stylesheet', () => {
     const css = read('src/index.css');
     expect(css).toMatch(/\.skip-link:focus-visible/);
