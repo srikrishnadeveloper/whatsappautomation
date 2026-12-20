@@ -127,6 +127,7 @@ Manage tasks without leaving WhatsApp — message yourself in your own chat:
 - Helmet.js security headers
 - CORS whitelist (no wildcard origins)
 - Rate limiting: 1,000 requests/minute per IP
+- **Fail-closed account erasure** — Settings signs out only after the backend proves both the user-data sweep and Supabase auth-user deletion succeeded; missing service-role configuration or provider deletion errors are surfaced as incomplete deletion rather than hidden behind a false success/logout
 
 ### 🌓 Modern UI
 - Clean, minimal design inspired by **Superhuman**, **Linear**, and **Notion**

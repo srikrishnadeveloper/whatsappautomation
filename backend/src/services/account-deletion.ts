@@ -7,6 +7,8 @@
  * not leave private message/memory/chat residue behind.
  */
 
+import { hasSupabaseServiceRole, supabaseAdmin } from '../config/supabase';
+
 export const USER_DATA_TABLES = [
   'messages',
   'action_items',
@@ -45,4 +47,37 @@ export async function deleteUserOwnedData(db: any, userId: string): Promise<stri
     }
   }
   return failures;
+}
+
+export type AuthUserDeletionResult =
+  | { ok: true }
+  | { ok: false; status: number; message: string };
+
+/**
+ * Delete the Supabase auth identity itself through an injectable admin seam.
+ * Missing service-role configuration or an admin API failure is a real failed
+ * deletion, never an implied success.
+ */
+export async function deleteAuthUserAccount(
+  userId: string,
+  adminClient: any = supabaseAdmin,
+  serviceRoleConfigured: boolean = hasSupabaseServiceRole(),
+): Promise<AuthUserDeletionResult> {
+  if (!serviceRoleConfigured || !adminClient) {
+    return {
+      ok: false,
+      status: 503,
+      message: 'auth user deletion requires SUPABASE_SERVICE_ROLE_KEY',
+    };
+  }
+
+  try {
+    const { error } = await adminClient.auth.admin.deleteUser(userId);
+    if (error) {
+      return { ok: false, status: 500, message: 'auth user deletion failed' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, status: 500, message: 'auth user deletion failed' };
+  }
 }

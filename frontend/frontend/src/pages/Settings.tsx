@@ -174,7 +174,11 @@ export default function Settings() {
     if (!confirm('Are you absolutely sure? This is irreversible.')) return
     setDeletingAccount(true)
     try {
-      await authFetch(`${API_BASE}/auth/account`, { method: 'DELETE' })
+      const res = await authFetch(`${API_BASE}/auth/account`, { method: 'DELETE' })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || `Account deletion failed (${res.status})`)
+      }
       await logout()
     } catch (e: any) {
       console.error('Delete account error:', e)

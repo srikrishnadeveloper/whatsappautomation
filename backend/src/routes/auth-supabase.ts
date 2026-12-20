@@ -7,7 +7,7 @@ import { Router, Request, Response } from 'express';
 import { getSupabaseClient, createAuthenticatedClient, supabaseAdmin, hasSupabaseCredentials, hasSupabaseServiceRole } from '../config/supabase';
 import { requireAuth } from '../middleware/auth-supabase';
 import rateLimit from 'express-rate-limit';
-import { deleteUserOwnedData } from '../services/account-deletion';
+import { deleteAuthUserAccount, deleteUserOwnedData } from '../services/account-deletion';
 import { getSessionOwner, logoutWhatsApp, clearLocalWhatsAppArtifacts } from '../services/whatsapp-integrated';
 
 const router = Router();
@@ -369,14 +369,18 @@ router.delete('/account', requireAuth, async (req: Request, res: Response) => {
     // media references, privacy settings, sync state, and activity logs.
     deletionFailures.push(...await deleteUserOwnedData(db, userId));
 
-    // Delete auth user (requires admin client). Most schemas cascade this too,
-    // but the explicit sweep above protects deployments missing those cascades.
-    if (hasSupabaseServiceRole() && supabaseAdmin) {
-      await supabaseAdmin.auth.admin.deleteUser(userId);
+    // Delete the auth identity and inspect the result. Most schemas cascade this
+    // too, but the explicit sweep above protects deployments missing cascades.
+    // Invocation alone is not proof: missing service-role configuration or an
+    // admin API error means deletion is incomplete and must fail closed.
+    const authUserDeletion = await deleteAuthUserAccount(userId);
+    if (!authUserDeletion.ok) {
+      deletionFailures.push(authUserDeletion.message);
     }
 
     if (deletionFailures.length) {
-      return res.status(500).json({
+      const status = !authUserDeletion.ok && authUserDeletion.status === 503 && deletionFailures.length === 1 ? 503 : 500;
+      return res.status(status).json({
         error: true,
         message: 'Account deletion incomplete: ' + deletionFailures.join('; '),
       });

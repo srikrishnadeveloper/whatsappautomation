@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { USER_DATA_TABLES } from '../services/account-deletion';
+import { USER_DATA_TABLES, deleteAuthUserAccount } from '../services/account-deletion';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -125,6 +125,60 @@ test('account deletion sweep covers private user-owned tables', () => {
   assert(USER_DATA_TABLES.includes('whatsapp_sessions'));
 });
 
+
+
+test('auth identity deletion fails closed without service role or on admin errors', async () => {
+  let calls = 0;
+  const admin = (error: any = null) => ({
+    auth: {
+      admin: {
+        deleteUser: async () => {
+          calls += 1;
+          return { data: {}, error };
+        },
+      },
+    },
+  });
+
+  const missing = await deleteAuthUserAccount('user-1', admin(), false);
+  assert.equal(missing.ok, false);
+  if (!missing.ok) {
+    assert.equal(missing.status, 503);
+    assert.match(missing.message, /SUPABASE_SERVICE_ROLE_KEY/);
+  }
+  assert.equal(calls, 0);
+
+  const failed = await deleteAuthUserAccount('user-1', admin(new Error('provider rejected')), true);
+  assert.equal(failed.ok, false);
+  if (!failed.ok) assert.equal(failed.status, 500);
+  assert.equal(calls, 1);
+
+  const deleted = await deleteAuthUserAccount('user-1', admin(), true);
+  assert.deepEqual(deleted, { ok: true });
+  assert.equal(calls, 2);
+});
+
+test('account deletion route uses inspected auth deletion before any success response', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/auth-supabase.ts'), 'utf8');
+  assert.match(source, /deleteAuthUserAccount\(userId\)/);
+  assert.match(source, /if \(!authUserDeletion\.ok\)/);
+  assert.match(source, /Account deletion incomplete:/);
+  const deletePosition = source.indexOf('deleteAuthUserAccount(userId)');
+  const successPosition = source.indexOf("res.json({ success: true, message: 'Account deleted' })");
+  assert(deletePosition >= 0 && successPosition > deletePosition);
+});
+
+test('settings account deletion honors failure before logout', () => {
+  const source = readFileSync(path.resolve(__dirname, '..', '..', '..', 'frontend/frontend/src/pages/Settings.tsx'), 'utf8');
+  const start = source.indexOf('const handleDeleteAccount');
+  const end = source.indexOf('const exportDailyWiki', start);
+  assert(start >= 0 && end > start);
+  const block = source.slice(start, end);
+  assert.match(block, /res\.ok/);
+  assert.match(block, /json\.success/);
+  assert.match(block, /json\.message/);
+  assert(block.indexOf('if (!res.ok || !json.success)') < block.indexOf('await logout()'));
+});
 
 test('activity logs are restricted to the WhatsApp session owner', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/logs.ts'), 'utf8');
