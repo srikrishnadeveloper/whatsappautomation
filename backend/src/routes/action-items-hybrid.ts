@@ -220,6 +220,29 @@ router.patch('/:id', async (req: Request, res: Response) => {
   }
 });
 
+// Bulk complete must be registered before /:id/complete: otherwise Express
+// interprets the literal "bulk" path segment as an action-item id and the
+// bulk endpoint is unreachable.
+router.post('/bulk/complete', async (req: Request, res: Response) => {
+  try {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || ids.length > 200 || !ids.every(id => typeof id === 'string' && id.length <= 200)) {
+      return res.status(400).json({ success: false, error: 'ids must be an array of up to 200 string IDs' });
+    }
+
+    const completed: string[] = [];
+    const failed: string[] = [];
+    for (const id of ids) {
+      const result = await hybridActionItems.complete(id, req.userId, req.supabaseToken);
+      if (result) { completed.push(id); broadcast(req.userId, 'updated', result); }
+      else { failed.push(id); }
+    }
+    res.json({ success: true, completed, failed });
+  } catch (error: any) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // Complete action item
 router.post('/:id/complete', async (req: Request, res: Response) => {
   try {
@@ -254,27 +277,6 @@ router.delete('/:id', async (req: Request, res: Response) => {
     if (!success) return res.status(404).json({ success: false, error: 'Action item not found' });
     broadcast(req.userId, 'deleted', { id: req.params.id });
     res.json({ success: true, message: 'Action item deleted' });
-  } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
-  }
-});
-
-// Bulk complete
-router.post('/bulk/complete', async (req: Request, res: Response) => {
-  try {
-    const { ids } = req.body;
-    if (!Array.isArray(ids) || ids.length > 200 || !ids.every(id => typeof id === 'string' && id.length <= 200)) {
-      return res.status(400).json({ success: false, error: 'ids must be an array of up to 200 string IDs' });
-    }
-
-    const completed: string[] = [];
-    const failed: string[] = [];
-    for (const id of ids) {
-      const result = await hybridActionItems.complete(id, req.userId, req.supabaseToken);
-      if (result) { completed.push(id); broadcast(req.userId, 'updated', result); }
-      else { failed.push(id); }
-    }
-    res.json({ success: true, completed, failed });
   } catch (error: any) {
     res.status(500).json({ success: false, error: error.message });
   }
