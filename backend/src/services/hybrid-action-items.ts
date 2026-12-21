@@ -8,7 +8,7 @@ import { PendingWriteQueue, PendingWrite } from './pending-writes';
 
 import { isDemoMode } from '../utils/demo-mode';
 import { parseDeadline as parseNaturalDeadline } from '../classifier/deadline-parser';
-import { localTodayString } from './local-date';
+import { localTodayString, localDateString } from './local-date';
 const actionItemWriteQueue = new PendingWriteQueue('pending-actionitem-writes.json', 'action-item');
 
 export interface ActionItem {
@@ -309,8 +309,7 @@ class HybridActionItemsStore {
         if (!classification.deadline) return null;
         const parsed = parseNaturalDeadline(classification.deadline);
         if (!parsed.found || !parsed.date) return null;
-        const d = parsed.date;
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return localDateString(parsed.date);
       })(),
       dueTime: null,
       tags: [],

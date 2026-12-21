@@ -6,7 +6,7 @@
 
 import { getSupabaseClient, createAuthenticatedClient } from '../config/supabase';
 import { clampPagination } from '../utils/pagination';
-import { localTodayString } from './local-date';
+import { localTodayString, localDateString } from './local-date';
 import log from './activity-log';
 import { EventEmitter } from 'events';
 import { encryptContent, decryptContent } from './encryption';
@@ -375,8 +375,7 @@ class SupabaseActionItemsService extends EventEmitter {
     // tested against this exact grammar.
     const parsed = parseNaturalDeadline(deadline);
     if (!parsed.found || !parsed.date) return { date: null, time: null };
-    const d = parsed.date;
-    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const date = localDateString(parsed.date);
     // Surface a time only when the message states one explicitly — the
     // parser's 23:59 end-of-day sentinel is a date boundary, not a real time.
     const t = extractTime(deadline);

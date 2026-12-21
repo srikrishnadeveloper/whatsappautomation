@@ -1,26 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseDeadline, extractTime, generateTaskTitle } from '../classifier/deadline-parser';
+import { localDateString, localOffsetMinutes, ownerLocalDate } from '../services/local-date';
+
+// The parser computes in the owner's timezone and returns REAL instants, so
+// server-local getters (.getDate() etc) are the wrong frame for assertions.
+// Owner-frame readout: localDateString / shifted UTC getters.
+function ownerHour(d: Date): number {
+  return new Date(d.getTime() + localOffsetMinutes() * 60000).getUTCHours();
+}
 
 // Direct pins for the deadline parser — previously untested despite driving
 // action-item dates in production. These tests pinned down two real defects
 // while being written: the monthDay pattern was dead code (never matched in
 // the parse flow) and impossible slash-dates silently rolled forward.
 
-test('tomorrow resolves to end of tomorrow', () => {
+test('tomorrow resolves to end of tomorrow in owner-local time', () => {
   const r = parseDeadline('please submit this tomorrow');
   assert.equal(r.found, true);
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  assert.equal(r.date!.getDate(), tomorrow.getDate());
-  assert.equal(r.date!.getHours(), 23);
+  assert.equal(localDateString(r.date!), ownerLocalDate(1));
+  assert.equal(ownerHour(r.date!), 23);
 });
 
 test('month name + day parses — the dead-feature fix', () => {
   const r = parseDeadline('report due oct 15');
   assert.equal(r.found, true);
-  assert.equal(r.date!.getMonth(), 9); // october
-  assert.equal(r.date!.getDate(), 15);
+  assert.ok(localDateString(r.date!).endsWith('-10-15'), `expected oct 15 owner-local, got ${localDateString(r.date!)}`);
 });
 
 test('ordinal suffix accepted', () => {
@@ -43,7 +48,7 @@ test('impossible month-day rejected, not rolled', () => {
   const r = parseDeadline('due february 31');
   // feb 31 does not exist — must not silently become march 2/3
   if (r.found) {
-    assert.notEqual(r.date!.getMonth(), 2, 'must never land in march');
+    assert.ok(!localDateString(r.date!).includes('-03-'), 'must never land in march');
   }
 });
 
@@ -52,28 +57,44 @@ test('impossible slash date rejected, not rolled', () => {
   assert.equal(r.found, false, 'feb 31 must not roll into march');
 });
 
-test('valid slash date parses DD/MM', () => {
+test('valid slash date parses DD/MM — exact owner-local calendar pin', () => {
   const r = parseDeadline('deadline 15/10/2026');
   assert.equal(r.found, true);
-  assert.equal(r.date!.getFullYear(), 2026);
-  assert.equal(r.date!.getMonth(), 9);
-  assert.equal(r.date!.getDate(), 15);
+  assert.equal(localDateString(r.date!), '2026-10-15');
+});
+
+test('midnight boundary: tomorrow means the OWNER\'s tomorrow, not the server\'s', () => {
+  // 2026-06-15T20:30Z is June 16 02:00 in IST (+5:30): the server's calendar
+  // day is still the 15th, but the owner's is the 16th. Pre-fix, server-local
+  // arithmetic made "tomorrow" land on the 16th — the owner's TODAY.
+  const realNow = Date.now;
+  const fixed = new Date('2026-06-15T20:30:00.000Z').getTime();
+  Date.now = () => fixed;
+  try {
+    const r = parseDeadline('submit this tomorrow');
+    assert.equal(r.found, true);
+    assert.equal(localDateString(r.date!), '2026-06-17');
+    const t = parseDeadline('due today');
+    assert.equal(localDateString(t.date!), '2026-06-16');
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 test('in-duration hours and days', () => {
   const r = parseDeadline('needed in 3 days');
   assert.equal(r.found, true);
-  const expected = new Date();
-  expected.setDate(expected.getDate() + 3);
-  assert.equal(r.date!.getDate(), expected.getDate());
+  assert.equal(localDateString(r.date!), ownerLocalDate(3));
 });
 
 test('end of month lands on a real last day', () => {
   const r = parseDeadline('wrap up end of month');
   assert.equal(r.found, true);
-  const probe = new Date(r.date!);
-  probe.setDate(probe.getDate() + 1);
-  assert.equal(probe.getDate(), 1, 'next day must be the first of a month');
+  // Adding one owner-local day must land on the 1st. Exact check: the date
+  // string is the last day of its month — verified by round-tripping +1 day.
+  const [y, m, d] = localDateString(r.date!).split('-').map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  assert.equal(next.getUTCDate(), 1, 'next owner-local day must be the first of a month');
 });
 
 test('no deadline in plain chatter', () => {

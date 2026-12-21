@@ -1,6 +1,23 @@
 /**
  * Date and time parsing utilities for extracting deadlines from messages
+ *
+ * All calendar arithmetic runs in the OWNER's timezone, not the server's:
+ * the server is UTC and the owner is not, so "tomorrow" computed with
+ * server-local methods lands on the wrong day for hours every night.
+ * Technique: shift now by the owner offset so UTC methods read owner-local
+ * wall time, do all math with UTC methods in that frame, then unshift the
+ * result back to a real instant. Callers format with localDateString().
  */
+
+import { localOffsetMinutes } from '../services/local-date';
+
+function shiftNow(): Date {
+  return new Date(Date.now() + localOffsetMinutes() * 60000);
+}
+
+function unshift(shifted: Date): Date {
+  return new Date(shifted.getTime() - localOffsetMinutes() * 60000);
+}
 
 export interface DeadlineInfo {
   found: boolean;
@@ -14,7 +31,7 @@ export interface DeadlineInfo {
  */
 export function parseDeadline(content: string): DeadlineInfo {
   const lowerContent = content.toLowerCase();
-  const now = new Date();
+  const now = shiftNow();
   
   // Common date patterns
   const patterns = {
@@ -49,11 +66,11 @@ export function parseDeadline(content: string): DeadlineInfo {
   // Tomorrow
   if (patterns.tomorrow.test(lowerContent)) {
     const tomorrow = new Date(now);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    tomorrow.setHours(23, 59, 59);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+    tomorrow.setUTCHours(23, 59, 59);
     return {
       found: true,
-      date: tomorrow,
+      date: unshift(tomorrow),
       text: 'tomorrow',
       confidence: 0.9
     };
@@ -62,10 +79,10 @@ export function parseDeadline(content: string): DeadlineInfo {
   // Today
   if (patterns.today.test(lowerContent)) {
     const today = new Date(now);
-    today.setHours(23, 59, 59);
+    today.setUTCHours(23, 59, 59);
     return {
       found: true,
-      date: today,
+      date: unshift(today),
       text: 'today',
       confidence: 0.95
     };
@@ -78,7 +95,7 @@ export function parseDeadline(content: string): DeadlineInfo {
     const targetDate = getNextDayOfWeek(dayName, nextDayMatch[1] === 'next');
     return {
       found: true,
-      date: targetDate,
+      date: unshift(targetDate),
       text: nextDayMatch[0],
       confidence: 0.85
     };
@@ -91,7 +108,7 @@ export function parseDeadline(content: string): DeadlineInfo {
     const targetDate = getNextDayOfWeek(dayName, false);
     return {
       found: true,
-      date: targetDate,
+      date: unshift(targetDate),
       text: byDayMatch[0],
       confidence: 0.9
     };
@@ -105,16 +122,16 @@ export function parseDeadline(content: string): DeadlineInfo {
     const targetDate = new Date(now);
     
     if (unit.includes('hour')) {
-      targetDate.setHours(targetDate.getHours() + amount);
+      targetDate.setUTCHours(targetDate.getUTCHours() + amount);
     } else if (unit.includes('day')) {
-      targetDate.setDate(targetDate.getDate() + amount);
+      targetDate.setUTCDate(targetDate.getUTCDate() + amount);
     } else if (unit.includes('week')) {
-      targetDate.setDate(targetDate.getDate() + (amount * 7));
+      targetDate.setUTCDate(targetDate.getUTCDate() + (amount * 7));
     }
     
     return {
       found: true,
-      date: targetDate,
+      date: unshift(targetDate),
       text: inDurationMatch[0],
       confidence: 0.8
     };
@@ -128,19 +145,19 @@ export function parseDeadline(content: string): DeadlineInfo {
     
     if (unit === 'week') {
       // Set to Sunday
-      targetDate.setDate(targetDate.getDate() + (7 - targetDate.getDay()));
-      targetDate.setHours(23, 59, 59);
+      targetDate.setUTCDate(targetDate.getUTCDate() + (7 - targetDate.getUTCDay()));
+      targetDate.setUTCHours(23, 59, 59);
     } else if (unit === 'month') {
       // Set to last day of month
-      targetDate.setMonth(targetDate.getMonth() + 1, 0);
-      targetDate.setHours(23, 59, 59);
+      targetDate.setUTCMonth(targetDate.getUTCMonth() + 1, 0);
+      targetDate.setUTCHours(23, 59, 59);
     } else if (unit === 'day') {
-      targetDate.setHours(23, 59, 59);
+      targetDate.setUTCHours(23, 59, 59);
     }
     
     return {
       found: true,
-      date: targetDate,
+      date: unshift(targetDate),
       text: endOfMatch[0],
       confidence: 0.75
     };
@@ -154,20 +171,20 @@ export function parseDeadline(content: string): DeadlineInfo {
     const monthIndex = months.findIndex((m) => m.startsWith(monthToken.slice(0, 3)));
     const dayNum = parseInt(monthDayMatch[2]);
     if (monthIndex >= 0 && dayNum >= 1 && dayNum <= 31) {
-      const targetDate = new Date(now.getFullYear(), monthIndex, dayNum);
+      const targetDate = new Date(Date.UTC(now.getUTCFullYear(), monthIndex, dayNum));
       // Reject rollover: month lengths differ, so an impossible date like
       // "february 31" silently becomes march — a wrong deadline is worse
       // than no deadline.
-      if (targetDate.getMonth() === monthIndex && targetDate.getDate() === dayNum) {
+      if (targetDate.getUTCMonth() === monthIndex && targetDate.getUTCDate() === dayNum) {
         // If the date already passed this year, mean next year's occurrence —
         // nobody means a past deadline.
         if (targetDate.getTime() < now.getTime()) {
-          targetDate.setFullYear(targetDate.getFullYear() + 1);
+          targetDate.setUTCFullYear(targetDate.getUTCFullYear() + 1);
         }
-        targetDate.setHours(23, 59, 59);
+        targetDate.setUTCHours(23, 59, 59);
         return {
           found: true,
-          date: targetDate,
+          date: unshift(targetDate),
           text: monthDayMatch[0],
           confidence: 0.85
         };
@@ -189,17 +206,17 @@ export function parseDeadline(content: string): DeadlineInfo {
       }
       
       // Assume DD/MM/YYYY format (international)
-      const targetDate = new Date(year, part2 - 1, part1);
+      const targetDate = new Date(Date.UTC(year, part2 - 1, part1));
       // new Date() silently rolls impossible dates forward (feb 31 -> mar 3),
       // so isNaN alone can't catch bad input — verify the components roundtrip.
       const rolled =
-        targetDate.getFullYear() !== year ||
-        targetDate.getMonth() !== part2 - 1 ||
-        targetDate.getDate() !== part1;
+        targetDate.getUTCFullYear() !== year ||
+        targetDate.getUTCMonth() !== part2 - 1 ||
+        targetDate.getUTCDate() !== part1;
       if (!isNaN(targetDate.getTime()) && !rolled) {
         return {
           found: true,
-          date: targetDate,
+          date: unshift(targetDate),
           text: dateSlashMatch[0],
           confidence: 0.85
         };
@@ -221,12 +238,14 @@ export function parseDeadline(content: string): DeadlineInfo {
 /**
  * Get the next occurrence of a day of the week
  */
+// Returns a SHIFTED-frame date — callers inside parseDeadline unshift it with
+// everything else. Must never be exported in this form.
 function getNextDayOfWeek(dayName: string, nextWeek: boolean = false): Date {
   const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
   const targetDay = days.indexOf(dayName);
   
-  const now = new Date();
-  const currentDay = now.getDay();
+  const now = shiftNow();
+  const currentDay = now.getUTCDay();
   
   let daysToAdd = targetDay - currentDay;
   if (daysToAdd <= 0 || nextWeek) {
@@ -234,8 +253,8 @@ function getNextDayOfWeek(dayName: string, nextWeek: boolean = false): Date {
   }
   
   const targetDate = new Date(now);
-  targetDate.setDate(targetDate.getDate() + daysToAdd);
-  targetDate.setHours(23, 59, 59);
+  targetDate.setUTCDate(targetDate.getUTCDate() + daysToAdd);
+  targetDate.setUTCHours(23, 59, 59);
   
   return targetDate;
 }

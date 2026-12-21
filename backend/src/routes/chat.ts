@@ -38,6 +38,7 @@ import { hybridActionItems } from '../services/hybrid-action-items';
 import { filterPrivateMessages } from '../services/privacy-filter';
 import log from '../services/activity-log';
 import { parseDeadline as parseNaturalDeadline } from '../classifier/deadline-parser';
+import { localDateString } from '../services/local-date';
 
 /** Access-control failures are client errors, not server faults: a blanket 500
  * both misleads monitoring and implies the server is broken when it is
@@ -137,7 +138,7 @@ async function handleTaskAction(
         // an actual due date. Parse natural language out of the title.
         const parsedDeadline = parseNaturalDeadline(intent.title);
         const dueDateStr = (parsedDeadline.found && parsedDeadline.date)
-          ? `${parsedDeadline.date.getFullYear()}-${String(parsedDeadline.date.getMonth() + 1).padStart(2, '0')}-${String(parsedDeadline.date.getDate()).padStart(2, '0')}`
+          ? localDateString(parsedDeadline.date)
           : null;
         const item = await hybridActionItems.add({
           messageId: null,
