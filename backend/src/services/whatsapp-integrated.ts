@@ -1542,7 +1542,9 @@ export async function startWhatsApp(force: boolean = false): Promise<void> {
             
             updateWhatsAppState({
               status: 'connecting',
-              progressText: `Reconnecting... (${errorMessage})`
+              // Baileys/Boom error text is diagnostic detail, not owner-facing
+              // product copy; keep it in server logs only.
+              progressText: 'Reconnecting...'
             });
             
             scheduleReconnect(getReconnectDelay(), `error: ${errorMessage}`);
@@ -1560,7 +1562,7 @@ export async function startWhatsApp(force: boolean = false): Promise<void> {
             status: 'disconnected',
             user: null,
             qrCode: null,
-            error: errorMessage || 'Connection failed'
+            error: 'WhatsApp disconnected — please try connecting again'
           });
         }
       }
