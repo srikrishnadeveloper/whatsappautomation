@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import {
   RefreshCw,
   Trash2,
@@ -45,6 +45,11 @@ export default function Settings() {
   const [whatsappState, setWhatsappState] = useState<WhatsAppState | null>(null)
   const [loading, setLoading] = useState(true)
   const [clearing, setClearing] = useState(false)
+  // Synchronous latch for the destructive mutations below — confirm()s stay
+  // before the latch so a cancelled confirm never strands it, and every
+  // handler resets in finally. Rapid double-clicks otherwise both enter the
+  // async deletion flow before the state flush.
+  const mutationRef = useRef(false)
   const [signingOut, setSigningOut] = useState(false)
   const [deletingAccount, setDeletingAccount] = useState(false)
 
@@ -143,6 +148,8 @@ export default function Settings() {
 
   const clearAllData = async () => {
     if (!confirm('Are you sure you want to clear all messages and tasks? This cannot be undone.')) return
+    if (mutationRef.current) return
+    mutationRef.current = true
 
     setClearing(true)
     try {
@@ -155,6 +162,7 @@ export default function Settings() {
       alert('Failed to clear some data. Check console for details.')
     } finally {
       setClearing(false)
+      mutationRef.current = false
     }
   }
 
@@ -172,6 +180,8 @@ export default function Settings() {
   const handleDeleteAccount = async () => {
     if (!confirm('Delete your account permanently? All data (messages, tasks, history) will be erased. This cannot be undone.')) return
     if (!confirm('Are you absolutely sure? This is irreversible.')) return
+    if (mutationRef.current) return
+    mutationRef.current = true
     setDeletingAccount(true)
     try {
       const res = await authFetch(`${API_BASE}/auth/account`, { method: 'DELETE' })
@@ -185,6 +195,7 @@ export default function Settings() {
       alert('Failed to delete account: ' + e.message)
     } finally {
       setDeletingAccount(false)
+      mutationRef.current = false
     }
   }
 

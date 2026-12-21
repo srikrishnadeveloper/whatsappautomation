@@ -418,9 +418,9 @@ export default function Connect() {
   }
 
   const handleLogout = async () => {
+    if (!confirm('This will unlink WhatsApp and clear the stored session on this device. Continue?')) return
     if (actionRef.current) return
     actionRef.current = true
-    if (!confirm('This will unlink WhatsApp and clear the stored session on this device. Continue?')) return
     setActionLoading(true)
     try {
       await authFetch(`${API_BASE}/whatsapp/logout`, { method: 'POST' })
@@ -432,9 +432,9 @@ export default function Connect() {
   }
 
   const handleClearData = async () => {
+    if (!confirm('Clear all messages and tasks? This cannot be undone.')) return
     if (actionRef.current) return
     actionRef.current = true
-    if (!confirm('Clear all messages and tasks? This cannot be undone.')) return
     setClearingData(true)
     try {
       await Promise.all([
