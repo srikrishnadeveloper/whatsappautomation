@@ -8,7 +8,7 @@ import { Router } from 'express';
 import { hybridMessageStore } from '../services/hybrid-message-store';
 import { hybridActionItems } from '../services/hybrid-action-items';
 import { buildDailySummary } from '../services/daily-summary';
-import { localDateString, localOffsetMinutes } from '../services/local-date';
+import { localDateString, localDayRangeUtc } from '../services/local-date';
 
 const router = Router();
 
@@ -43,8 +43,9 @@ router.get('/week', async (req, res) => {
     const [ty, tm, td] = localDateString(new Date()).split('-').map(Number);
     for (let i = 0; i < 7; i++) {
       // Date.UTC overflow arithmetic handles month/year rollover exactly.
-      const startMs = Date.UTC(ty, tm - 1, td - i) - localOffsetMinutes() * 60000;
-      const endMs = startMs + 24 * 3600 * 1000;
+      const { startMs, endMs } = localDayRangeUtc(
+        new Date(Date.UTC(ty, tm - 1, td - i)).toISOString().slice(0, 10)
+      );
 
       const startISO = new Date(startMs).toISOString();
       const endISO = new Date(endMs).toISOString();

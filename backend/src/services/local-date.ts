@@ -25,3 +25,14 @@ export function localDateString(input: Date | string | number): string {
 export function localTodayString(now: Date = new Date()): string {
   return localDateString(now);
 }
+
+// Inclusive start/exclusive end instants (ms since epoch) of an owner-local
+// calendar day — the inverse of localDateString. Date.UTC month/day overflow
+// arithmetic handles month and year rollovers exactly. Use for any query or
+// bucket bounded by owner-local days; server-local midnights are the bug
+// family this exists to prevent.
+export function localDayRangeUtc(dayStr: string): { startMs: number; endMs: number } {
+  const [y, m, d] = dayStr.split('-').map(Number);
+  const startMs = Date.UTC(y, m - 1, d) - localOffsetMinutes() * 60000;
+  return { startMs, endMs: startMs + 24 * 3600 * 1000 };
+}

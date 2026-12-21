@@ -5,7 +5,7 @@
  */
 
 import { hybridMessageStore } from './hybrid-message-store';
-import { localDateString, localOffsetMinutes } from './local-date';
+import { localDateString, localDayRangeUtc } from './local-date';
 import { hybridActionItems } from './hybrid-action-items';
 
 export interface DailySummaryData {
@@ -103,9 +103,7 @@ export async function buildDailySummary(userId?: string, jwt?: string, dateInput
   const dayStr = typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateInput)
     ? dateInput.slice(0, 10)
     : localDateString(dateInput ?? new Date());
-  const [yy, mm, dd] = dayStr.split('-').map(Number);
-  const startMs = Date.UTC(yy, mm - 1, dd) - localOffsetMinutes() * 60000;
-  const endMs = startMs + 24 * 3600 * 1000;
+  const { startMs, endMs } = localDayRangeUtc(dayStr);
 
   const startISO = new Date(startMs).toISOString();
   const endISO = new Date(endMs).toISOString();
