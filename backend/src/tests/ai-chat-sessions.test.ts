@@ -41,6 +41,13 @@ test('deleteSession fails closed without a userId and cross-user', async () => {
   assert.ok(!listSessions(UA).some(x => x.sessionId === s.sessionId), 'session gone after owner delete');
 });
 
+test('deleteSession rejects unknown and already-deleted sessions truthfully', async () => {
+  assert.strictEqual(await deleteSession('chat-test-no-such-session', UA), false, 'unknown delete must not report success');
+  const s = createSession(UA, 'delete-once');
+  assert.strictEqual(await deleteSession(s.sessionId, UA), true, 'first owner delete succeeds');
+  assert.strictEqual(await deleteSession(s.sessionId, UA), false, 'repeat delete must not report fresh success');
+});
+
 test('model preference rejects unknown models and stays per-user', () => {
   const valid = AVAILABLE_MODELS[0].id;
   assert.strictEqual(setUserModel(UA, valid), true);

@@ -296,20 +296,43 @@ export async function deleteSession(sessionId: string, userId?: string): Promise
   // future caller that forgets the argument into a cross-user delete.
   if (!userId) return false;
   if (meta && meta.userId !== userId) return false;
+
+  let ownerUserId = meta?.userId;
+  if (!meta) {
+    if (!supabase) return false;
+    try {
+      const { data, error } = await supabase
+        .from('ai_chat_history')
+        .select('user_id')
+        .eq('session_id', sessionId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error || !data) return false;
+      ownerUserId = data.user_id || userId;
+    } catch {
+      return false;
+    }
+  }
+
+  if (supabase) {
+    try {
+      const { error } = await supabase
+        .from('ai_chat_history')
+        .delete()
+        .eq('session_id', sessionId)
+        .eq('user_id', userId);
+      if (error) return false;
+    } catch {
+      return false;
+    }
+  }
+
   conversationStore.delete(sessionId);
   sessionMetaStore.delete(sessionId);
-  if (meta) {
-    const arr = userSessionsStore.get(meta.userId) || [];
-    userSessionsStore.set(meta.userId, arr.filter(id => id !== sessionId));
+  if (ownerUserId) {
+    const arr = userSessionsStore.get(ownerUserId) || [];
+    userSessionsStore.set(ownerUserId, arr.filter(id => id !== sessionId));
   }
-  if (!supabase) return true;
-  try {
-    await supabase
-      .from('ai_chat_history')
-      .delete()
-      .eq('session_id', sessionId)
-      .eq('user_id', userId ?? '');
-  } catch {}
   return true;
 }
 
