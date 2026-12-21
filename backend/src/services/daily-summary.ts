@@ -5,6 +5,7 @@
  */
 
 import { hybridMessageStore } from './hybrid-message-store';
+import { localDateString, localOffsetMinutes } from './local-date';
 import { hybridActionItems } from './hybrid-action-items';
 
 export interface DailySummaryData {
@@ -96,14 +97,18 @@ export function generateNarrativeSummary(data: {
 }
 
 export async function buildDailySummary(userId?: string, jwt?: string, dateInput?: string | Date): Promise<DailySummaryData> {
-  const targetDate = dateInput ? new Date(dateInput) : new Date();
-  targetDate.setHours(0, 0, 0, 0);
+  // Owner-local calendar-day bounds. Server-local midnight boundaries scan
+  // the wrong day for the owner — before 05:30 IST the UTC date is still
+  // yesterday, so the "daily" summary covered the wrong 24h entirely.
+  const dayStr = typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateInput)
+    ? dateInput.slice(0, 10)
+    : localDateString(dateInput ?? new Date());
+  const [yy, mm, dd] = dayStr.split('-').map(Number);
+  const startMs = Date.UTC(yy, mm - 1, dd) - localOffsetMinutes() * 60000;
+  const endMs = startMs + 24 * 3600 * 1000;
 
-  const nextDay = new Date(targetDate);
-  nextDay.setDate(nextDay.getDate() + 1);
-
-  const startISO = targetDate.toISOString();
-  const endISO = nextDay.toISOString();
+  const startISO = new Date(startMs).toISOString();
+  const endISO = new Date(endMs).toISOString();
 
   const { data: allMessages } = await hybridMessageStore.getAll({ limit: 1000, userId, jwt });
   const messages = allMessages.filter((m: any) => {
@@ -173,7 +178,7 @@ export async function buildDailySummary(userId?: string, jwt?: string, dateInput
     .map(([sender, count]) => ({ sender, count }));
 
   return {
-    date: targetDate.toISOString(),
+    date: new Date(startMs).toISOString(),
     narrative,
     highlights,
     stats: {

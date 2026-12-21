@@ -8,6 +8,7 @@ import { PendingWriteQueue, PendingWrite } from './pending-writes';
 
 import { isDemoMode } from '../utils/demo-mode';
 import { parseDeadline as parseNaturalDeadline } from '../classifier/deadline-parser';
+import { localTodayString } from './local-date';
 const actionItemWriteQueue = new PendingWriteQueue('pending-actionitem-writes.json', 'action-item');
 
 export interface ActionItem {
@@ -162,8 +163,11 @@ class InMemoryActionItemsStore {
   async getStats(userId?: string): Promise<ActionItemStats> {
     let items = Array.from(this.items.values());
     if (userId) items = items.filter(i => i.userId === userId);
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    // Owner-local calendar comparison on date strings — exact and immune to
+    // every timezone trap. The old server-local midnight Date comparison
+    // misclassified overdue/today for hours around midnight IST (and mixed
+    // UTC-parsed date-only strings with server-local midnights).
+    const todayStr = localTodayString();
 
     const stats: ActionItemStats = {
       total: items.length,
@@ -182,10 +186,13 @@ class InMemoryActionItemsStore {
       stats.byCategory[item.category] = (stats.byCategory[item.category] || 0) + 1;
       
       if (item.dueDate && item.status !== 'completed') {
-        const dueDate = new Date(item.dueDate);
-        if (dueDate < today) {
+        // dueDate values are date-only strings in this system; slice defends
+        // against any legacy full-ISO rows. String comparison is exact for
+        // zero-padded ISO dates.
+        const dueStr = String(item.dueDate).slice(0, 10);
+        if (dueStr < todayStr) {
           stats.overdue++;
-        } else if (dueDate.toDateString() === today.toDateString()) {
+        } else if (dueStr === todayStr) {
           stats.todayDue++;
         }
       }
