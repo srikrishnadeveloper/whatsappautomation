@@ -131,10 +131,19 @@ class InMemoryActionItemsStore {
     const item = this.items.get(id);
     if (!item || (userId && item.userId !== userId)) return null;
     const { id: _id, userId: _userId, createdAt: _createdAt, ...safeUpdates } = updates as any;
+    // The recurrence despawn logic treats createdAt !== updatedAt as proof the
+    // user touched the spawn. A same-millisecond create+edit would erase that
+    // proof and let despawn retract user data — guarantee strict ordering so
+    // the touched-signal is sound rather than clock-luck. (Supabase can't hit
+    // this: its network round trips are inherently multi-millisecond.)
+    let stamp = new Date().toISOString();
+    if (stamp <= item.createdAt) {
+      stamp = new Date(new Date(item.createdAt).getTime() + 1).toISOString();
+    }
     const updated = { 
       ...item, 
       ...safeUpdates,
-      updatedAt: new Date().toISOString() 
+      updatedAt: stamp 
     };
     this.items.set(id, updated);
     return updated;
