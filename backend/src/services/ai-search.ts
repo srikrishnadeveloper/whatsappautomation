@@ -50,7 +50,7 @@ function setCached(key: string, result: AISearchResponse): void {
  * (image descriptions, document names, extracted text, document summaries).
  * Returns the top `limit` messages, sorted by relevance descending.
  */
-function preFilterMessages(
+export function preFilterMessages(
   query: string,
   messages: MessageData[],
   limit: number = 60
