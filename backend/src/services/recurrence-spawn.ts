@@ -8,12 +8,15 @@ import { nextRecurrenceDueDate } from './recurrence';
 export async function spawnNextRecurrence(item: any, userId?: string, jwt?: string): Promise<any | null> {
   if (!item?.recurrence) return null;
   try {
-    // Uncompleting and re-completing must not duplicate the series: if a
-    // pending instance with the same title and recurrence already exists,
-    // the next occurrence is already on the list.
+    // Uncompleting and re-completing must not duplicate the series. Only a
+    // row with authoritative provenance back to this parent can prove that;
+    // title+recurrence similarity is not proof — two independent recurring
+    // tasks may legitimately share a title, and suppressing one would silently
+    // kill that series. Legacy/manual lookalikes without spawnedFromId are
+    // visible duplicates at worst, never a reason to skip a new occurrence.
     const existing = await hybridActionItems.getAll({ status: 'pending', userId, jwt });
     const dupe = existing?.data?.find((candidate: any) =>
-      candidate.id !== item.id && candidate.title === item.title && candidate.recurrence === item.recurrence);
+      candidate.id !== item.id && candidate.spawnedFromId === item.id);
     if (dupe) return null;
     return await hybridActionItems.add({
       messageId: item.messageId,

@@ -89,3 +89,23 @@ test('a user-edited spawn is NEVER retracted — it is the user\'s data now', as
   const pending = await hybridActionItems.getAll({ status: 'pending', userId });
   assert.ok(pending.data.find((c: any) => c.id === spawn.id), 'edited spawn must survive');
 });
+
+test('independent same-title recurring tasks do not suppress each other', async () => {
+  const userId = `recur-independent-${Date.now()}`;
+  const title = `independent recurrence probe ${Date.now()}`;
+  const first = await makeRecurring(userId, title);
+  await makeRecurring(userId, title);
+  const spawn = await spawnNextRecurrence({ ...first, status: 'completed' }, userId);
+  assert.ok(spawn, 'an unrelated same-title task must not kill this series');
+  assert.equal(spawn.spawnedFromId, first.id);
+});
+
+test('re-completion is suppressed by provenance even if the user renamed the spawn', async () => {
+  const userId = `recur-renamed-${Date.now()}`;
+  const item = await makeRecurring(userId, `renamed spawn probe ${Date.now()}`);
+  const spawn = await spawnNextRecurrence(item, userId);
+  assert.ok(spawn);
+  await hybridActionItems.update(spawn.id, { title: 'user renamed this series instance' }, userId);
+  const second = await spawnNextRecurrence(item, userId);
+  assert.equal(second, null, 'a surviving edited spawn from this parent still suppresses duplicate re-completion');
+});
