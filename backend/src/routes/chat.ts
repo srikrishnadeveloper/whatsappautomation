@@ -37,6 +37,7 @@ import { hybridMessageStore } from '../services/hybrid-message-store';
 import { hybridActionItems } from '../services/hybrid-action-items';
 import { filterPrivateMessages } from '../services/privacy-filter';
 import log from '../services/activity-log';
+import { parseDeadline as parseNaturalDeadline } from '../classifier/deadline-parser';
 
 /** Access-control failures are client errors, not server faults: a blanket 500
  * both misleads monitoring and implies the server is broken when it is
@@ -131,6 +132,13 @@ async function handleTaskAction(
         if (!intent.title) {
           return { action: 'none', error: 'Please specify a task title. Example: "Create task: Buy groceries"' };
         }
+        // 'create task: submit report by friday' used to hardcode dueDate:null —
+        // the deadline stayed as inert words in the title instead of becoming
+        // an actual due date. Parse natural language out of the title.
+        const parsedDeadline = parseNaturalDeadline(intent.title);
+        const dueDateStr = (parsedDeadline.found && parsedDeadline.date)
+          ? `${parsedDeadline.date.getFullYear()}-${String(parsedDeadline.date.getMonth() + 1).padStart(2, '0')}-${String(parsedDeadline.date.getDate()).padStart(2, '0')}`
+          : null;
         const item = await hybridActionItems.add({
           messageId: null,
           title: intent.title,
@@ -140,7 +148,7 @@ async function handleTaskAction(
           priority: (intent.priority as any) || 'medium',
           status: 'pending',
           category: (intent.category as any) || 'other',
-          dueDate: null,
+          dueDate: dueDateStr,
           dueTime: null,
           tags: [],
           originalMessage: query,
