@@ -222,7 +222,10 @@ async function handleTaskAction(
         return null;
     }
   } catch (err: any) {
-    return { action: 'none', error: err.message || 'Task action failed' };
+    // Internal storage/infrastructure errors would otherwise surface verbatim
+    // in the user's WhatsApp conversation — log server-side, reply generically.
+    console.error('Task action dispatch failed:', err.message);
+    return { action: 'none', error: 'Task action failed — please try again' };
   }
 }
 
