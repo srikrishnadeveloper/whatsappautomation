@@ -16,7 +16,7 @@ const PROOF_POINTS = [
 
 function LoginFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] px-4 py-8 flex items-center justify-center">
+    <main className="min-h-screen bg-[var(--bg-primary)] px-4 py-8 flex items-center justify-center">
       <div className="w-full max-w-5xl grid lg:grid-cols-[minmax(0,1fr)_350px] gap-5 items-start">
         <SignalHero
           eyebrow="Mindline sign in"
@@ -43,7 +43,7 @@ function LoginFrame({ children }: { children: ReactNode }) {
           {children}
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 
