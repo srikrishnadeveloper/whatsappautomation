@@ -376,8 +376,10 @@ router.post('/', async (req: Request, res: Response) => {
     const modelOverride = modelId as ModelId | undefined;
     const chatResponse = await chat(message.trim(), safeMessages, userId, sessionId, totalInDb, modelOverride);
 
-    // Attach task action result to the response if one was performed
-    if (taskAction && taskAction.action !== 'none') {
+    // Attach every task-action outcome, including validation/storage failures.
+    // Hiding action:'none' errors let the AI improvise success or silently drop
+    // deterministic guidance; the helper now sanitizes internal failure text.
+    if (taskAction) {
       chatResponse.message.taskAction = taskAction;
     }
 
@@ -486,8 +488,9 @@ router.post('/stream', async (req: Request, res: Response) => {
       modelOverride,
       (chunk) => {
         if (abortCtrl.signal.aborted) return;
-        // Attach taskAction to the done chunk
-        if ((chunk as any).done && taskAction && taskAction.action !== 'none') {
+        // Attach every task-action outcome to the done chunk, including
+        // validation/storage failures; internal details are sanitized above.
+        if ((chunk as any).done && taskAction) {
           (chunk as any).taskAction = taskAction;
         }
         res.write(`data: ${JSON.stringify(chunk)}\n\n`);
