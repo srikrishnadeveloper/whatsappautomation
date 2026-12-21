@@ -29,7 +29,10 @@ router.get('/blocked', async (req: Request, res: Response) => {
     const list = await getBlockedSenders(userId, userToken);
     res.json({ success: true, data: list });
   } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
+    // Internal error text (database/driver detail) must not reach API clients —
+    // log server-side, return a static message. Matches the gmail route pattern.
+    console.error('privacy blocked list failed:', err.message);
+    res.status(500).json({ success: false, error: 'Failed to load blocked senders' });
   }
 });
 
@@ -57,7 +60,8 @@ router.post('/blocked', async (req: Request, res: Response) => {
       throw validationError;
     }
   } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
+    console.error('privacy block failed:', err.message);
+    res.status(500).json({ success: false, error: 'Failed to block sender' });
   }
 });
 
@@ -76,7 +80,8 @@ router.delete('/blocked/:jid', async (req: Request, res: Response) => {
     await unblockSender(userId, jid, userToken);
     res.json({ success: true, message: `${jid} removed from block list` });
   } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
+    console.error('privacy unblock failed:', err.message);
+    res.status(500).json({ success: false, error: 'Failed to unblock sender' });
   }
 });
 
