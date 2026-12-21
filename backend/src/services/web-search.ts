@@ -8,6 +8,7 @@
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import log from './activity-log';
+import { localDateString } from './local-date';
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY;
 
@@ -80,7 +81,7 @@ Provide:
 1. A clear, direct answer
 2. Key facts with sources
 
-Be concise. Today is ${new Date().toDateString()}.`;
+Be concise. Today is ${localDateString(new Date())}.`;
 
     const result = await model.generateContent(prompt);
     const response = result.response;

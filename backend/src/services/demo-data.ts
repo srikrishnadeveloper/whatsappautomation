@@ -9,6 +9,7 @@
 import { hybridMessageStore } from './hybrid-message-store';
 import { hybridActionItems } from './hybrid-action-items';
 import log from './activity-log';
+import { localDateString, localTodayString } from './local-date';
 
 import { isDemoMode } from '../utils/demo-mode';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -89,10 +90,10 @@ export async function ensureDemoDataFresh(userId = 'demo-user'): Promise<boolean
   const existing = await hybridMessageStore.getAll({ limit: 100, userId });
   if (existing.total === 0) return seedDemoData(userId);
 
-  const today = new Date().toDateString();
+  const today = localTodayString();
   const hasCurrentDayEvidence = existing.data.some((message: any) => {
     const timestamp = message.timestamp || message.created_at;
-    return timestamp && new Date(timestamp).toDateString() === today;
+    return timestamp && localDateString(new Date(timestamp).getTime()) === today;
   });
   if (hasCurrentDayEvidence) return false;
 
