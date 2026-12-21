@@ -54,7 +54,9 @@ async function ensurePermission(): Promise<boolean> {
   }
 }
 
-function dueState(item: ActionItemLite): 'overdue' | 'due-today' | null {
+// Exported for oracle tests — the classification contract is correctness-critical:
+// misclassification either spams the user or silently drops reminders.
+export function dueState(item: ActionItemLite): 'overdue' | 'due-today' | null {
   if (!item.dueDate || item.status === 'completed' || item.status === 'cancelled') return null
   const today = localDateString()
   const due = item.dueDate.slice(0, 10)
