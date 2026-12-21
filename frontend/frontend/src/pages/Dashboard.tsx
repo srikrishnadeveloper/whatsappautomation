@@ -1113,7 +1113,7 @@ export default function Dashboard() {
                   {/* Source avatar */}
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-[13px] font-semibold ${
                     item.source === 'gmail'
-                      ? 'bg-red-50 text-red-600 dark:bg-red-900/30 ring-1 ring-red-100 dark:ring-red-900'
+                      ? 'bg-red-50 text-red-700 dark:bg-red-900/30 ring-1 ring-red-100 dark:ring-red-900'
                       : 'bg-green-50 text-green-700 dark:bg-green-900/30 ring-1 ring-green-100 dark:ring-green-900'
                   }`}>
                     <span aria-hidden="true">{initialsFor(item.from)}</span>

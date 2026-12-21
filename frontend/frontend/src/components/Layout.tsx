@@ -165,7 +165,7 @@ export default function Layout() {
         {/* Workspace Header */}
         <div className="px-4 py-5 mb-2">
           <div className="flex items-center gap-3 px-2 py-1.5 rounded-lg transition-colors group">
-            <div className="w-8 h-8 rounded-xl bg-[var(--accent-light)] border border-[rgba(8,116,86,0.18)] flex items-center justify-center relative shrink-0" aria-label="Mindline Logo">
+            <div className="w-8 h-8 rounded-xl bg-[var(--accent-light)] border border-[rgba(8,116,86,0.18)] flex items-center justify-center relative shrink-0" role="img" aria-label="Mindline Logo">
               <MessageSquare className="w-4 h-4 text-[var(--accent-primary)]" />
               <span className="absolute -right-0.5 -top-0.5 w-2 h-2 rounded-full bg-[var(--accent-primary)] border border-[var(--bg-surface)]" />
             </div>

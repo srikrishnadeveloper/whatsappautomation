@@ -689,7 +689,7 @@ export default function Connect() {
               <CheckCircle2 className="w-5 h-5 text-emerald-700" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold text-[var(--text-primary)]">Connected</h3>
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Connected</h2>
               <p className="text-xs text-[var(--text-secondary)] truncate">Monitoring messages</p>
             </div>
           </div>

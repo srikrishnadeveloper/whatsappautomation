@@ -427,7 +427,7 @@ h1, h2, h3, h4, h5, h6 {
   --bg-active: rgba(8, 116, 86, 0.11);
   --text-primary: #17231D;
   --text-secondary: #48584F;
-  --text-muted: #77847D;
+  --text-muted: #62716A;
   --border-subtle: #DCE5DE;
   --border-medium: #C7D4CB;
   --accent-primary: #087456;
@@ -603,7 +603,7 @@ h1, h2, h3, h4, h5, h6 {
   --bg-hover: rgba(23, 35, 29, 0.055);
   --text-primary: #17231D;
   --text-secondary: #48584F;
-  --text-muted: #77847D;
+  --text-muted: #62716A;
   --border-subtle: #DCE5DE;
   --accent-primary: #087456;
   --accent-light: rgba(8, 116, 86, 0.11);
