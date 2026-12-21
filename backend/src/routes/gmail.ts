@@ -88,7 +88,7 @@ router.post('/save-tokens', async (req: Request, res: Response) => {
     console.error('Save Gmail tokens error:', err.message);
     res.status(500).json({
       error: true,
-      message: err.message?.includes('ENCRYPTION_SECRET') ? err.message : 'Failed to save Gmail tokens'
+      message: 'Failed to save Gmail tokens'
     });
   }
 });
@@ -128,7 +128,7 @@ router.post('/sync', async (req: Request, res: Response) => {
         message: 'Gmail token expired or missing. Please sign out and sign in again with Google to reconnect.',
       });
     }
-    res.status(500).json({ error: true, message: err.message || 'Gmail sync failed' });
+    res.status(500).json({ error: true, message: 'Gmail sync failed' });
   }
 });
 
@@ -251,7 +251,7 @@ router.post('/check-new', async (req: Request, res: Response) => {
     if (err.message?.includes('401') || err.message?.includes('403') || err.message?.includes('No Gmail access token')) {
       return res.status(401).json({ error: true, reconnect: true, message: 'Token expired' });
     }
-    res.status(500).json({ error: true, message: err.message || 'Check failed' });
+    res.status(500).json({ error: true, message: 'Gmail check failed' });
   }
 });
 

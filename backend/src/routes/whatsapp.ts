@@ -318,8 +318,7 @@ router.get('/qr-image', async (req: Request, res: Response) => {
     // Popup server not running or no QR available
     res.status(503).json({ 
       success: false, 
-      error: 'QR server not available',
-      details: error.message 
+      error: 'QR server not available'
     });
   }
 });

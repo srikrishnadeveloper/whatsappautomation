@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { USER_DATA_TABLES, deleteAuthUserAccount } from '../services/account-deletion';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { buildWikiMarkdown, redactSensitive, wikiPathForDate } from '../services/wiki-export';
 import type { DailySummaryData } from '../services/daily-summary';
@@ -614,4 +614,23 @@ test('wiki daily path uses the owner-local calendar date', () => {
   // page must land on the owner's Dec 17, not UTC's Dec 16.
   const p = wikiPathForDate('2026-12-16T20:30:00.000Z');
   assert.ok(p.includes('2026-12-17'), `expected owner-local date in path, got ${p}`);
+});
+
+test('5xx API responses do not echo internal error text', () => {
+  const routesDir = path.resolve(__dirname, '..', '..', 'src/routes');
+  for (const file of readdirSync(routesDir).filter(f => f.endsWith('.ts'))) {
+    const source = readFileSync(path.join(routesDir, file), 'utf8');
+    assert.doesNotMatch(
+      source,
+      /res\.status\(5\d\d\)\.json\(\{[^}]*(?:error|message|details):\s*(?:err|error)\??\.message/,
+      `${file} must not expose raw internal error text in a 5xx response`
+    );
+    assert.doesNotMatch(
+      source,
+      /res\.status\(5\d\d\)\.json\(\{[^}]*(?:error|message|details):\s*['"][^'"]*['"]\s*\+\s*(?:err|error)\.message/,
+      `${file} must not concatenate internal error text into a 5xx response`
+    );
+  }
+  const chat = readFileSync(path.join(routesDir, 'chat.ts'), 'utf8');
+  assert.match(chat, /denied \? error\.message : 'Chat request failed'/);
 });

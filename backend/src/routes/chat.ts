@@ -46,7 +46,10 @@ import { localDateString } from '../services/local-date';
 function sendChatError(res: Response, error: any, logMessage: string): void {
   const denied = typeof error?.message === 'string' && error.message.startsWith('Access denied');
   if (!denied) log.error(logMessage, error?.message);
-  res.status(denied ? 403 : 500).json({ success: false, error: error?.message ?? 'Unknown error' });
+  res.status(denied ? 403 : 500).json({
+    success: false,
+    error: denied ? error.message : 'Chat request failed',
+  });
 }
 
 const router = Router();
