@@ -5,7 +5,7 @@
  */
 
 import { hybridMessageStore } from './hybrid-message-store';
-import { localDateString, localDayRangeUtc } from './local-date';
+import { localDateString, localDayRangeUtc, localTodayString } from './local-date';
 import { hybridActionItems } from './hybrid-action-items';
 
 export interface DailySummaryData {
@@ -51,9 +51,16 @@ export function generateNarrativeSummary(data: {
   }
 
   let narrative = '';
-  const dateObj = new Date(date);
-  const isToday = dateObj.toDateString() === new Date().toDateString();
-  const dayPrefix = isToday ? 'Today' : `On ${dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`;
+  // The date field is the UTC instant of the owner-local day's start. Label
+  // by the owner-local calendar day it summarizes, not the server-local
+  // rendering of that instant — otherwise the IST-midnight instant (18:30Z
+  // the previous evening) never equals "today" and every label reads a day
+  // early. UTC-noon of the owner-local day is safe for every timezone.
+  const dayStr = localDateString(new Date(date).getTime());
+  const [ly, lm, ld] = dayStr.split('-').map(Number);
+  const noonUtc = new Date(Date.UTC(ly, lm - 1, ld, 12));
+  const isToday = dayStr === localTodayString();
+  const dayPrefix = isToday ? 'Today' : `On ${noonUtc.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}`;
 
   if (messageCount === 1) {
     narrative += `${dayPrefix}, you received 1 message from ${senders[0]}.`;
