@@ -71,5 +71,6 @@ describe('build identity surface', () => {
     expect(config).toContain('vite\\.config\\.[cm]?[jt]s\\.timestamp-');
     expect(config).not.toContain(".includes('.timestamp-')");
     expect(config).not.toContain('.includes(".timestamp-")');
+    expect(config).toContain('if (process.env.VERCEL) return sha');
   });
 });

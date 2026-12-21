@@ -7,6 +7,9 @@ import { execSync } from 'child_process'
 function buildCommit() {
   try {
     const sha = execSync('git rev-parse --short=10 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+    // Cloud builds (VERCEL=1) clone the pinned commit themselves — install-time
+    // noise there is packaging artifacts, not developer dirt.
+    if (process.env.VERCEL) return sha
     const raw = execSync('git status --porcelain', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
     // vite drops a timestamped temp bundle next to TypeScript configs while
     // evaluating them — that artifact is the build itself, not user dirt.
