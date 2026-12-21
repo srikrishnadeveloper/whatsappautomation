@@ -18,7 +18,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { randomUUID } from 'crypto';
 import log from './activity-log';
-import { ownerLocalDate } from './local-date';
+import { ownerLocalDate, localOffsetMinutes } from './local-date';
 import { supabase } from '../config/supabase';
 import { encryptContent, decryptContent } from './encryption';
 import { isDemoMode } from '../utils/demo-mode';
@@ -723,44 +723,60 @@ function extractKeywordsSync(query: string): string[] {
 
 interface DateRange { dateFrom: string; dateTo: string; }
 
+// Owner-local day arithmetic: the owner lives in IST (configurable), but the
+// server runs UTC. Server-local midnight boundaries filter the wrong calendar
+// day for the owner — before 05:30 IST the UTC date is still yesterday, so
+// "what did I miss today" would silently scan the wrong day. The same file
+// already tells the model the owner-local date; the filter must agree with it.
+function ownerLocalParts(now: Date): { y: number; m: number; d: number; dow: number } {
+  const shifted = new Date(now.getTime() + localOffsetMinutes() * 60000);
+  return {
+    y: shifted.getUTCFullYear(),
+    m: shifted.getUTCMonth(),
+    d: shifted.getUTCDate(),
+    dow: shifted.getUTCDay(),
+  };
+}
+
+// UTC instants bounding one owner-local calendar day. Date.UTC handles
+// month/year overflow, so day arithmetic is safe on any offset.
+function ownerDayRange(y: number, m: number, d: number): { startMs: number; endMs: number } {
+  const startMs = Date.UTC(y, m, d) - localOffsetMinutes() * 60000;
+  return { startMs, endMs: startMs + 24 * 3600 * 1000 - 1 };
+}
+
 function detectDateQuery(query: string): DateRange | null {
   const q = query.toLowerCase();
   const now = new Date();
+  const { y, m, d, dow } = ownerLocalParts(now);
+  const today = ownerDayRange(y, m, d);
+  const endOfToday = new Date(today.endMs).toISOString();
 
   if (/\btoday\b/.test(q)) {
-    const s = new Date(now); s.setHours(0, 0, 0, 0);
-    const e = new Date(now); e.setHours(23, 59, 59, 999);
-    return { dateFrom: s.toISOString(), dateTo: e.toISOString() };
+    return { dateFrom: new Date(today.startMs).toISOString(), dateTo: endOfToday };
   }
   if (/\byesterday\b/.test(q)) {
-    const d = new Date(now); d.setDate(d.getDate() - 1);
-    const s = new Date(d); s.setHours(0, 0, 0, 0);
-    const e = new Date(d); e.setHours(23, 59, 59, 999);
-    return { dateFrom: s.toISOString(), dateTo: e.toISOString() };
+    const r = ownerDayRange(y, m, d - 1);
+    return { dateFrom: new Date(r.startMs).toISOString(), dateTo: new Date(r.endMs).toISOString() };
   }
   if (/\bthis\s+week\b/.test(q)) {
-    const day = now.getDay();
-    const s = new Date(now); s.setDate(now.getDate() - day); s.setHours(0, 0, 0, 0);
-    const e = new Date(now); e.setHours(23, 59, 59, 999);
-    return { dateFrom: s.toISOString(), dateTo: e.toISOString() };
+    const start = ownerDayRange(y, m, d - dow);
+    return { dateFrom: new Date(start.startMs).toISOString(), dateTo: endOfToday };
   }
   if (/\blast\s+week\b/.test(q)) {
-    const day = now.getDay();
-    const e = new Date(now); e.setDate(now.getDate() - day - 1); e.setHours(23, 59, 59, 999);
-    const s = new Date(e); s.setDate(e.getDate() - 6); s.setHours(0, 0, 0, 0);
-    return { dateFrom: s.toISOString(), dateTo: e.toISOString() };
+    const end = ownerDayRange(y, m, d - dow - 1);
+    const start = ownerDayRange(y, m, d - dow - 7);
+    return { dateFrom: new Date(start.startMs).toISOString(), dateTo: new Date(end.endMs).toISOString() };
   }
   if (/\bthis\s+month\b/.test(q)) {
-    const s = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-    const e = new Date(now); e.setHours(23, 59, 59, 999);
-    return { dateFrom: s.toISOString(), dateTo: e.toISOString() };
+    const start = ownerDayRange(y, m, 1);
+    return { dateFrom: new Date(start.startMs).toISOString(), dateTo: endOfToday };
   }
   const lastN = q.match(/\blast\s+(\d+)\s+days?\b/);
   if (lastN) {
     const n = parseInt(lastN[1], 10);
-    const s = new Date(now); s.setDate(now.getDate() - n); s.setHours(0, 0, 0, 0);
-    const e = new Date(now); e.setHours(23, 59, 59, 999);
-    return { dateFrom: s.toISOString(), dateTo: e.toISOString() };
+    const start = ownerDayRange(y, m, d - n);
+    return { dateFrom: new Date(start.startMs).toISOString(), dateTo: endOfToday };
   }
   return null;
 }
