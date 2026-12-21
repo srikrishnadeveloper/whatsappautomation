@@ -1701,7 +1701,7 @@ export async function startWhatsApp(force: boolean = false): Promise<void> {
     connectionPhase = 'idle';
     updateWhatsAppState({
       status: 'error',
-      error: error.message
+      error: 'WhatsApp connection failed — please try connecting again'
     });
   }
 }
