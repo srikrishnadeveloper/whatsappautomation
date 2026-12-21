@@ -326,7 +326,15 @@ class HybridMessageStore {
         const exists = await this.supabaseStore.existsByMessageKey(key, write.userId, write.jwt).catch(() => false);
         if (exists) return true;
       }
-      await this.supabaseStore.add(write.payload, write.userId, write.jwt);
+      // JWT-expiry fallback: a write enqueued with a user JWT cannot flush
+      // once that token expires (~1h) — guaranteed data loss at the 24h drop.
+      // Retry JWT-less on failure, the same client server-side writes use.
+      try {
+        await this.supabaseStore.add(write.payload, write.userId, write.jwt);
+      } catch (err) {
+        if (!write.jwt) throw err;
+        await this.supabaseStore.add(write.payload, write.userId, undefined);
+      }
       return true;
     });
   }

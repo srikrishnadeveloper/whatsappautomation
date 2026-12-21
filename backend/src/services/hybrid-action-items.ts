@@ -337,7 +337,13 @@ class HybridActionItemsStore {
   private startRetryLoop() {
     actionItemWriteQueue.startRetryLoop(async (write: PendingWrite) => {
       if (!this.supabaseStore) throw new Error('Supabase unavailable');
-      await this.supabaseStore.create(write.payload, write.userId, write.jwt);
+      try {
+        await this.supabaseStore.create(write.payload, write.userId, write.jwt);
+      } catch (err) {
+        // JWT-expiry fallback — see hybrid-message-store.
+        if (!write.jwt) throw err;
+        await this.supabaseStore.create(write.payload, write.userId, undefined);
+      }
       return true;
     });
   }
