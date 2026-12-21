@@ -406,9 +406,11 @@ test('request body limits are bounded and general API quota is tighter', () => {
 });
 
 
-test('vercel preview cors requires project separator prefix', () => {
+test('vercel preview cors requires project and owning-team generated host shape', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/index.ts'), 'utf8');
   assert.match(source, /startsWith\('whatsappautomation-'\)/);
+  assert.match(source, /endsWith\('-srikrishnadevelopers-projects\.vercel\.app'\)/);
+  assert.match(source, /url\.protocol === 'https:'/);
   assert.doesNotMatch(source, /startsWith\('whatsappautomation'\)/);
 });
 
@@ -574,7 +576,7 @@ test('explicit demo mode isolates stores and disables real connector startup', (
 test('demo cors allows loopback dev ports without weakening production vercel rules', () => {
   const source = readFileSync(path.resolve(__dirname, '..', '..', 'src/index.ts'), 'utf8');
   assert.match(source, /isDemoMode\(\)[\s\S]*?url\.hostname === 'localhost'/);
-  assert.match(source, /host\.endsWith\('\.vercel\.app'\)[\s\S]*?startsWith\('whatsappautomation-'\)/);
+  assert.match(source, /startsWith\('whatsappautomation-'\)[\s\S]*?endsWith\('-srikrishnadevelopers-projects\.vercel\.app'\)/);
 });
 
 test('backend can serve a production frontend build when present', () => {

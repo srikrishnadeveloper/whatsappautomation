@@ -93,10 +93,18 @@ app.use(cors({
         // Fall through to the explicit rejection below.
       }
     }
-    // Allow only this project's Vercel preview URLs, never every *.vercel.app site.
+    // Allow only this project's generated Vercel preview URLs, never every
+    // *.vercel.app site. A bare project-name prefix is still attacker-
+    // registerable globally (whatsappautomation-evil.vercel.app); generated
+    // team deployment hosts carry the owning team suffix.
     try {
-      const host = new URL(origin).hostname;
-      if (host.endsWith('.vercel.app') && host.split('.')[0].startsWith('whatsappautomation-')) {
+      const url = new URL(origin);
+      const host = url.hostname;
+      if (
+        url.protocol === 'https:'
+        && host.startsWith('whatsappautomation-')
+        && host.endsWith('-srikrishnadevelopers-projects.vercel.app')
+      ) {
         return callback(null, true);
       }
     } catch {
