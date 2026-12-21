@@ -224,11 +224,11 @@ interface GmailMessageFull {
   };
 }
 
-function getHeader(headers: GmailMessageHeader[], name: string): string {
+export function getHeader(headers: GmailMessageHeader[], name: string): string {
   return headers.find(h => h.name.toLowerCase() === name.toLowerCase())?.value || '';
 }
 
-function parseFromHeader(from: string): { name: string; email: string } {
+export function parseFromHeader(from: string): { name: string; email: string } {
   const match = from.match(/^(.+?)\s*<(.+?)>$/);
   if (match) return { name: match[1].replace(/"/g, '').trim(), email: match[2] };
   return { name: from, email: from };
@@ -243,33 +243,45 @@ function decodeBase64Url(data: string): string {
   }
 }
 
-function extractTextBody(payload: GmailMessageFull['payload']): string {
-  // Direct body
+function stripHtmlToText(html: string): string {
+  return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 2000);
+}
+
+// Find the first decodable body of a mime type at ANY nesting depth. Real
+// mail nests arbitrarily — the classic newsletter shape is
+// multipart/mixed > multipart/related > multipart/alternative > text/plain —
+// and a fixed-depth walk silently extracts nothing, so the AI ends up
+// classifying an empty string. Depth-first order matches MIME semantics:
+// earlier alternatives are the sender's preferred representations.
+function findBodyAtDepth(part: GmailMessagePart, mimeType: string): string | null {
+  if (part.mimeType === mimeType && part.body?.data) {
+    return decodeBase64Url(part.body.data);
+  }
+  if (part.parts) {
+    for (const sub of part.parts) {
+      const found = findBodyAtDepth(sub, mimeType);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+export function extractTextBody(payload: GmailMessageFull['payload']): string {
+  // Direct body (non-multipart messages)
   if (payload.body?.data) {
     return decodeBase64Url(payload.body.data);
   }
 
-  // Recursive parts
   if (payload.parts) {
+    // text/plain preferred at any depth
     for (const part of payload.parts) {
-      if (part.mimeType === 'text/plain' && part.body?.data) {
-        return decodeBase64Url(part.body.data);
-      }
+      const plain = findBodyAtDepth(part, 'text/plain');
+      if (plain) return plain;
     }
-    // Fallback to HTML if no plain text
+    // HTML fallback at any depth, stripped to text
     for (const part of payload.parts) {
-      if (part.mimeType === 'text/html' && part.body?.data) {
-        const html = decodeBase64Url(part.body.data);
-        return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 2000);
-      }
-      // Nested multipart
-      if (part.parts) {
-        for (const sub of part.parts) {
-          if (sub.mimeType === 'text/plain' && sub.body?.data) {
-            return decodeBase64Url(sub.body.data);
-          }
-        }
-      }
+      const html = findBodyAtDepth(part, 'text/html');
+      if (html) return stripHtmlToText(html);
     }
   }
   return '';
