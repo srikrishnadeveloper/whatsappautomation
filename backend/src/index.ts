@@ -67,7 +67,9 @@ const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:3000',
   'https://whatsappautomation-gamma.vercel.app',
-  'https://whatsappautomation.vercel.app',
+  // NOTE: the bare whatsappautomation.vercel.app host is deliberately absent —
+  // it serves a foreign unrelated app (verified 2026-12-21), so allowing it
+  // here would extend credentialed API access to whatever runs there.
   process.env.FRONTEND_URL
 ].filter(Boolean) as string[];
 
