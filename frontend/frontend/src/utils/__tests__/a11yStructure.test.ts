@@ -46,3 +46,13 @@ describe('accessibility structural pins', () => {
     expect(src).toContain('id="capabilities-heading"');
   });
 });
+
+describe('contrast structural pins', () => {
+  it('sidebar connected badge carries sufficient-contrast light color and a dark variant', () => {
+    // Production-proven: bare text-emerald-700 measures ~4.3:1 on the translucent
+    // active tint — below WCAG AA for 10px text — and lacked a dark-mode variant.
+    const layout = read('src/components/Layout.tsx');
+    expect(layout).toMatch(/text-emerald-800 dark:text-emerald-400"?>on</);
+    expect(layout).not.toMatch(/text-emerald-700[^"]*>on</);
+  });
+});
