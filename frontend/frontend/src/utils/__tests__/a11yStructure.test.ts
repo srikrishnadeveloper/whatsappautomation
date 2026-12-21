@@ -56,3 +56,11 @@ describe('contrast structural pins', () => {
     expect(layout).not.toMatch(/text-emerald-700[^"]*>on</);
   });
 });
+
+describe('production privacy surface', () => {
+  it('backend log mirroring is gated to development builds', () => {
+    const main = read('src/main.tsx');
+    expect(main).toMatch(/if \(import\.meta\.env\.DEV\) \{[\s\S]*startBrowserLogger\(\)/);
+    expect(main).not.toMatch(/^startBrowserLogger\(\)/m);
+  });
+});
