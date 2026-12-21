@@ -291,8 +291,11 @@ export async function listSessionsFromDb(userId: string): Promise<SessionMeta[]>
 
 export async function deleteSession(sessionId: string, userId?: string): Promise<boolean> {
   const meta = sessionMetaStore.get(sessionId);
-  // Ownership check: if userId is provided, verify the session belongs to this user
-  if (userId && meta && meta.userId !== userId) return false;
+  // Ownership must fail CLOSED: a missing userId is not a wildcard. Chat
+  // history is private message data — the permissive reading turns any
+  // future caller that forgets the argument into a cross-user delete.
+  if (!userId) return false;
+  if (meta && meta.userId !== userId) return false;
   conversationStore.delete(sessionId);
   sessionMetaStore.delete(sessionId);
   if (meta) {
@@ -313,8 +316,8 @@ export async function deleteSession(sessionId: string, userId?: string): Promise
 export function renameSession(sessionId: string, title: string, userId?: string): boolean {
   const meta = sessionMetaStore.get(sessionId);
   if (!meta) return false;
-  // Ownership check
-  if (userId && meta.userId !== userId) return false;
+  // Ownership fails closed here too — see deleteSession.
+  if (!userId || meta.userId !== userId) return false;
   meta.title = title;
   // Use lightweight rename — does NOT update last_message_at so renamed sessions
   // stay at their natural position in the list (not promoted to top).
