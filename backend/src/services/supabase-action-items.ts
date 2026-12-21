@@ -10,6 +10,7 @@ import { localTodayString } from './local-date';
 import log from './activity-log';
 import { EventEmitter } from 'events';
 import { encryptContent, decryptContent } from './encryption';
+import { parseDeadline as parseNaturalDeadline, extractTime } from '../classifier/deadline-parser';
 
 export interface ActionItem {
   id: string;
@@ -368,16 +369,32 @@ class SupabaseActionItemsService extends EventEmitter {
 
   // Helper methods
   private parseDeadline(deadline: string): { date: string | null; time: string | null } {
-    try {
-      const date = new Date(deadline);
-      if (isNaN(date.getTime())) return { date: null, time: null };
-      return {
-        date: date.toISOString(),
-        time: date.toTimeString().slice(0, 5),
-      };
-    } catch {
-      return { date: null, time: null };
+    // Classifier deadline strings are natural language ('tomorrow', 'by friday',
+    // 'oct 15') — new Date() parses almost none of them, so due dates were
+    // silently dropped for nearly every task. The classifier's parser is
+    // tested against this exact grammar.
+    const parsed = parseNaturalDeadline(deadline);
+    if (!parsed.found || !parsed.date) return { date: null, time: null };
+    const d = parsed.date;
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    // Surface a time only when the message states one explicitly — the
+    // parser's 23:59 end-of-day sentinel is a date boundary, not a real time.
+    const t = extractTime(deadline);
+    let time: string | null = null;
+    if (t.found && t.time) {
+      const m = t.time.match(/(\d{1,2}):?(\d{2})?\s*(am|pm)/i);
+      if (m) {
+        let hours = parseInt(m[1]);
+        const minutes = m[2] ? parseInt(m[2]) : 0;
+        const period = m[3].toLowerCase();
+        if (period === 'pm' && hours < 12) hours += 12;
+        if (period === 'am' && hours === 12) hours = 0;
+        if (hours <= 23 && minutes <= 59) {
+          time = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+        }
+      }
     }
+    return { date, time };
   }
 
   private extractTags(content: string, category: string): string[] {

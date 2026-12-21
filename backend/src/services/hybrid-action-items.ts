@@ -7,6 +7,7 @@ import { hasSupabaseCredentials } from '../config/supabase';
 import { PendingWriteQueue, PendingWrite } from './pending-writes';
 
 import { isDemoMode } from '../utils/demo-mode';
+import { parseDeadline as parseNaturalDeadline } from '../classifier/deadline-parser';
 const actionItemWriteQueue = new PendingWriteQueue('pending-actionitem-writes.json', 'action-item');
 
 export interface ActionItem {
@@ -295,7 +296,15 @@ class HybridActionItemsStore {
       priority: (classification.priority as any) || 'medium',
       status: 'pending' as const,
       category: (classification.category as any) || 'other',
-      dueDate: null,
+      dueDate: (() => {
+        // The fallback path used to hardcode null — a queued/in-memory item
+        // silently lost the deadline even when the classifier found one.
+        if (!classification.deadline) return null;
+        const parsed = parseNaturalDeadline(classification.deadline);
+        if (!parsed.found || !parsed.date) return null;
+        const d = parsed.date;
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      })(),
       dueTime: null,
       tags: [],
       originalMessage: content,
