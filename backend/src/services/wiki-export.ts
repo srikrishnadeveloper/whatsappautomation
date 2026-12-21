@@ -4,6 +4,7 @@
  */
 
 import type { DailySummaryData } from './daily-summary';
+import { fetchWithTimeout } from '../utils/with-timeout';
 import { localDateString, localTodayString } from './local-date';
 
 export interface WikiExportOptions {
@@ -169,7 +170,7 @@ export async function writeWikiMarkdownToGitHub(markdown: string, dateIso: strin
   };
 
   let sha: string | undefined;
-  const existing = await fetch(`${GITHUB_API}/repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`, { headers });
+  const existing = await fetchWithTimeout(`${GITHUB_API}/repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`, { headers });
   if (existing.ok) {
     const json: any = await existing.json();
     sha = json.sha;
@@ -177,7 +178,7 @@ export async function writeWikiMarkdownToGitHub(markdown: string, dateIso: strin
     throw await githubError(existing);
   }
 
-  const put = await fetch(`${GITHUB_API}/repos/${repo}/contents/${encodedPath}`, {
+  const put = await fetchWithTimeout(`${GITHUB_API}/repos/${repo}/contents/${encodedPath}`, {
     method: 'PUT',
     headers,
     body: JSON.stringify({

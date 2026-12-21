@@ -5,6 +5,7 @@
  */
 
 import { getSupabaseClient, createAuthenticatedClient } from '../config/supabase';
+import { fetchWithTimeout } from '../utils/with-timeout';
 import { clampPagination } from '../utils/pagination';
 import { classifyWithAI, classifyWithRules } from './ai-classifier';
 import log from './activity-log';
@@ -132,7 +133,7 @@ export async function getValidAccessToken(userId: string, userToken?: string): P
   if (refreshToken && GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
     try {
       console.log('🔄 Gmail: attempting token refresh...');
-      const res = await fetch(GOOGLE_TOKEN_URL, {
+      const res = await fetchWithTimeout(GOOGLE_TOKEN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
@@ -305,7 +306,7 @@ async function gmailList(
   });
   if (pageToken) params.set('pageToken', pageToken);
 
-  const res = await fetch(`${GMAIL_API}/messages?${params}`, {
+  const res = await fetchWithTimeout(`${GMAIL_API}/messages?${params}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
@@ -326,7 +327,7 @@ async function gmailList(
  * Fetch a single Gmail message
  */
 async function gmailGet(accessToken: string, messageId: string): Promise<GmailMessageFull> {
-  const res = await fetch(`${GMAIL_API}/messages/${messageId}?format=full`, {
+  const res = await fetchWithTimeout(`${GMAIL_API}/messages/${messageId}?format=full`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
@@ -342,7 +343,7 @@ async function gmailGet(accessToken: string, messageId: string): Promise<GmailMe
  * Get user's Gmail profile (email address)
  */
 export async function getGmailProfile(accessToken: string): Promise<{ emailAddress: string }> {
-  const res = await fetch(`${GMAIL_API}/profile`, {
+  const res = await fetchWithTimeout(`${GMAIL_API}/profile`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 
