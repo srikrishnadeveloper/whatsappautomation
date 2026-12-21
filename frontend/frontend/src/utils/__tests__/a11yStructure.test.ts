@@ -64,3 +64,12 @@ describe('production privacy surface', () => {
     expect(main).not.toMatch(/^startBrowserLogger\(\)/m);
   });
 });
+
+describe('build identity surface', () => {
+  it('excludes only vite config evaluation temporaries, never arbitrary timestamp-named source dirt', () => {
+    const config = read('vite.config.ts');
+    expect(config).toContain('vite\\.config\\.[cm]?[jt]s\\.timestamp-');
+    expect(config).not.toContain(".includes('.timestamp-')");
+    expect(config).not.toContain('.includes(".timestamp-")');
+  });
+});
