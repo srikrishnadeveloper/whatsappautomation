@@ -54,7 +54,7 @@ router.get('/', async (req, res) => {
     });
   } catch (error: any) {
     console.error('Error fetching messages:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Failed to process message request' });
   }
 });
 
@@ -98,7 +98,7 @@ router.get('/export', async (req, res) => {
     res.json({ exportedAt: new Date().toISOString(), count: rows.length, truncated: result.total > rows.length, messages: rows });
   } catch (error: any) {
     console.error('Error exporting messages:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Failed to process message request' });
   }
 });
 
@@ -109,7 +109,7 @@ router.get('/stats', async (req, res) => {
     res.json({ success: true, data: stats, storage: hybridMessageStore.getStorageType() });
   } catch (error: any) {
     console.error('Error fetching stats:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Failed to process message request' });
   }
 });
 
@@ -123,7 +123,7 @@ router.get('/:id', async (req, res) => {
     res.json({ success: true, data: msg, storage: hybridMessageStore.getStorageType() });
   } catch (error: any) {
     console.error('Error fetching message:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Failed to process message request' });
   }
 });
 
@@ -154,7 +154,7 @@ router.post('/', async (req, res) => {
     res.status(201).json({ success: true, data: newMsg, storage: hybridMessageStore.getStorageType() });
   } catch (error: any) {
     console.error('Error creating message:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Failed to process message request' });
   }
 });
 
@@ -184,7 +184,7 @@ router.patch('/:id', async (req, res) => {
     res.json({ success: true, data: updated, storage: hybridMessageStore.getStorageType() });
   } catch (error: any) {
     console.error('Error updating message:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Failed to process message request' });
   }
 });
 
@@ -195,7 +195,7 @@ router.delete('/clear', async (req, res) => {
     res.json({ success: true, message: `Cleared ${count} messages`, count, storage: hybridMessageStore.getStorageType() });
   } catch (error: any) {
     console.error('Error clearing messages:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Failed to process message request' });
   }
 });
 
@@ -209,7 +209,7 @@ router.delete('/:id', async (req, res) => {
     res.json({ success: true, message: 'Message deleted', storage: hybridMessageStore.getStorageType() });
   } catch (error: any) {
     console.error('Error deleting message:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Failed to process message request' });
   }
 });
 
@@ -243,7 +243,7 @@ router.post('/bulk', async (req, res) => {
     res.status(201).json({ success: true, data: results, count: results.length, storage: hybridMessageStore.getStorageType() });
   } catch (error: any) {
     console.error('Error bulk creating messages:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Failed to process message request' });
   }
 });
 

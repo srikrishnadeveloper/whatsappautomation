@@ -495,7 +495,7 @@ router.post('/stream', async (req: Request, res: Response) => {
     if (!res.headersSent) {
       sendChatError(res, error, 'Chat route error');
     } else {
-      res.write(`data: ${JSON.stringify({ done: true, error: error.message })}\n\n`);
+      res.write(`data: ${JSON.stringify({ done: true, error: 'Chat request failed' })}\n\n`);
       res.end();
     }
   }

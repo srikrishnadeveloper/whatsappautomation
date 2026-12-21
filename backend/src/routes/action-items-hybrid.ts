@@ -83,7 +83,7 @@ router.get('/', async (req: Request, res: Response) => {
     res.json({ success: true, data: result.data, total: result.total, filters: { status, priority, category, search }, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
     console.error('Error fetching action items:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 
@@ -120,7 +120,8 @@ router.get('/export', async (req: Request, res: Response) => {
     res.setHeader('Content-Disposition', `attachment; filename="action-items-${stamp}.json"`);
     res.json({ exportedAt: new Date().toISOString(), count: rows.length, truncated: result.total > rows.length, actionItems: rows });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('action-items-hybrid.ts request failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 
@@ -130,7 +131,8 @@ router.get('/stats', async (req: Request, res: Response) => {
     const stats = await hybridActionItems.getStats(req.userId, req.supabaseToken);
     res.json({ success: true, data: stats, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('action-items-hybrid.ts request failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 
@@ -141,7 +143,8 @@ router.get('/:id', async (req: Request, res: Response) => {
     if (!item) return res.status(404).json({ success: false, error: 'Action item not found' });
     res.json({ success: true, data: item, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('action-items-hybrid.ts request failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 
@@ -174,7 +177,8 @@ router.post('/', async (req: Request, res: Response) => {
     broadcast(req.userId, 'created', item);
     res.status(201).json({ success: true, data: item, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('action-items-hybrid.ts request failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 
@@ -216,7 +220,8 @@ router.patch('/:id', async (req: Request, res: Response) => {
     }
     res.json({ success: true, data: item, spawned, despawned, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('action-items-hybrid.ts request failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 
@@ -239,7 +244,8 @@ router.post('/bulk/complete', async (req: Request, res: Response) => {
     }
     res.json({ success: true, completed, failed });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('action-items-hybrid.ts request failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 
@@ -255,7 +261,8 @@ router.post('/:id/complete', async (req: Request, res: Response) => {
 
     res.json({ success: true, data: item, spawned, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('action-items-hybrid.ts request failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 
@@ -266,7 +273,8 @@ router.delete('/clear', async (req: Request, res: Response) => {
     broadcast(req.userId, 'cleared', { count });
     res.json({ success: true, message: `Cleared ${count} action items`, count, storage: hybridActionItems.getStorageType() });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('action-items-hybrid.ts request failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 
@@ -278,7 +286,8 @@ router.delete('/:id', async (req: Request, res: Response) => {
     broadcast(req.userId, 'deleted', { id: req.params.id });
     res.json({ success: true, message: 'Action item deleted' });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('action-items-hybrid.ts request failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 
@@ -299,7 +308,8 @@ router.post('/bulk/delete', async (req: Request, res: Response) => {
     }
     res.json({ success: true, deleted, failed });
   } catch (error: any) {
-    res.status(500).json({ success: false, error: error.message });
+    console.error('action-items-hybrid.ts request failed:', error);
+    res.status(500).json({ success: false, error: 'Failed to process action item request' });
   }
 });
 

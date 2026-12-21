@@ -49,8 +49,7 @@ router.get('/', async (req, res) => {
     console.error('Error fetching stats:', error);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Failed to load statistics' });
   }
 });
 
@@ -92,8 +91,7 @@ router.get('/timeline', async (req, res) => {
     console.error('Error fetching timeline:', error);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Failed to load statistics' });
   }
 });
 
@@ -125,8 +123,7 @@ router.get('/top-senders', async (req, res) => {
     console.error('Error fetching top senders:', error);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Failed to load statistics' });
   }
 });
 
@@ -153,8 +150,7 @@ router.get('/summary', async (req, res) => {
     console.error('Error fetching summary:', error);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Failed to load statistics' });
   }
 });
 

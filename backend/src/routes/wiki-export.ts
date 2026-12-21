@@ -54,7 +54,7 @@ router.get('/daily', async (req, res) => {
     });
   } catch (error: any) {
     console.error('Error building wiki export:', error);
-    res.status(500).json({ success: false, error: error.message });
+    res.status(500).json({ success: false, error: 'Wiki export failed' });
   }
 });
 
@@ -86,7 +86,7 @@ router.post('/daily', async (req, res) => {
     return res.json({ success: true, data: { ...result, written: true } });
   } catch (error: any) {
     console.error('Error writing wiki export:', error);
-    return res.status(500).json({ success: false, error: error.message });
+    return res.status(500).json({ success: false, error: 'Wiki export failed' });
   }
 });
 

@@ -25,8 +25,7 @@ router.get('/', async (req, res) => {
     console.error('Error generating daily summary:', error);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Failed to load daily summary' });
   }
 });
 
@@ -77,8 +76,7 @@ router.get('/week', async (req, res) => {
     console.error('Error generating week summary:', error);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Failed to load daily summary' });
   }
 });
 

@@ -66,8 +66,7 @@ router.post('/', async (req: Request, res: Response) => {
     log.error('AI Search error', error.message);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Search request failed' });
   }
 });
 
@@ -127,8 +126,7 @@ router.get('/person/:name', async (req: Request, res: Response) => {
     log.error('Person search error', error.message);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Search request failed' });
   }
 });
 
@@ -166,8 +164,7 @@ router.get('/meetings', async (req: Request, res: Response) => {
     log.error('Meetings search error', error.message);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Search request failed' });
   }
 });
 
@@ -205,8 +202,7 @@ router.get('/tasks', async (req: Request, res: Response) => {
     log.error('Tasks search error', error.message);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Search request failed' });
   }
 });
 

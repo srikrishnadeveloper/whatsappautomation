@@ -191,10 +191,10 @@ router.post('/', async (req, res) => {
       }
     });
   } catch (error: any) {
+    console.error('classify.ts request failed:', error);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Classification request failed' });
   }
 });
 
@@ -236,10 +236,10 @@ router.post('/batch', async (req, res) => {
       count: results.length
     });
   } catch (error: any) {
+    console.error('classify.ts request failed:', error);
     res.status(500).json({
       success: false,
-      error: error.message
-    });
+      error: 'Classification request failed' });
   }
 });
 

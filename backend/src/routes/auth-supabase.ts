@@ -275,6 +275,7 @@ router.get('/user', requireAuth, async (req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
+    console.error('auth-supabase.ts request failed:', err);
     res.status(500).json({ error: true, message: 'Failed to get user' });
   }
 });
@@ -327,7 +328,8 @@ router.put('/profile', requireAuth, async (req: Request, res: Response) => {
       .single();
 
     if (error) {
-      return res.status(400).json({ error: true, message: error.message });
+      console.error('Profile update failed:', error.message);
+      return res.status(400).json({ error: true, message: 'Profile update failed' });
     }
 
     res.json({
@@ -341,6 +343,7 @@ router.put('/profile', requireAuth, async (req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
+    console.error('auth-supabase.ts request failed:', err);
     res.status(500).json({ error: true, message: 'Profile update failed' });
   }
 });
@@ -388,7 +391,8 @@ router.delete('/account', requireAuth, async (req: Request, res: Response) => {
 
     res.json({ success: true, message: 'Account deleted' });
   } catch (err: any) {
-    res.status(500).json({ error: true, message: 'Account deletion failed: ' + err.message });
+    console.error('Account deletion failed:', err.message);
+    res.status(500).json({ error: true, message: 'Account deletion failed' });
   }
 });
 
@@ -416,6 +420,7 @@ router.post('/refresh', async (req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
+    console.error('auth-supabase.ts request failed:', err);
     res.status(500).json({ error: true, message: 'Token refresh failed' });
   }
 });

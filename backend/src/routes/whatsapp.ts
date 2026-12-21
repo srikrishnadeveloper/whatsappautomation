@@ -192,8 +192,7 @@ router.post('/start', async (req: Request, res: Response) => {
       console.error('WhatsApp start error:', err);
       updateWhatsAppState({ 
         status: 'error', 
-        error: err.message 
-      });
+        error: 'WhatsApp operation failed' });
     });
 
     res.json({
