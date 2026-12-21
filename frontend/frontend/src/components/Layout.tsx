@@ -210,7 +210,7 @@ export default function Layout() {
                 )} />
                 <span>{item.name}</span>
                 {item.name === 'Connect WhatsApp' && isConnected && (
-                  <span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-emerald-700">on</span>
+                  <span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-emerald-800 dark:text-emerald-400">on</span>
                 )}
               </NavLink>
             )
