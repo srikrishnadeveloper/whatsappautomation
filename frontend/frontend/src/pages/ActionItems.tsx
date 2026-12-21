@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import {
   Check,
   Calendar,
@@ -257,8 +257,16 @@ export default function ActionItems() {
     setEditingItem(item)
   }
 
+  // Synchronous mutation latches — rapid double-clicks pass state-only
+  // checks before the async handler's first await; duplicates of create/
+  // save are not idempotent.
+  const saveEditRef = useRef(false)
+  const createItemRef = useRef(false)
+
   const saveEdit = async () => {
     if (!editingItem || !editForm.title.trim()) return
+    if (saveEditRef.current) return
+    saveEditRef.current = true
     try {
       const res = await authFetch(`${API_BASE}/actions/${editingItem.id}`, {
         method: 'PATCH',
@@ -280,11 +288,15 @@ export default function ActionItems() {
       }
     } catch (err) {
       console.error('Failed to save edit:', err)
+    } finally {
+      saveEditRef.current = false
     }
   }
 
   const createItem = async () => {
     if (!newItem.title.trim()) return
+    if (createItemRef.current) return
+    createItemRef.current = true
     try {
       const res = await authFetch(`${API_BASE}/actions`, {
         method: 'POST',
@@ -305,6 +317,8 @@ export default function ActionItems() {
       }
     } catch (err) {
       console.error('Failed to create:', err)
+    } finally {
+      createItemRef.current = false
     }
   }
 
