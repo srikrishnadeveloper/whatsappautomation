@@ -9,19 +9,31 @@
 import { hybridMessageStore } from './hybrid-message-store';
 import { hybridActionItems } from './hybrid-action-items';
 import log from './activity-log';
-import { localDateString, localTodayString } from './local-date';
+import { localDateString, localDayRangeUtc, localTodayString } from './local-date';
 
 import { isDemoMode } from '../utils/demo-mode';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Owner-frame arithmetic, same disease family as the deadline parser: the
+// server runs UTC but the reviewer is in IST. Server-local setHours meant a
+// "yesterday 7:30pm" demo message could land in the owner's TODAY near
+// midnight, and UTC-date-sliced due dates made "due today" tasks read as
+// overdue for the owner in early-morning IST hours — the reviewer's very
+// first impression misclassifying urgency.
 function daysAgo(days: number, hour = 10, minute = 0): string {
-  const date = new Date(Date.now() - days * DAY_MS);
-  date.setHours(hour, minute, 0, 0);
-  return date.toISOString();
+  const todayStr = localTodayString();
+  const [y, m, d] = todayStr.split('-').map(Number);
+  // Build the owner-local wall-clock moment, then shift it back into the
+  // real UTC instant. localDayRangeUtc already encodes the owner offset —
+  // derive the instant from the owner-local day's UTC start.
+  const { startMs } = localDayRangeUtc(todayStr);
+  return new Date(startMs - days * DAY_MS + hour * 3600000 + minute * 60000).toISOString();
 }
 
 function dateInDays(daysFromToday: number): string {
-  return new Date(Date.now() + daysFromToday * DAY_MS).toISOString().slice(0, 10);
+  const todayStr = localTodayString();
+  const [y, m, d] = todayStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + daysFromToday)).toISOString().slice(0, 10);
 }
 
 export function getDemoGmailMessages() {
