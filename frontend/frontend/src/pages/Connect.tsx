@@ -126,6 +126,12 @@ export default function Connect() {
   const [logs, setLogs] = useState<LogEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(false)
+  const actionRef = useRef(false)
+  // Synchronous latch shared by every session-control/data mutation below:
+  // rapid double-clicks both enter the async handlers before the
+  // actionLoading state flush, racing baileys session startup or firing
+  // destructive clear calls twice. confirm() calls stay BEFORE the latch so
+  // a cancelled confirm never strands it.
   const [clearingData, setClearingData] = useState(false)
   const [elapsedTime, setElapsedTime] = useState(0)
   const [currentTip, setCurrentTip] = useState(0)
@@ -267,6 +273,8 @@ export default function Connect() {
   }
 
   const handleConnect = async () => {
+    if (actionRef.current) return
+    actionRef.current = true
     setActionLoading(true)
     setServerWaking(true)
     setWakingMessage('Connecting to server...')
@@ -392,20 +400,26 @@ export default function Connect() {
     } finally {
       setServerWaking(false)
       setActionLoading(false)
+      actionRef.current = false
     }
   }
 
   const handleDisconnect = async () => {
+    if (actionRef.current) return
+    actionRef.current = true
     setActionLoading(true)
     try {
       await authFetch(`${API_BASE}/whatsapp/stop`, { method: 'POST' })
       await fetchStatus()
     } catch { /* best-effort background operation */ } finally {
       setActionLoading(false)
+      actionRef.current = false
     }
   }
 
   const handleLogout = async () => {
+    if (actionRef.current) return
+    actionRef.current = true
     if (!confirm('This will unlink WhatsApp and clear the stored session on this device. Continue?')) return
     setActionLoading(true)
     try {
@@ -413,10 +427,13 @@ export default function Connect() {
       await fetchStatus()
     } catch { /* best-effort background operation */ } finally {
       setActionLoading(false)
+      actionRef.current = false
     }
   }
 
   const handleClearData = async () => {
+    if (actionRef.current) return
+    actionRef.current = true
     if (!confirm('Clear all messages and tasks? This cannot be undone.')) return
     setClearingData(true)
     try {
@@ -431,16 +448,20 @@ export default function Connect() {
       console.error('Failed to clear data:', err)
     } finally {
       setClearingData(false)
+      actionRef.current = false
     }
   }
 
   const handleCancel = async () => {
+    if (actionRef.current) return
+    actionRef.current = true
     setActionLoading(true)
     try {
       await authFetch(`${API_BASE}/whatsapp/stop`, { method: 'POST' })
       await fetchStatus()
     } catch { /* best-effort background operation */ } finally {
       setActionLoading(false)
+      actionRef.current = false
     }
   }
 
