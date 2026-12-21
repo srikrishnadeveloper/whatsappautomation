@@ -6,7 +6,11 @@ export interface AuthSSEConnection {
 
 type SSEEventHandler = (eventName: string, data: string) => void;
 
-function dispatchSSEBlock(block: string, onEvent: SSEEventHandler) {
+// Exported for oracle tests: the SSE wire-format parser is the frame layer for
+// every real-time stream in the app (action events, log mirror). Framing bugs
+// here silently drop or corrupt live events — the contract is pinned in
+// __tests__/authSSE.test.ts.
+export function dispatchSSEBlock(block: string, onEvent: SSEEventHandler) {
   let eventName = 'message';
   const dataLines: string[] = [];
 
