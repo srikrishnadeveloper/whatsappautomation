@@ -3,7 +3,7 @@ import { USER_DATA_TABLES, deleteAuthUserAccount } from '../services/account-del
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { buildWikiMarkdown, redactSensitive, wikiPathForDate } from '../services/wiki-export';
+import { buildWikiMarkdown, GitHubWriteTimeoutError, redactSensitive, wikiPathForDate, writeWikiMarkdownToGitHub } from '../services/wiki-export';
 import type { DailySummaryData } from '../services/daily-summary';
 
 import { registrationAllowed } from '../routes/auth-supabase';
@@ -35,6 +35,37 @@ function fixture(): DailySummaryData {
     recentMessages: [{ id: 'm1', content: 'SECRET RAW BODY' }],
   };
 }
+
+
+test('github wiki write timeout is explicit indeterminate outcome, never clean failure', async () => {
+  const oldFetch = globalThis.fetch;
+  const oldToken = process.env.JOS_WIKI_GITHUB_TOKEN;
+  const oldRepo = process.env.JOS_WIKI_REPO;
+  process.env.JOS_WIKI_GITHUB_TOKEN = 'test-token';
+  process.env.JOS_WIKI_REPO = 'owner/wiki';
+  globalThis.fetch = (async (_input: any, init?: RequestInit) => {
+    if ((init?.method || 'GET').toUpperCase() === 'PUT') {
+      throw new DOMException('The operation timed out', 'TimeoutError');
+    }
+    return new Response('not found', { status: 404 });
+  }) as typeof fetch;
+  try {
+    await assert.rejects(
+      () => writeWikiMarkdownToGitHub('# daily\n', '2026-12-15T10:00:00Z'),
+      (error: any) => error instanceof GitHubWriteTimeoutError && error.indeterminate === true,
+    );
+  } finally {
+    globalThis.fetch = oldFetch;
+    if (oldToken === undefined) delete process.env.JOS_WIKI_GITHUB_TOKEN;
+    else process.env.JOS_WIKI_GITHUB_TOKEN = oldToken;
+    if (oldRepo === undefined) delete process.env.JOS_WIKI_REPO;
+    else process.env.JOS_WIKI_REPO = oldRepo;
+  }
+
+  const route = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/wiki-export.ts'), 'utf8');
+  assert.match(route, /error\?\.indeterminate[\s\S]*?status\(502\)/);
+  assert.match(route, /same daily wiki path is reused/);
+});
 
 test('wiki markdown never includes raw message bodies', () => {
   const md = buildWikiMarkdown(fixture(), { includeSenders: true, includeTasks: true });

@@ -7,6 +7,16 @@ import type { DailySummaryData } from './daily-summary';
 import { fetchWithTimeout } from '../utils/with-timeout';
 import { localDateString, localTodayString } from './local-date';
 
+
+export class GitHubWriteTimeoutError extends Error {
+  readonly indeterminate = true;
+
+  constructor() {
+    super('GitHub contents write timed out after the outcome became indeterminate');
+    this.name = 'GitHubWriteTimeoutError';
+  }
+}
+
 export interface WikiExportOptions {
   includeSenders?: boolean;
   includeTasks?: boolean;
@@ -178,16 +188,26 @@ export async function writeWikiMarkdownToGitHub(markdown: string, dateIso: strin
     throw await githubError(existing);
   }
 
-  const put = await fetchWithTimeout(`${GITHUB_API}/repos/${repo}/contents/${encodedPath}`, {
-    method: 'PUT',
-    headers,
-    body: JSON.stringify({
-      message: `whatsapp automation: daily summary ${dayKey(dateIso)}`,
-      content: Buffer.from(markdown, 'utf8').toString('base64'),
-      branch,
-      ...(sha ? { sha } : {}),
-    }),
-  });
+  let put: Response;
+  try {
+    put = await fetchWithTimeout(`${GITHUB_API}/repos/${repo}/contents/${encodedPath}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        message: `whatsapp automation: daily summary ${dayKey(dateIso)}`,
+        content: Buffer.from(markdown, 'utf8').toString('base64'),
+        branch,
+        ...(sha ? { sha } : {}),
+      }),
+    });
+  } catch (error: any) {
+    // Aborting the client does not prove GitHub did not accept the contents
+    // write. Retrying remains safe because this route always reads and updates
+    // the same deterministic daily path, but the caller must not report a
+    // possibly successful write as a clean failure.
+    if (error?.name === 'TimeoutError') throw new GitHubWriteTimeoutError();
+    throw error;
+  }
   if (!put.ok) {
     throw await githubError(put);
   }

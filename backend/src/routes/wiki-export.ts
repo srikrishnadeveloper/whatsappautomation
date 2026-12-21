@@ -86,6 +86,12 @@ router.post('/daily', async (req, res) => {
     return res.json({ success: true, data: { ...result, written: true } });
   } catch (error: any) {
     console.error('Error writing wiki export:', error);
+    if (error?.indeterminate) {
+      return res.status(502).json({
+        success: false,
+        error: 'Wiki export outcome could not be verified. Retrying is safe because the same daily wiki path is reused.',
+      });
+    }
     return res.status(500).json({ success: false, error: 'Wiki export failed' });
   }
 });
