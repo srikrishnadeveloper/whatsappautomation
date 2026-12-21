@@ -70,6 +70,17 @@ test('blocked group JID drops messages in that chat even when sender differs', a
   await unblockSender(U, '12036399@g.us');
 });
 
+test('privacy filter matches device suffixes without swallowing numeric prefixes', async () => {
+  await blockSender(U, '913333333333@s.whatsapp.net', 'x');
+  const out = await filterPrivateMessages([
+    msg({ sender: '913333333333:5@s.whatsapp.net', chat_name: '913333333333:5@s.whatsapp.net' }),
+    msg({ sender: '91333333333@s.whatsapp.net', chat_name: '91333333333@s.whatsapp.net' }),
+  ], U);
+  assert.strictEqual(out.length, 1, 'device-qualified blocked identity drops; shorter different number survives');
+  assert.ok(out[0].sender.includes('91333333333@'));
+  await unblockSender(U, '913333333333@s.whatsapp.net');
+});
+
 test('blocking is per-user — other users are unaffected', async () => {
   await blockSender(U, '911111111111@s.whatsapp.net', 'x');
   const other = await filterPrivateMessages([

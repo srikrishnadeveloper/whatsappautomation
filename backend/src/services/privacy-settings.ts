@@ -57,6 +57,11 @@ function getDb(userToken?: string): SupabaseClient | null {
 
 // ── Public API ──────────────────────────────────────────────────────────────
 
+/** Canonical identity part of a WhatsApp JID, excluding server and device suffixes. */
+export function bareJidIdentity(jid: string): string {
+  return jid.split('@')[0].split(':')[0];
+}
+
 /**
  * Return all blocked senders for a user.
  */
@@ -87,8 +92,9 @@ export async function getBlockedSenders(
 
 /**
  * Check whether a specific JID is on the block list.
- * Also matches by a normalised phone-number prefix for robustness
- * (e.g. "919876543210" matches "919876543210@s.whatsapp.net").
+ * Matches exact JIDs or exact canonical bare identities (device suffixes
+ * ignored, so "919876543210" matches "919876543210:5@s.whatsapp.net")
+ * without treating one different number as a prefix of another.
  */
 export async function isSenderBlocked(
   userId: string,
@@ -97,10 +103,10 @@ export async function isSenderBlocked(
 ): Promise<boolean> {
   try {
     const list = await getBlockedSenders(userId, userToken);
-    const bare = jid.split('@')[0]; // phone number without suffix
-    return list.some(
-      b => b.jid === jid || b.jid === bare || b.jid.startsWith(bare)
-    );
+    const bare = bareJidIdentity(jid);
+    return list.some((b) => {
+      return b.jid === jid || bareJidIdentity(b.jid) === bare;
+    });
   } catch (error) {
     console.error('Sender privacy check failed closed:', error);
     return true;

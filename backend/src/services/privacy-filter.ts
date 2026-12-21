@@ -3,7 +3,7 @@
  * messages, and blocked senders before message content is sent to an AI model.
  */
 
-import { getBlockedSenders } from './privacy-settings';
+import { bareJidIdentity, getBlockedSenders } from './privacy-settings';
 
 export async function filterPrivateMessages(
   messages: any[],
@@ -27,18 +27,19 @@ export async function filterPrivateMessages(
     const blocked = await getBlockedSenders(userId, jwt);
     if (blocked.length > 0) {
       const blockedJids = new Set(blocked.map(b => b.jid));
-      const blockedBare = new Set(blocked.map(b => b.jid.split('@')[0]));
+      const blockedBare = new Set(blocked.map(b => bareJidIdentity(b.jid)));
 
       filtered = filtered.filter(m => {
         const sender: string = m.sender || '';
         const chatName: string = m.chat_name || '';
-        const senderBare = sender.split('@')[0];
+        const senderBare = bareJidIdentity(sender);
+        const chatBare = bareJidIdentity(chatName);
 
         for (const jid of blockedJids) {
           if (sender === jid || chatName === jid) return false;
         }
         for (const bare of blockedBare) {
-          if (senderBare === bare || sender.includes(bare) || chatName.includes(bare)) return false;
+          if (senderBare === bare || chatBare === bare) return false;
         }
         return true;
       });

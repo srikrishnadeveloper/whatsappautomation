@@ -10,6 +10,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { blockSender, unblockSender, isSenderBlocked, getBlockedSenders } from '../services/privacy-settings';
 
 test('a blocked sender is caught, exact and bare forms', async () => {
@@ -41,10 +43,32 @@ test('unrelated senders are never caught by someone else\'s entry', async () => 
   assert.equal(await isSenderBlocked(userId, '914444444444@s.whatsapp.net'), false);
 });
 
+test('numeric prefixes of a blocked number are not silently hidden', async () => {
+  const userId = `priv-${Date.now()}-prefix`;
+  await blockSender(userId, '919876543210@s.whatsapp.net', 'Longer Contact');
+  assert.equal(await isSenderBlocked(userId, '919876543210'), true, 'exact bare form still matches');
+  assert.equal(await isSenderBlocked(userId, '91987654321'), false, 'a shorter different number must not be swallowed as a prefix');
+  assert.equal(await isSenderBlocked(userId, '9198765432101'), false, 'a longer different number must not match either');
+});
+
+test('device-qualified JIDs still match the same blocked WhatsApp identity', async () => {
+  const userId = `priv-${Date.now()}-device`;
+  await blockSender(userId, '919876543210@s.whatsapp.net', 'Device Contact');
+  assert.equal(await isSenderBlocked(userId, '919876543210:5@s.whatsapp.net'), true);
+});
+
 test('group entries type correctly', async () => {
   const userId = `priv-${Date.now()}-group`;
   await blockSender(userId, '120363XXXX@g.us', 'Test Group');
   const list = await getBlockedSenders(userId);
   const entry = list.find(e => e.jid === '120363XXXX@g.us');
   assert.equal(entry?.type, 'group');
+});
+
+test('privacy API routes do not leak internal driver or database error text', () => {
+  const route = readFileSync(path.resolve(__dirname, '..', '..', 'src/routes/privacy.ts'), 'utf8');
+  assert.doesNotMatch(route, /error:\s*err\.message/);
+  assert.match(route, /Failed to load blocked senders/);
+  assert.match(route, /Failed to block sender/);
+  assert.match(route, /Failed to unblock sender/);
 });
