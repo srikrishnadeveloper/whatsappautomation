@@ -20,7 +20,7 @@ function isoDaysFromToday(n: number): string {
 
 const UID = 'stats-test-user';
 
-function baseItem(dueDate: string | null, status = 'pending' as const) {
+function baseItem(dueDate: string | null, status: 'pending' | 'completed' = 'pending') {
   return {
     title: 'probe',
     description: null,
@@ -28,6 +28,10 @@ function baseItem(dueDate: string | null, status = 'pending' as const) {
     chatName: null,
     priority: 'medium' as const,
     category: 'work' as const,
+    tags: [] as string[],
+    originalMessage: null,
+    aiConfidence: null,
+    completedAt: null,
     status,
     dueDate,
     dueTime: null,
