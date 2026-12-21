@@ -146,6 +146,35 @@ export function parseDeadline(content: string): DeadlineInfo {
     };
   }
 
+  // Month name + day: "oct 15", "october 15th"
+  const monthDayMatch = lowerContent.match(patterns.monthDay);
+  if (monthDayMatch) {
+    const months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+    const monthToken = monthDayMatch[1].toLowerCase();
+    const monthIndex = months.findIndex((m) => m.startsWith(monthToken.slice(0, 3)));
+    const dayNum = parseInt(monthDayMatch[2]);
+    if (monthIndex >= 0 && dayNum >= 1 && dayNum <= 31) {
+      const targetDate = new Date(now.getFullYear(), monthIndex, dayNum);
+      // Reject rollover: month lengths differ, so an impossible date like
+      // "february 31" silently becomes march — a wrong deadline is worse
+      // than no deadline.
+      if (targetDate.getMonth() === monthIndex && targetDate.getDate() === dayNum) {
+        // If the date already passed this year, mean next year's occurrence —
+        // nobody means a past deadline.
+        if (targetDate.getTime() < now.getTime()) {
+          targetDate.setFullYear(targetDate.getFullYear() + 1);
+        }
+        targetDate.setHours(23, 59, 59);
+        return {
+          found: true,
+          date: targetDate,
+          text: monthDayMatch[0],
+          confidence: 0.85
+        };
+      }
+    }
+  }
+
   // Date with slash/dash (DD/MM/YYYY or MM/DD/YYYY)
   const dateSlashMatch = content.match(patterns.dateSlash);
   if (dateSlashMatch) {
@@ -161,8 +190,13 @@ export function parseDeadline(content: string): DeadlineInfo {
       
       // Assume DD/MM/YYYY format (international)
       const targetDate = new Date(year, part2 - 1, part1);
-      
-      if (!isNaN(targetDate.getTime())) {
+      // new Date() silently rolls impossible dates forward (feb 31 -> mar 3),
+      // so isNaN alone can't catch bad input — verify the components roundtrip.
+      const rolled =
+        targetDate.getFullYear() !== year ||
+        targetDate.getMonth() !== part2 - 1 ||
+        targetDate.getDate() !== part1;
+      if (!isNaN(targetDate.getTime()) && !rolled) {
         return {
           found: true,
           date: targetDate,
