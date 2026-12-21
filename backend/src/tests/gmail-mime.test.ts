@@ -15,6 +15,11 @@ describe('extractTextBody MIME walk', () => {
     assert.strictEqual(extractTextBody(pay({ body: { data: b64url('hello'), size: 5 }, headers: [] }) as any), 'hello');
   });
 
+  it('direct non-multipart html strips tags like nested html fallback', () => {
+    const payload = { mimeType: 'text/html', body: { data: b64url('<p>direct <b>html</b></p>'), size: 30 }, headers: [] };
+    assert.strictEqual(extractTextBody(pay(payload) as any), 'direct html');
+  });
+
   it('flat multipart picks text/plain over html', () => {
     const payload = { headers: [], body: { size: 0 }, parts: [part('text/html', '<b>html</b>'), part('text/plain', 'plain')] };
     assert.strictEqual(extractTextBody(pay(payload) as any), 'plain');

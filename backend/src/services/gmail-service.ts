@@ -267,9 +267,12 @@ function findBodyAtDepth(part: GmailMessagePart, mimeType: string): string | nul
 }
 
 export function extractTextBody(payload: GmailMessageFull['payload']): string {
-  // Direct body (non-multipart messages)
+  // Direct body (non-multipart messages). HTML-only mail is common outside
+  // multipart wrappers too; it must receive the same text extraction as the
+  // nested fallback instead of feeding markup into classification.
   if (payload.body?.data) {
-    return decodeBase64Url(payload.body.data);
+    const direct = decodeBase64Url(payload.body.data);
+    return payload.mimeType === 'text/html' ? stripHtmlToText(direct) : direct;
   }
 
   if (payload.parts) {
