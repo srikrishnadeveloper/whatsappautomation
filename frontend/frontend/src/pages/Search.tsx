@@ -905,9 +905,16 @@ export default function SearchPage() {
   }, [])
 
   /* Send message — uses SSE streaming (E1) */
+  // Synchronous double-send latch — `loading` is useState and flushes after
+  // the second click/Enter lands, so a rapid double-send otherwise posts the
+  // same message twice and burns two AI invocations.
+  const sendingRef = useRef(false)
+
   const send = useCallback(async (text?: string) => {
     const msg = (text || input).trim()
     if (!msg || loading) return
+    if (sendingRef.current) return
+    sendingRef.current = true
     setInput('')
     setError(null)
 
@@ -1018,6 +1025,7 @@ export default function SearchPage() {
         }
       }
     } finally {
+      sendingRef.current = false
       setLoading(false)
       abortRef.current = null
       streamingIdRef.current = null
