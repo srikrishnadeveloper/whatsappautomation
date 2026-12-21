@@ -412,6 +412,15 @@ router.post('/stream', async (req: Request, res: Response) => {
       });
     }
 
+    // Validate sessionId BEFORE the SSE headers go out: once flushHeaders()
+    // runs, a res.status(400).json() crash-courses into "Cannot set headers
+    // after they are sent", destroying the error path itself. An empty string
+    // means "new session" by the frontend's contract and normalizes to absent.
+    if (req.body.sessionId === '') req.body.sessionId = undefined;
+    if (req.body.sessionId !== undefined && req.body.sessionId !== null && !validSessionId(req.body.sessionId)) {
+      return res.status(400).json({ success: false, error: 'Invalid sessionId' });
+    }
+
     // SSE headers
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
@@ -451,10 +460,7 @@ router.post('/stream', async (req: Request, res: Response) => {
 
     const safeMessages = await filterPrivateMessages(allMessages, userId, jwt);
 
-    // Session
-    if (req.body.sessionId !== undefined && req.body.sessionId !== null && !validSessionId(req.body.sessionId)) {
-      return res.status(400).json({ success: false, error: 'Invalid sessionId' });
-    }
+    // Session — validation already happened before flushHeaders above.
     let sessionId: string = req.body.sessionId || '';
     if (!sessionId) {
       const newSession = createSession(userId);
