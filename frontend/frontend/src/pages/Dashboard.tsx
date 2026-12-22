@@ -599,6 +599,8 @@ function ExpandedGmail({ msg }: { msg: GmailMessage }) {
 
 type FilterKey = 'all' | 'whatsapp' | 'gmail' | 'actionable' | 'unread'
 
+const GMAIL_PASSIVE_REFRESH_MS = 180_000
+
 const FILTERS: { key: FilterKey; label: string; icon: React.ElementType }[] = [
   { key: 'all',        label: 'All',        icon: Inbox },
   { key: 'unread',     label: 'Unread',     icon: Clock },
@@ -630,6 +632,7 @@ export default function Dashboard() {
   const [waSearchResults, setWaSearchResults] = useState<WAMessage[] | null>(null)
   const [loadingMore,   setLoadingMore]   = useState(false)
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const gmailReadStartedAtRef = useRef(0)
 
   const fetchWA = useCallback(async (offset = 0, append = false) => {
     try {
@@ -677,6 +680,7 @@ export default function Dashboard() {
   }, [fetchWA, waMessages.length])
 
   const fetchGmail = useCallback(async () => {
+    gmailReadStartedAtRef.current = Date.now()
     try {
       const statusRes  = await authFetch(`${API_BASE}/gmail/status`)
       const statusJson = await statusRes.json()
@@ -792,30 +796,9 @@ export default function Dashboard() {
     setTimeout(() => setConnecting(false), 5000)
   }
 
-  const pollForNewEmails = useCallback(async () => {
-    if (!gmailStatus?.connected) return
-    setIsPolling(true)
-    try {
-      const res  = await authFetch(`${API_BASE}/gmail/check-new`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      })
-      const json = await res.json()
-      if (json.success && json.data?.synced > 0) {
-        await fetchGmail()
-        setSyncResult(json.data)
-        setLastPoll(new Date())
-        setTimeout(() => setSyncResult(null), 6000)
-      }
-      setLastPoll(new Date())
-    } catch { /* silent */ } finally {
-      setIsPolling(false)
-    }
-  }, [gmailStatus?.connected, fetchGmail])
-
-  // Auto-refresh Gmail while connected, but never overlap requests and never
-  // keep a hidden tab talking to the backend. The next check is scheduled only
-  // after the previous one settles; visibility return reconciles immediately.
+  // Backend Gmail auto-sync already owns external-mail ingestion. The visible
+  // dashboard passively re-reads synchronized state at a slower freshness cadence
+  // instead of making every open tab trigger another Gmail sync each minute.
   useEffect(() => {
     if (!gmailStatus?.connected) return undefined
 
@@ -826,41 +809,50 @@ export default function Dashboard() {
       if (pollTimerRef.current) clearTimeout(pollTimerRef.current)
       pollTimerRef.current = null
     }
-    const schedulePoll = () => {
+    const schedulePoll = (delay = GMAIL_PASSIVE_REFRESH_MS) => {
       if (cancelled || document.hidden) return
       clearScheduledPoll()
       pollTimerRef.current = setTimeout(() => {
         pollTimerRef.current = null
         void runPoll()
-      }, 60_000)
+      }, delay)
     }
     const runPoll = async () => {
       if (cancelled || document.hidden || inFlight) return
       inFlight = true
+      setIsPolling(true)
       try {
-        await pollForNewEmails()
+        await fetchGmail()
+        setLastPoll(new Date())
       } finally {
+        setIsPolling(false)
         inFlight = false
         schedulePoll()
       }
+    }
+    const scheduleFreshnessRemainder = () => {
+      const elapsed = Date.now() - gmailReadStartedAtRef.current
+      const remaining = GMAIL_PASSIVE_REFRESH_MS - elapsed
+      if (remaining <= 0) void runPoll()
+      else schedulePoll(remaining)
     }
     const onVisibilityChange = () => {
       if (cancelled) return
       if (document.hidden) {
         clearScheduledPoll()
       } else {
-        void runPoll()
+        scheduleFreshnessRemainder()
       }
     }
 
-    schedulePoll()
+    scheduleFreshnessRemainder()
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       cancelled = true
       clearScheduledPoll()
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [gmailStatus?.connected, pollForNewEmails])
+  }, [gmailStatus?.connected, fetchGmail])
 
   // Auto-connect using cached Google tokens if Gmail is disconnected
   useEffect(() => {

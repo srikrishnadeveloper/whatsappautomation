@@ -47,7 +47,10 @@ check('SSE pending reconnects pause while hidden', sse.includes('visibilitychang
 check('Render web-health self-ping is absent', !/selfPing|startSelfPing|stopSelfPing|RENDER_EXTERNAL_URL/.test(whatsapp))
 check('WhatsApp product reconnect watchdog remains', whatsapp.includes('startReconnectWatchdog()') && whatsapp.includes('stopReconnectWatchdog()'))
 check('WhatsApp protocol keepalive remains distinct and preserved', whatsapp.includes('keepAliveIntervalMs: 15000'))
-check('Gmail refresh is non-overlapping and hidden-aware', dashboard.includes('inFlight') && dashboard.includes('schedulePoll()') && dashboard.includes('document.hidden'))
+check('Gmail passive refresh is non-overlapping and hidden-aware', dashboard.includes('inFlight') && dashboard.includes('schedulePoll()') && dashboard.includes('document.hidden'))
+check('dashboard never triggers timed client-side Gmail synchronization', !dashboard.includes('/gmail/check-new') && dashboard.includes('GMAIL_PASSIVE_REFRESH_MS = 180_000'))
+check('manual Gmail synchronization remains explicit', dashboard.includes('handleGmailSync') && dashboard.includes('`${API_BASE}/gmail/sync`'))
+check('Gmail passive visibility resume uses freshness remainder', dashboard.includes('gmailReadStartedAtRef') && dashboard.includes('GMAIL_PASSIVE_REFRESH_MS - elapsed'))
 check('deadline reminder checks are non-overlapping and hidden-aware', deadlines.includes('checkInFlight') && deadlines.includes('pageHidden()') && deadlines.includes('visibilitychange'))
 check('deadline reminders do not use a fixed network interval', !deadlines.includes('setInterval') && deadlines.includes('setTimeout'))
 check('deadline reminder scheduler stops with authenticated layout ownership', deadlines.includes('activeConsumers') && deadlines.includes('removeEventListener') && layout.includes('return startDeadlineReminders()'))
@@ -56,4 +59,4 @@ check('deadline reminder freshness resets when ownership ends', deadlines.includ
 check('keep-warm workflow is manual-only', !workflow.includes('schedule:') && workflow.includes('workflow_dispatch:'))
 
 if (process.exitCode) process.exit(1)
-console.log(`${passed}/25 status-topology pins passed`)
+console.log(`${passed}/28 status-topology pins passed`)
