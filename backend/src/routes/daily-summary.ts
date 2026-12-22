@@ -42,13 +42,16 @@ router.get('/week', async (req, res) => {
     const [ty, tm, td] = localDateString(new Date()).split('-').map(Number);
     for (let i = 0; i < 7; i++) {
       // Date.UTC overflow arithmetic handles month/year rollover exactly.
-      const { startMs, endMs } = localDayRangeUtc(
-        new Date(Date.UTC(ty, tm - 1, td - i)).toISOString().slice(0, 10)
-      );
+      // Emit the owner-local calendar date itself, not the UTC instant of the
+      // local midnight: 18:30Z serializes with the *previous* day's date part,
+      // so the digest chart mislabeled today's bar as yesterday and the current
+      // day never appeared (surfaced by the browser verification lane).
+      const localDate = new Date(Date.UTC(ty, tm - 1, td - i)).toISOString().slice(0, 10);
+      const { startMs, endMs } = localDayRangeUtc(localDate);
 
       const startISO = new Date(startMs).toISOString();
       const endISO = new Date(endMs).toISOString();
-      const date = new Date(startMs);
+      const date = localDate;
 
       const messages = allMessages.filter((m: any) => {
         const timestamp = m.timestamp || m.created_at;
@@ -61,7 +64,7 @@ router.get('/week', async (req, res) => {
       });
 
       summaries.push({
-        date: date.toISOString(),
+        date,
         messageCount: messages.length,
         tasksCompleted: completedTasks.length
       });
