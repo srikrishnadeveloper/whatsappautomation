@@ -178,6 +178,10 @@ export function startDeadlineReminders(): () => void {
     activeConsumers = Math.max(0, activeConsumers - 1)
     if (activeConsumers === 0) {
       clearScheduledPoll()
+      // Reminder freshness is account/session-scoped. Once the last owner is
+      // gone, a later sign-in must receive its own initial check instead of
+      // inheriting the previous owner's fifteen-minute freshness window.
+      lastCheckStartedAt = 0
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVisibilityChange)
       }

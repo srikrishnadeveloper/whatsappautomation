@@ -71,6 +71,13 @@ describe('deadline reminder scheduler ownership and visibility', () => {
 
     await vi.advanceTimersByTimeAsync(20 * 60 * 1000)
     expect(apiMocks.authFetch).toHaveBeenCalledTimes(1)
+
+    // A later authenticated owner gets its own initial check; freshness is not
+    // inherited across logout/account teardown.
+    const restart = mod.startDeadlineReminders()
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(apiMocks.authFetch).toHaveBeenCalledTimes(2)
+    restart()
   })
 
   it('does not poll hidden and reconciles exactly once when visible again', async () => {
