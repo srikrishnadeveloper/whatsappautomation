@@ -9,7 +9,7 @@
  * that a refactor can subtly break.
  */
 import { describe, it, expect, vi } from 'vitest'
-import { dispatchSSEBlock } from '../authSSE'
+import { dispatchSSEBlock, sseRetryDelayMs } from '../authSSE'
 
 describe('SSE wire-format parsing contract', () => {
   it('a simple data line dispatches as a message event', () => {
@@ -46,5 +46,29 @@ describe('SSE wire-format parsing contract', () => {
     const onEvent = vi.fn()
     dispatchSSEBlock('event: lonely-event', onEvent)
     expect(onEvent).not.toHaveBeenCalled()
+  })
+})
+
+
+describe('SSE reconnect backoff contract', () => {
+  it('starts at the configured base delay for the first rapid failure', () => {
+    expect(sseRetryDelayMs(2000, 1)).toBe(2000)
+    expect(sseRetryDelayMs(5000, 1)).toBe(5000)
+  })
+
+  it('doubles consecutive rapid failures instead of fixed-rate polling', () => {
+    expect(sseRetryDelayMs(2000, 2)).toBe(4000)
+    expect(sseRetryDelayMs(2000, 3)).toBe(8000)
+    expect(sseRetryDelayMs(2000, 4)).toBe(16000)
+  })
+
+  it('caps long failure chains at thirty seconds', () => {
+    expect(sseRetryDelayMs(2000, 5)).toBe(30000)
+    expect(sseRetryDelayMs(5000, 8)).toBe(30000)
+  })
+
+  it('normalizes malformed counts to the first retry rather than zero-delay loops', () => {
+    expect(sseRetryDelayMs(2000, 0)).toBe(2000)
+    expect(sseRetryDelayMs(2000, Number.NaN)).toBe(2000)
   })
 })

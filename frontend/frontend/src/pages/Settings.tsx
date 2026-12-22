@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import { API_BASE, authFetch } from '../services/api'
+import { connectAuthSSE } from '../services/authSSE'
 import { useAuth } from '../context/AuthContext'
 import { SignalHero } from '../components/SignalHero'
 
@@ -141,9 +142,14 @@ export default function Settings() {
     fetchWhatsAppStatus()
     fetchBlockedSenders()
 
-    // Poll WhatsApp status every 5 seconds
-    const interval = setInterval(fetchWhatsAppStatus, 5000)
-    return () => clearInterval(interval)
+    // Session state is realtime operational data and already has a snapshot +
+    // transition SSE channel; keep REST for the explicit Refresh action only.
+    const connection = connectAuthSSE(`${API_BASE}/whatsapp/events`, (_eventName, eventData) => {
+      try {
+        setWhatsappState(JSON.parse(eventData))
+      } catch { /* best-effort realtime update */ }
+    })
+    return () => connection.close()
   }, [fetchHealth, fetchWhatsAppStatus, fetchBlockedSenders])
 
   const clearAllData = async () => {
@@ -276,6 +282,8 @@ export default function Settings() {
         accent="blue"
         action={(
           <button
+            type="button"
+            aria-label="Refresh connection and service status"
             onClick={() => { fetchHealth(); fetchWhatsAppStatus(); }}
             className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-surface-soft)] hover:text-[var(--text-primary)] transition-colors"
           >

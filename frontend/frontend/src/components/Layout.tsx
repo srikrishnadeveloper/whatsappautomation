@@ -17,7 +17,7 @@ import {
 import { useState, useEffect } from 'react'
 import clsx from 'clsx'
 import { useAuth } from '../context/AuthContext'
-import { API_BASE, authFetch } from '../services/api'
+import { API_BASE } from '../services/api'
 import { connectAuthSSE } from '../services/authSSE'
 import BackendStatusBanner from './BackendStatusBanner'
 import { startDeadlineReminders } from '../services/deadlineReminders'
@@ -95,22 +95,9 @@ export default function Layout() {
   }
 
   useEffect(() => {
-    const fetchStatus = async () => {
-      try {
-        const res = await authFetch(`${API_BASE}/whatsapp/status`)
-        const json = await res.json()
-        if (json.success) {
-          setWaStatus(json.data)
-        }
-      } catch { /* best-effort background operation */ }
-    }
-    fetchStatus()
-    const interval = setInterval(fetchStatus, 5000)
-    return () => clearInterval(interval)
-  }, [])
-
-  useEffect(() => {
-    const connection = connectAuthSSE(`${API_BASE}/whatsapp/events`, (_eventName, eventData) => {
+    // The SSE stream sends an initial snapshot and every state transition; REST
+  // status polling here would duplicate the same operational channel.
+  const connection = connectAuthSSE(`${API_BASE}/whatsapp/events`, (_eventName, eventData) => {
       try {
         const data = JSON.parse(eventData)
         setWaStatus(data)

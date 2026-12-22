@@ -629,7 +629,7 @@ export default function Dashboard() {
   const [waHasMore,     setWaHasMore]     = useState(false)
   const [waSearchResults, setWaSearchResults] = useState<WAMessage[] | null>(null)
   const [loadingMore,   setLoadingMore]   = useState(false)
-  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const fetchWA = useCallback(async (offset = 0, append = false) => {
     try {
@@ -813,13 +813,52 @@ export default function Dashboard() {
     }
   }, [gmailStatus?.connected, fetchGmail])
 
-  // Auto-poll every 60 s when Gmail is connected
+  // Auto-refresh Gmail while connected, but never overlap requests and never
+  // keep a hidden tab talking to the backend. The next check is scheduled only
+  // after the previous one settles; visibility return reconciles immediately.
   useEffect(() => {
-    if (gmailStatus?.connected) {
-      pollTimerRef.current = setInterval(pollForNewEmails, 60_000)
-      return () => { if (pollTimerRef.current) clearInterval(pollTimerRef.current) }
-    } else {
-      if (pollTimerRef.current) { clearInterval(pollTimerRef.current); pollTimerRef.current = null }
+    if (!gmailStatus?.connected) return undefined
+
+    let cancelled = false
+    let inFlight = false
+
+    const clearScheduledPoll = () => {
+      if (pollTimerRef.current) clearTimeout(pollTimerRef.current)
+      pollTimerRef.current = null
+    }
+    const schedulePoll = () => {
+      if (cancelled || document.hidden) return
+      clearScheduledPoll()
+      pollTimerRef.current = setTimeout(() => {
+        pollTimerRef.current = null
+        void runPoll()
+      }, 60_000)
+    }
+    const runPoll = async () => {
+      if (cancelled || document.hidden || inFlight) return
+      inFlight = true
+      try {
+        await pollForNewEmails()
+      } finally {
+        inFlight = false
+        schedulePoll()
+      }
+    }
+    const onVisibilityChange = () => {
+      if (cancelled) return
+      if (document.hidden) {
+        clearScheduledPoll()
+      } else {
+        void runPoll()
+      }
+    }
+
+    schedulePoll()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      cancelled = true
+      clearScheduledPoll()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [gmailStatus?.connected, pollForNewEmails])
 

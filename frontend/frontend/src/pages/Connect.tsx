@@ -246,9 +246,19 @@ export default function Connect() {
             }
           } catch { /* best-effort background operation */ }
         }
-        loadQr()
-        const interval = setInterval(loadQr, 55000)
-        return () => clearInterval(interval)
+        const loadWhenVisible = () => {
+          if (!document.hidden) void loadQr()
+        }
+        loadWhenVisible()
+        const interval = setInterval(loadWhenVisible, 55000)
+        const onVisibilityChange = () => {
+          if (!document.hidden) void loadQr()
+        }
+        document.addEventListener('visibilitychange', onVisibilityChange)
+        return () => {
+          clearInterval(interval)
+          document.removeEventListener('visibilitychange', onVisibilityChange)
+        }
       }
     } else {
       setQrImageUrl(prev => {
@@ -539,17 +549,18 @@ export default function Connect() {
     }
   }, [connectSSE])
 
-  // Polling - less aggressive when connected
+  // Activity-log refresh remains product-functional during setup, but WhatsApp
+  // session state is not polled here: the SSE stream above already sends the
+  // initial snapshot and every transition. Hidden tabs do not repaint logs.
   useEffect(() => {
     const activeStates = ['initializing', 'qr_ready', 'connecting', 'authenticating', 'loading_chats']
     const pollInterval = activeStates.includes(state.status) ? 2000 : 30000
 
     const interval = setInterval(() => {
-      fetchStatus(false) // Don't show loading spinner on poll
-      fetchLogs()
+      if (!document.hidden) fetchLogs()
     }, pollInterval)
     return () => clearInterval(interval)
-  }, [fetchStatus, fetchLogs, state.status])
+  }, [fetchLogs, state.status])
 
   if (loading && !hasInitialized.current) {
     return (

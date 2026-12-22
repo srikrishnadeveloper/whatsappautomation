@@ -24,9 +24,31 @@ export function dispatchSSEBlock(block: string, onEvent: SSEEventHandler) {
 }
 
 /**
+ * Consecutive reconnect attempts back off exponentially and are capped. A
+ * stream that stayed open for a meaningful period starts again at the base
+ * delay; rapid connect/close flapping continues up the ladder instead of
+ * becoming fixed-rate polling.
+ */
+export function sseRetryDelayMs(baseRetryMs: number, consecutiveFailures: number, maxRetryMs = 30_000): number {
+  const base = Math.max(1, baseRetryMs);
+  const failureCount = Number.isFinite(consecutiveFailures) ? Math.max(1, Math.floor(consecutiveFailures)) : 1;
+  return Math.min(maxRetryMs, base * 2 ** (failureCount - 1));
+}
+
+function pageHidden(): boolean {
+  return typeof document !== 'undefined' && document.hidden;
+}
+
+/**
  * Authenticated SSE connection using fetch streaming. Unlike EventSource this
  * sends the bearer token in the Authorization header instead of a query string,
  * keeping tokens out of browser history, analytics, and infrastructure logs.
+ *
+ * Reconnection is deliberately polite: attempts are non-overlapping, back off
+ * after rapid failures, and are not scheduled while the document is hidden.
+ * When the page becomes visible again a disconnected stream reconnects at
+ * once; streams whose server sends an initial snapshot then reconcile state,
+ * and event-only consumers reconcile explicitly.
  */
 export function connectAuthSSE(
   url: string,
@@ -35,12 +57,29 @@ export function connectAuthSSE(
 ): AuthSSEConnection {
   const retryMs = options.retryMs ?? 5000;
   let closed = false;
+  let connectionActive = false;
+  let consecutiveFailures = 0;
   let abortController: AbortController | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
+  const clearRetryTimer = () => {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
+  };
+
+  const scheduleReconnect = () => {
+    if (closed || retryTimer || pageHidden()) return;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      void connect();
+    }, sseRetryDelayMs(retryMs, consecutiveFailures));
+  };
+
   const connect = async () => {
-    if (closed) return;
+    if (closed || connectionActive || pageHidden()) return;
+    connectionActive = true;
     abortController = new AbortController();
+    let openedAt = 0;
 
     try {
       const token = getAccessToken();
@@ -56,6 +95,7 @@ export function connectAuthSSE(
         throw new Error(`SSE connection failed with status ${response.status}`);
       }
 
+      openedAt = Date.now();
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -73,20 +113,37 @@ export function connectAuthSSE(
       if (!closed) options.onError?.(error);
     }
 
-    if (!closed) {
-      retryTimer = setTimeout(() => {
-        retryTimer = null;
-        void connect();
-      }, retryMs);
-    }
+    const stableOpen = openedAt > 0 && Date.now() - openedAt >= 30_000;
+    consecutiveFailures = stableOpen ? 1 : consecutiveFailures + 1;
+    connectionActive = false;
+    abortController = null;
+    scheduleReconnect();
   };
+
+  const onVisibilityChange = () => {
+    if (closed) return;
+    if (pageHidden()) {
+      // Do not turn a hidden tab into a reconnect loop. An already-open stream
+      // can stay open; only pending retry requests are cancelled.
+      clearRetryTimer();
+      return;
+    }
+    if (!connectionActive && !retryTimer) void connect();
+  };
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange);
+  }
 
   void connect();
 
   return {
     close() {
       closed = true;
-      if (retryTimer) clearTimeout(retryTimer);
+      clearRetryTimer();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
       abortController?.abort();
     },
   };

@@ -1,13 +1,13 @@
 name: Keep backend warm
 
 # Render's free tier suspends the backend after ~15 minutes without traffic,
-# and the next visitor pays a 30-60s cold start. This cron pings the public
-# health endpoint so the app stays responsive. Read-only probe; warns instead
+# and the next visitor pays a 30-60s cold start. This manual diagnostic pings the public
+# health endpoint when an operator explicitly needs it. Read-only probe; warns instead
 # of failing so a suspended service does not spam failure notifications.
 
 on:
-  schedule:
-    - cron: '*/12 * * * *'
+  # Manual diagnostic only. Scheduled health pings keep Render awake 24/7 and
+  # burn the finite free-tier instance-hour budget without user traffic.
   workflow_dispatch:
 
 jobs:

@@ -40,7 +40,7 @@
 
 ### Earlier migration work
 - [x] Firebase → Supabase migration across backend/frontend, RLS policies, hybrid stores
-- [x] Catch-up sync, self-ping keep-alive, single-owner session model
+- [x] Catch-up sync, single-owner session model, and product reconnect watchdog without Render health self-pinging
 - [x] Daily summary route, CORS hardening
 
 ## Not implemented / open

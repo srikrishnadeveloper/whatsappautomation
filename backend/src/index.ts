@@ -60,6 +60,21 @@ app.set('trust proxy', 1);
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
   crossOriginEmbedderPolicy: false,
+  contentSecurityPolicy: {
+    directives: {
+      ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+      // The backend can serve the SPA same-origin. Browser auth and font
+      // resource hints are connect operations, so the default-src fallback is
+      // not enough; name the exact third-party connect surfaces instead of
+      // letting combined deployments silently block sign-in/font loading.
+      'connect-src': ["'self'", 'https://fonts.googleapis.com', 'https://fonts.gstatic.com', 'https://*.supabase.co'],
+      'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
+      'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+      'media-src': ["'self'", 'blob:'],
+      'worker-src': ["'self'", 'blob:'],
+      'frame-src': ["'none'"],
+    },
+  },
 }));
 
 // CORS - strict allowed origins

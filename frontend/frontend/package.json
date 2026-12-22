@@ -8,7 +8,8 @@
     "build": "tsc && vite build && node scripts/verify-production-privacy.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run && node scripts/check-status-topology.mjs",
+    "test:topology": "node scripts/check-status-topology.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.97.0",

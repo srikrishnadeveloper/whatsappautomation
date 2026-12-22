@@ -181,6 +181,11 @@ export default function ActionItems() {
   }, [filter, priorityFilter, search, tagFilter])
 
 
+  const fetchItemsRef = useRef(fetchItems)
+  useEffect(() => {
+    fetchItemsRef.current = fetchItems
+  }, [fetchItems])
+
   useEffect(() => {
     fetchItems()
   }, [fetchItems])
@@ -188,6 +193,13 @@ export default function ActionItems() {
   // SSE for real-time updates
   useEffect(() => {
     const connection = connectAuthSSE(`${API_BASE}/actions/stream`, (eventName, data) => {
+      if (eventName === 'connected') {
+        // Event frames are not replayed after a disconnect. The stream's
+        // connected frame is the safe reconciliation point for any mutations
+        // missed while the browser or network was away.
+        void fetchItemsRef.current()
+        return
+      }
       if (eventName === 'created') {
         const item = JSON.parse(data)
         setItems(prev => [item, ...prev])

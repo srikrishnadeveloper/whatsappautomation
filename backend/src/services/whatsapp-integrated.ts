@@ -171,43 +171,27 @@ export function getSessionOwner(): string | null {
   return sessionOwnerId;
 }
 
-// Self-ping interval to prevent Render free tier spin-down
-let selfPingInterval: ReturnType<typeof setInterval> | null = null;
+// Render health self-pings are deliberately absent: a connected automation
+// session must not burn the finite free-tier instance-hour budget merely to
+// keep the web service awake. The watchdog below is product behavior — it
+// restores the WhatsApp socket after an idle disconnect — not a web-health
+// keep-alive loop.
 let reconnectWatchdogInterval: ReturnType<typeof setInterval> | null = null;
 
-function startSelfPing() {
-  if (selfPingInterval) return;
-  const port = process.env.PORT || 8080;
-  const url = process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`;
-  selfPingInterval = setInterval(async () => {
-    try {
-      await fetch(`${url}/api/health`);
-    } catch (e) {
-      // Ignore errors — server may be starting up
+function startReconnectWatchdog() {
+  if (reconnectWatchdogInterval) return;
+  reconnectWatchdogInterval = setInterval(() => {
+    const state = getWhatsAppState();
+    if (state.status !== 'connected' && state.status !== 'qr_ready' &&
+        state.status !== 'initializing' && state.status !== 'connecting' &&
+        connectionPhase !== 'starting' && connectionPhase !== 'reconnecting') {
+      console.log('🐕 Watchdog: detected idle disconnect — auto-reconnecting...');
+      startWhatsApp(false).catch(() => {});
     }
-  }, 14 * 60 * 1000); // 14 minutes
-  console.log('🏓 Self-ping started (14 min interval)');
-
-  // ── Watchdog: auto-reconnect if disconnected for >90 seconds ──
-  if (!reconnectWatchdogInterval) {
-    reconnectWatchdogInterval = setInterval(() => {
-      const state = getWhatsAppState();
-      if (state.status !== 'connected' && state.status !== 'qr_ready' &&
-          state.status !== 'initializing' && state.status !== 'connecting' &&
-          connectionPhase !== 'starting' && connectionPhase !== 'reconnecting') {
-        console.log('🐕 Watchdog: detected idle disconnect — auto-reconnecting...');
-        startWhatsApp(false).catch(() => {});
-      }
-    }, 90000); // check every 90 seconds
-  }
+  }, 90000); // check every 90 seconds
 }
 
-function stopSelfPing() {
-  if (selfPingInterval) {
-    clearInterval(selfPingInterval);
-    selfPingInterval = null;
-    console.log('🏓 Self-ping stopped');
-  }
+function stopReconnectWatchdog() {
   if (reconnectWatchdogInterval) {
     clearInterval(reconnectWatchdogInterval);
     reconnectWatchdogInterval = null;
@@ -1303,8 +1287,8 @@ export async function startWhatsApp(force: boolean = false): Promise<void> {
         
         log.success('WhatsApp Connected', `${userName} (${userPhone})`);
         
-        // Start self-ping to keep Render free tier alive
-        startSelfPing();
+        // Restore the product connection watchdog without web-health self-pings.
+        startReconnectWatchdog();
         
         // Initialize system state tracking and check for missed messages
         if (!systemStateInitialized) {
@@ -1710,8 +1694,8 @@ export async function startWhatsApp(force: boolean = false): Promise<void> {
 
 // Stop WhatsApp
 export async function stopWhatsApp(): Promise<void> {
-  // Stop self-ping
-  stopSelfPing();
+  // Stop connection recovery watchdog
+  stopReconnectWatchdog();
   
   // Clear any scheduled reconnects/timeouts first
   clearScheduledReconnect();
@@ -1759,8 +1743,8 @@ export function clearLocalWhatsAppArtifacts(): void {
 
 // Logout and clear session
 export async function logoutWhatsApp(): Promise<void> {
-  // Stop self-ping
-  stopSelfPing();
+  // Stop connection recovery watchdog
+  stopReconnectWatchdog();
   
   // Clear any scheduled reconnects/timeouts first
   clearScheduledReconnect();
