@@ -890,8 +890,14 @@ function detectTaskIntent(query: string): TaskIntent {
     return { action: 'delete', searchTerm: term };
   }
 
-  // List
-  if (/^(list|show|view|get)\s+(all\s+)?(my\s+)?(tasks|todos|to-dos|action\s*items)/i.test(q)) {
+  // List — verb-led forms plus natural question forms. Without these the
+  // backend's own suggestion chips ("Find my tasks", "What tasks are due
+  // today?") misroute to inbox search and answer with no-evidence text.
+  if (/^(list|show|view|get|find)\s+(all\s+)?(my\s+)?(tasks|todos|to-dos|action\s*items)/i.test(q)) {
+    return { action: 'list' };
+  }
+  if (/^(?:what|which)\s+tasks?\s+(?:are|do|is|am)\b/i.test(q)
+    || /^(?:what|which)\s+(?:are|is)\s+(?:my\s+|the\s+)?tasks\b/i.test(q)) {
     return { action: 'list' };
   }
 
@@ -1407,9 +1413,11 @@ export async function chat(
     const fallbackMsg: ChatMessage = {
       id: genId(),
       role: 'assistant',
-      content: buildExtractiveFallback(userQuery, offlineShown),
+      content: intent === 'task'
+        ? 'AI generation is currently unavailable, but this task command was interpreted locally. The deterministic task result is shown below; no messages were sent to an AI provider.'
+        : buildExtractiveFallback(userQuery, offlineShown),
       timestamp: new Date().toISOString(),
-      sources: offlineShown.slice(0, 5).map(m => buildSource(m, 'Keyword match')),
+      sources: intent === 'task' ? [] : offlineShown.slice(0, 5).map(m => buildSource(m, 'Keyword match')),
       suggestions: ['Show all my messages', 'Find recent tasks', 'Summarize today\'s messages'],
       stats: { messagesSearched: totalMessages, sourcesFound: offlineShown.length },
       model: modelId,
