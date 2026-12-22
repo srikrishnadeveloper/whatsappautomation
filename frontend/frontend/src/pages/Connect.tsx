@@ -25,7 +25,7 @@ import {
   X
 } from 'lucide-react'
 import { API_BASE, authFetch } from '../services/api'
-import { connectAuthSSE, AuthSSEConnection } from '../services/authSSE'
+import { connectAuthSSE, type AuthSSEConnection } from '../services/authSSE'
 import { SignalHero } from '../components/SignalHero'
 
 // ---- QR Notification Sound ----
@@ -137,6 +137,7 @@ export default function Connect() {
   const [elapsedTime, setElapsedTime] = useState(0)
   const [currentTip, setCurrentTip] = useState(0)
   const [qrImageUrl, setQrImageUrl] = useState<string | null>(null)
+  const logsFetchInFlight = useRef(false)
   const [serverWaking, setServerWaking] = useState(false)
   const [wakingMessage, setWakingMessage] = useState('')
   const [initialLoadMessage, setInitialLoadMessage] = useState('Checking connection status...')
@@ -269,6 +270,8 @@ export default function Connect() {
   }, [state.status, state.qrCode])
 
   const fetchLogs = useCallback(async () => {
+    if (logsFetchInFlight.current) return
+    logsFetchInFlight.current = true
     try {
       const res = await authFetch(`${API_BASE}/logs`)
       const json = await res.json()
@@ -283,6 +286,7 @@ export default function Connect() {
         })
       }
     } catch { /* best-effort background operation */ }
+    finally { logsFetchInFlight.current = false }
   }, [])
 
   const clearLogs = async () => {
