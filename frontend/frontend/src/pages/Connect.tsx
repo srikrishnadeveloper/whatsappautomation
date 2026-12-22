@@ -272,7 +272,16 @@ export default function Connect() {
     try {
       const res = await authFetch(`${API_BASE}/logs`)
       const json = await res.json()
-      if (json.success) setLogs(json.data)
+      if (json.success) {
+        const fetched = Array.isArray(json.data) ? json.data : []
+        setLogs(prev => {
+          const seen = new Set(fetched.map((log: LogEntry) => log.id))
+          const realtimeOnly = prev.filter(log => !seen.has(log.id))
+          return [...fetched, ...realtimeOnly]
+            .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+            .slice(0, 100)
+        })
+      }
     } catch { /* best-effort background operation */ }
   }, [])
 
@@ -523,9 +532,8 @@ export default function Connect() {
     if (!hasInitialized.current) {
       hasInitialized.current = true
       fetchStatus()
-      fetchLogs()
     }
-  }, [fetchStatus, fetchLogs])
+  }, [fetchStatus])
 
   // SSE with auto-reconnect
   const connectSSE = useCallback(() => {
@@ -549,18 +557,25 @@ export default function Connect() {
     }
   }, [connectSSE])
 
-  // Activity-log refresh remains product-functional during setup, but WhatsApp
-  // session state is not polled here: the SSE stream above already sends the
-  // initial snapshot and every transition. Hidden tabs do not repaint logs.
+  // Activity entries already have a server push channel. The connected frame
+  // is the reconciliation point because entries emitted while a stream was
+  // disconnected are not replayed; after that, pushed entries are deduped and
+  // prepended without turning an idle visible tab into a REST polling loop.
   useEffect(() => {
-    const activeStates = ['initializing', 'qr_ready', 'connecting', 'authenticating', 'loading_chats']
-    const pollInterval = activeStates.includes(state.status) ? 2000 : 30000
-
-    const interval = setInterval(() => {
-      if (!document.hidden) fetchLogs()
-    }, pollInterval)
-    return () => clearInterval(interval)
-  }, [fetchLogs, state.status])
+    const stream = connectAuthSSE(`${API_BASE}/logs/stream`, (_eventName, eventData) => {
+      try {
+        const data = JSON.parse(eventData)
+        if (data?.type === 'connected') {
+          void fetchLogs()
+          return
+        }
+        if (typeof data?.id === 'string' && typeof data?.timestamp === 'string') {
+          setLogs(prev => prev.some(log => log.id === data.id) ? prev : [data, ...prev].slice(0, 100))
+        }
+      } catch { /* best-effort realtime update */ }
+    }, { retryMs: 3000 })
+    return () => stream.close()
+  }, [fetchLogs])
 
   if (loading && !hasInitialized.current) {
     return (
