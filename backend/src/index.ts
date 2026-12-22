@@ -111,7 +111,11 @@ app.use(cors({
       // Fall through to the explicit rejection below.
     }
     console.warn(`CORS blocked origin: ${origin}`);
-    return callback(new Error('Not allowed by CORS'), false);
+    // Deliberate 403, not a bare 500: CORS rejection is enforcement, not a
+    // server fault — 5xx noise from internet scanners masks real incidents.
+    const blocked = new Error('Origin not allowed') as Error & { status?: number };
+    blocked.status = 403;
+    return callback(blocked, false);
   },
   credentials: true
 }));
