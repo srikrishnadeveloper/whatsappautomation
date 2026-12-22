@@ -100,14 +100,78 @@ async function checkDeadlines() {
   } catch { /* offline / unauthenticated — silently skip */ }
 }
 
-let started = false
+let activeConsumers = 0
+let pollTimer: ReturnType<typeof setTimeout> | null = null
+let checkInFlight = false
 
-/** Start polling for deadline reminders (idempotent). Call once when the app shell mounts. */
-export function startDeadlineReminders() {
-  if (started) return
-  started = true
-  // First check shortly after login settles, then every 15 minutes.
-  setTimeout(checkDeadlines, 20_000)
-  const timer = setInterval(checkDeadlines, 15 * 60 * 1000)
-  if (typeof timer === 'object' && 'unref' in timer) (timer as any).unref()
+const REMINDER_INTERVAL_MS = 15 * 60 * 1000
+
+function pageHidden(): boolean {
+  return typeof document !== 'undefined' && document.hidden
+}
+
+function clearScheduledPoll() {
+  if (pollTimer) clearTimeout(pollTimer)
+  pollTimer = null
+}
+
+function schedulePoll(delayMs = REMINDER_INTERVAL_MS) {
+  if (activeConsumers === 0 || pageHidden() || pollTimer) return
+  pollTimer = setTimeout(() => {
+    pollTimer = null
+    void runDeadlineCheck()
+  }, delayMs)
+}
+
+async function runDeadlineCheck() {
+  // Deadline reminders are product refresh, not a backend keep-alive. Hidden
+  // tabs do not need notifications they cannot display usefully, and recursive
+  // scheduling plus this guard prevents overlapping /actions requests.
+  if (checkInFlight || pageHidden()) return
+  checkInFlight = true
+  try {
+    await checkDeadlines()
+  } finally {
+    checkInFlight = false
+    schedulePoll()
+  }
+}
+
+function onVisibilityChange() {
+  if (pageHidden()) {
+    clearScheduledPoll()
+    return
+  }
+  // Visibility return is the reconciliation point. If a check is already in
+  // flight this is a no-op; otherwise it refreshes stale reminder state once.
+  void runDeadlineCheck()
+}
+
+/**
+ * Start visible-only deadline reminders and return their stop function.
+ * The scheduler is reference-counted so logout/route teardown cannot leave an
+ * unauthenticated tab polling /actions in the background.
+ */
+export function startDeadlineReminders(): () => void {
+  activeConsumers += 1
+  if (activeConsumers === 1 && typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    // First check shortly after login settles, then every 15 minutes while
+    // visible. Hidden tabs cancel the timer rather than merely relying on
+    // browser throttling; returning visible reconciles immediately.
+    schedulePoll(20_000)
+  }
+
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    activeConsumers = Math.max(0, activeConsumers - 1)
+    if (activeConsumers === 0) {
+      clearScheduledPoll()
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+      }
+    }
+  }
 }

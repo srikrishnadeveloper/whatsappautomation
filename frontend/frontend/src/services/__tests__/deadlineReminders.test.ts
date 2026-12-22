@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { dueState } from '../deadlineReminders'
 import { localDateString } from '../../utils/dates'
 
@@ -7,6 +7,96 @@ function isoDaysFromToday(n: number): string {
   const [y, m, d] = today.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
+
+
+const apiMocks = vi.hoisted(() => ({
+  authFetch: vi.fn(),
+}))
+
+vi.mock('../api', () => ({
+  API_BASE: '/api',
+  authFetch: apiMocks.authFetch,
+}))
+
+function jsonActionItems(items: unknown[] = []) {
+  return {
+    ok: true,
+    json: async () => ({ success: true, data: items }),
+  }
+}
+
+function installFakeDocument() {
+  const listeners = new Map<string, EventListener>()
+  const fakeDocument = {
+    hidden: false,
+    addEventListener: vi.fn((name: string, listener: EventListener) => {
+      listeners.set(name, listener)
+    }),
+    removeEventListener: vi.fn((name: string, listener: EventListener) => {
+      if (listeners.get(name) === listener) listeners.delete(name)
+    }),
+    dispatchVisibility() {
+      listeners.get('visibilitychange')?.(new Event('visibilitychange'))
+    },
+  }
+  vi.stubGlobal('document', fakeDocument)
+  return fakeDocument
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.clearAllMocks()
+})
+
+describe('deadline reminder scheduler ownership and visibility', () => {
+  it('is reference-counted and stops future polls after the last owner releases', async () => {
+    vi.useFakeTimers()
+    const fakeDocument = installFakeDocument()
+    apiMocks.authFetch.mockResolvedValue(jsonActionItems())
+    vi.resetModules()
+    const mod = await import('../deadlineReminders')
+
+    const stopOne = mod.startDeadlineReminders()
+    const stopTwo = mod.startDeadlineReminders()
+    expect(fakeDocument.addEventListener).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(apiMocks.authFetch).toHaveBeenCalledTimes(1)
+
+    stopOne()
+    expect(fakeDocument.removeEventListener).not.toHaveBeenCalled()
+    stopTwo()
+    expect(fakeDocument.removeEventListener).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(20 * 60 * 1000)
+    expect(apiMocks.authFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not poll hidden and reconciles exactly once when visible again', async () => {
+    vi.useFakeTimers()
+    const fakeDocument = installFakeDocument()
+    apiMocks.authFetch.mockResolvedValue(jsonActionItems())
+    vi.resetModules()
+    const mod = await import('../deadlineReminders')
+    const stop = mod.startDeadlineReminders()
+
+    fakeDocument.hidden = true
+    fakeDocument.dispatchVisibility()
+    await vi.advanceTimersByTimeAsync(20 * 60 * 1000)
+    expect(apiMocks.authFetch).not.toHaveBeenCalled()
+
+    fakeDocument.hidden = false
+    fakeDocument.dispatchVisibility()
+    fakeDocument.dispatchVisibility()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(apiMocks.authFetch).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(apiMocks.authFetch).toHaveBeenCalledTimes(1)
+    stop()
+  })
+})
 
 const base = { id: 'x', title: 't', status: 'pending', dueDate: null }
 

@@ -49,7 +49,8 @@ export default function Layout() {
   const { user, logout } = useAuth()
 
   useEffect(() => {
-    if (user) startDeadlineReminders()
+    if (!user) return undefined
+    return startDeadlineReminders()
   }, [user])
 
   // Keyboard shortcuts — power-user navigation. Ignored while typing in
