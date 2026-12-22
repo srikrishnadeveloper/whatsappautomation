@@ -27,7 +27,7 @@
 - [x] CSV/JSON export for messages and action items (formula-injection-safe)
 - [x] Analytics dashboard (/analytics): timeline, classification/priority breakdown, top senders, completion rate
 - [x] PWA: installable, offline shell, manifest + service worker
-- [x] Deadline reminders: browser notifications for overdue/due-today items
+- [x] Deadline reminders: visible-only, non-overlapping browser notifications for overdue/due-today items, owned by the authenticated shell so logout/hidden tabs do not keep polling
 - [x] Keyboard shortcuts (i/t/a/c/s/w navigation)
 - [x] Bulk operations: multi-select complete/delete on action items
 - [x] Custom tags on action items: create, display, edit
@@ -58,7 +58,6 @@
 - [ ] RLS migration verification against production database
 
 ### Testing gaps
-- [ ] Frontend has no automated tests; verification is typecheck + build + manual
 - [ ] E2E testing requires the user's Google account — not automatable without credentials
 
 ## Notes for future contributors
