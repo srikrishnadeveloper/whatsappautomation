@@ -562,19 +562,37 @@ export default function Connect() {
   // disconnected are not replayed; after that, pushed entries are deduped and
   // prepended without turning an idle visible tab into a REST polling loop.
   useEffect(() => {
-    const stream = connectAuthSSE(`${API_BASE}/logs/stream`, (_eventName, eventData) => {
-      try {
-        const data = JSON.parse(eventData)
-        if (data?.type === 'connected') {
-          void fetchLogs()
-          return
-        }
-        if (typeof data?.id === 'string' && typeof data?.timestamp === 'string') {
-          setLogs(prev => prev.some(log => log.id === data.id) ? prev : [data, ...prev].slice(0, 100))
-        }
-      } catch { /* best-effort realtime update */ }
-    }, { retryMs: 3000 })
-    return () => stream.close()
+    let stream: AuthSSEConnection | null = null
+    const openStream = () => {
+      if (stream || document.hidden) return
+      stream = connectAuthSSE(`${API_BASE}/logs/stream`, (_eventName, eventData) => {
+        try {
+          const data = JSON.parse(eventData)
+          if (data?.type === 'connected') {
+            void fetchLogs()
+            return
+          }
+          if (typeof data?.id === 'string' && typeof data?.timestamp === 'string') {
+            setLogs(prev => prev.some(log => log.id === data.id) ? prev : [data, ...prev].slice(0, 100))
+          }
+        } catch { /* best-effort realtime update */ }
+      }, { retryMs: 3000 })
+    }
+    const closeStream = () => {
+      stream?.close()
+      stream = null
+    }
+    const onVisibilityChange = () => {
+      if (document.hidden) closeStream()
+      else openStream()
+    }
+
+    openStream()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      closeStream()
+    }
   }, [fetchLogs])
 
   if (loading && !hasInitialized.current) {

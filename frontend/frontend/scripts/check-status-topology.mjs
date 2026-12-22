@@ -36,6 +36,7 @@ check('settings subscribes to SSE while keeping explicit refresh manual', settin
 check('connect page never uses timed REST status polling', !connect.includes('fetchStatus(false)'))
 check('connect activity log uses SSE with connected-frame reconciliation', connect.includes('/logs/stream') && connect.includes("data?.type === 'connected'") && connect.includes('void fetchLogs()'))
 check('connect activity log has no timed REST polling effect', !connect.includes('pollInterval') && !connect.includes('setInterval(() => {\n      if (!document.hidden) fetchLogs()'))
+check('connect activity log stream closes while hidden', connect.includes('if (document.hidden) closeStream()') && connect.includes('else openStream()'))
 check('connect QR image refresh pauses while hidden', connect.includes('loadWhenVisible') && connect.includes("document.addEventListener('visibilitychange', onVisibilityChange)"))
 check('action stream connected frame reconciles missed mutations', actions.includes("eventName === 'connected'") && actions.includes('fetchItemsRef.current()'))
 check('backend banner has no recurring interval', !banner.includes('setInterval'))
@@ -55,4 +56,4 @@ check('deadline reminder freshness resets when ownership ends', deadlines.includ
 check('keep-warm workflow is manual-only', !workflow.includes('schedule:') && workflow.includes('workflow_dispatch:'))
 
 if (process.exitCode) process.exit(1)
-console.log(`${passed}/24 status-topology pins passed`)
+console.log(`${passed}/25 status-topology pins passed`)
