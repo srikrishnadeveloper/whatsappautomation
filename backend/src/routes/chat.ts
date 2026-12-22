@@ -209,12 +209,33 @@ async function handleTaskAction(
           jwt,
           limit: 50,
         });
-        // Return listed — the AI response will format the tasks
+        // Date-qualified queries must honestly narrow the list — returning the
+        // full list for 'due today' makes the answer wrong even when disclosed.
+        const lq = query.toLowerCase();
+        const localToday = new Date();
+        const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+        let filtered = listTasks;
+        let qualifier = '';
+        if (/\boverdue\b/.test(lq)) {
+          filtered = listTasks.filter((t: any) => t.dueDate && t.dueDate < isoDay(localToday) && t.status !== 'completed');
+          qualifier = 'overdue';
+        } else if (/\btoday\b/.test(lq)) {
+          filtered = listTasks.filter((t: any) => t.dueDate && t.dueDate.slice(0, 10) === isoDay(localToday));
+          qualifier = 'due today';
+        } else if (/\btomorrow\b/.test(lq)) {
+          const tm = new Date(localToday.getTime() + 86400000);
+          filtered = listTasks.filter((t: any) => t.dueDate && t.dueDate.slice(0, 10) === isoDay(tm));
+          qualifier = 'due tomorrow';
+        } else if (/\bthis week\b/.test(lq)) {
+          const weekEnd = new Date(localToday.getTime() + 7 * 86400000);
+          filtered = listTasks.filter((t: any) => t.dueDate && t.dueDate.slice(0, 10) >= isoDay(localToday) && t.dueDate.slice(0, 10) <= isoDay(weekEnd));
+          qualifier = 'due this week';
+        }
         return {
           action: 'listed',
-          taskTitle: listTasks.length > 0
-            ? listTasks.map(t => `• [${t.status}] ${t.title} (${t.priority})`).join('\n')
-            : 'No tasks found.',
+          taskTitle: filtered.length > 0
+            ? filtered.map((t: any) => `• [${t.status}] ${t.title} (${t.priority})`).join('\n')
+            : qualifier ? `No tasks ${qualifier}.` : 'No tasks found.',
         };
       }
 
