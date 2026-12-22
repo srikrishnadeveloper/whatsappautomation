@@ -94,6 +94,15 @@ describe('deadline reminder scheduler ownership and visibility', () => {
 
     await vi.advanceTimersByTimeAsync(2_000)
     expect(apiMocks.authFetch).toHaveBeenCalledTimes(1)
+
+    // Rapid hidden/visible cycling cannot accelerate the 15-minute product
+    // refresh into a visibility-triggered polling loop.
+    fakeDocument.hidden = true
+    fakeDocument.dispatchVisibility()
+    fakeDocument.hidden = false
+    fakeDocument.dispatchVisibility()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(apiMocks.authFetch).toHaveBeenCalledTimes(1)
     stop()
   })
 })

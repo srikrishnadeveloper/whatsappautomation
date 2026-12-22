@@ -103,6 +103,7 @@ async function checkDeadlines() {
 let activeConsumers = 0
 let pollTimer: ReturnType<typeof setTimeout> | null = null
 let checkInFlight = false
+let lastCheckStartedAt = 0
 
 const REMINDER_INTERVAL_MS = 15 * 60 * 1000
 
@@ -128,6 +129,14 @@ async function runDeadlineCheck() {
   // tabs do not need notifications they cannot display usefully, and recursive
   // scheduling plus this guard prevents overlapping /actions requests.
   if (checkInFlight || pageHidden()) return
+  const elapsedSinceLastCheck = Date.now() - lastCheckStartedAt
+  if (lastCheckStartedAt > 0 && elapsedSinceLastCheck < REMINDER_INTERVAL_MS) {
+    // Visibility cycling must not become a faster polling loop. A fresh check
+    // remains valid; reconcile only once the normal interval has elapsed.
+    schedulePoll(REMINDER_INTERVAL_MS - elapsedSinceLastCheck)
+    return
+  }
+  lastCheckStartedAt = Date.now()
   checkInFlight = true
   try {
     await checkDeadlines()

@@ -49,7 +49,8 @@ check('Gmail refresh is non-overlapping and hidden-aware', dashboard.includes('i
 check('deadline reminder checks are non-overlapping and hidden-aware', deadlines.includes('checkInFlight') && deadlines.includes('pageHidden()') && deadlines.includes('visibilitychange'))
 check('deadline reminders do not use a fixed network interval', !deadlines.includes('setInterval') && deadlines.includes('setTimeout'))
 check('deadline reminder scheduler stops with authenticated layout ownership', deadlines.includes('activeConsumers') && deadlines.includes('removeEventListener') && layout.includes('return startDeadlineReminders()'))
+check('deadline reminder visibility resume cannot accelerate fresh polling', deadlines.includes('lastCheckStartedAt') && deadlines.includes('REMINDER_INTERVAL_MS - elapsedSinceLastCheck'))
 check('keep-warm workflow is manual-only', !workflow.includes('schedule:') && workflow.includes('workflow_dispatch:'))
 
 if (process.exitCode) process.exit(1)
-console.log(`${passed}/21 status-topology pins passed`)
+console.log(`${passed}/22 status-topology pins passed`)
