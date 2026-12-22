@@ -97,7 +97,7 @@ export default function ActionItems() {
       if (e.key === 'Escape') {
         e.stopPropagation()
         if (editingItem) setEditingItem(null)
-        if (showAddModal) setShowAddModal(false)
+        if (showAddModal) closeAddModal()
       }
     }
     document.addEventListener('keydown', onKey)
@@ -320,6 +320,14 @@ export default function ActionItems() {
     } finally {
       createItemRef.current = false
     }
+  }
+
+  const closeAddModal = () => {
+    // Closing without saving must discard the draft: Escape/Cancel/x previously
+    // left stale content that silently pre-filled the next task (surfaced by
+    // the browser-driven verification lane) — an accidental-wrong-content hazard.
+    setShowAddModal(false)
+    setNewItem({ title: '', description: '', priority: 'medium', category: 'other', dueDate: '', recurrence: '', tags: '' })
   }
 
   const toggleSelect = (id: string) => {
@@ -826,7 +834,7 @@ export default function ActionItems() {
           <div role="dialog" aria-modal="true" aria-label="New task" tabIndex={-1} className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-[calc(100%-2rem)] max-w-md max-h-[calc(100vh-2rem)] flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--divider)]">
               <h3 className="font-medium text-[var(--text-primary)]">New task</h3>
-              <button onClick={() => setShowAddModal(false)} aria-label="Close new task" className="p-1 hover:bg-[var(--bg-hover)] rounded">
+              <button onClick={closeAddModal} aria-label="Close new task" className="p-1 hover:bg-[var(--bg-hover)] rounded">
                 <X className="w-4 h-4 text-[var(--text-muted)]" />
               </button>
             </div>
@@ -915,7 +923,7 @@ export default function ActionItems() {
               </div>
             </div>
             <div className="flex justify-end gap-2 px-4 py-3 border-t border-[var(--divider)]">
-              <button onClick={() => setShowAddModal(false)} className="notion-btn">
+              <button onClick={closeAddModal} className="notion-btn">
                 Cancel
               </button>
               <button onClick={createItem} className="notion-btn notion-btn-filled">
