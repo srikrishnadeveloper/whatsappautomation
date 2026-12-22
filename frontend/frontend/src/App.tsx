@@ -43,6 +43,10 @@ function App() {
             <Route path="digest" element={<Digest />} />
             <Route path="gmail" element={<Dashboard />} />
             <Route path="settings" element={<Settings />} />
+            {/* Unknown paths rendered a blank white page with no feedback —
+                redirect to the app root instead (surfaced by the browser-driven
+                verification lane). */}
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
         </Suspense>
