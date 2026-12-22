@@ -108,7 +108,7 @@ router.get('/export', async (req: Request, res: Response) => {
           item.id, item.title, item.description, item.status, item.priority, item.category,
           item.due_date || item.dueDate || '', item.due_time || item.dueTime || '',
           Array.isArray(item.tags) ? item.tags.join(';') : '',
-          item.created_at || '', item.completed_at || '',
+          item.created_at || item.createdAt || '', item.completed_at || item.completedAt || '',
         ].map(csvCell).join(','));
       }
       res.setHeader('Content-Type', 'text/csv; charset=utf-8');

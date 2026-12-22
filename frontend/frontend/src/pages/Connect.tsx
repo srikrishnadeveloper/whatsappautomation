@@ -133,6 +133,7 @@ export default function Connect() {
   // destructive clear calls twice. confirm() calls stay BEFORE the latch so
   // a cancelled confirm never strands it.
   const [clearingData, setClearingData] = useState(false)
+  const [disconnectNote, setDisconnectNote] = useState<string | null>(null)
   const [elapsedTime, setElapsedTime] = useState(0)
   const [currentTip, setCurrentTip] = useState(0)
   const [qrImageUrl, setQrImageUrl] = useState<string | null>(null)
@@ -408,9 +409,23 @@ export default function Connect() {
     if (actionRef.current) return
     actionRef.current = true
     setActionLoading(true)
+    setDisconnectNote(null)
     try {
       await authFetch(`${API_BASE}/whatsapp/stop`, { method: 'POST' })
       await fetchStatus()
+      // Demo mode auto-reconnects instantly, so the user previously clicked
+      // Disconnect and got literally zero feedback — a silent no-op (surfaced
+      // by the browser verification lane). Re-check the status ourselves and
+      // say honestly what happened when the connection comes straight back.
+      const res = await authFetch(`${API_BASE}/whatsapp/status`)
+      if (res.ok) {
+        const json = await res.json()
+        const status = json?.data?.status ?? json?.status
+        if (status === 'connected') {
+          setDisconnectNote('Demo mode reconnects automatically — disconnect is unavailable in the demo.')
+          setTimeout(() => setDisconnectNote(null), 6000)
+        }
+      }
     } catch { /* best-effort background operation */ } finally {
       setActionLoading(false)
       actionRef.current = false
@@ -749,6 +764,9 @@ export default function Connect() {
               <WifiOff className="w-3.5 h-3.5" />
               Disconnect
             </button>
+            {disconnectNote && (
+              <p className="w-full text-[11px] text-[var(--text-muted)]">{disconnectNote}</p>
+            )}
           </div>
 
           <div className="mb-5 rounded-xl border border-emerald-200/70 bg-emerald-50/45 p-3">
