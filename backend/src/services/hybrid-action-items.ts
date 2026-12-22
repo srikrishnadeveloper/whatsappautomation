@@ -398,7 +398,18 @@ class HybridActionItemsStore {
 
   async update(id: string, updates: Partial<ActionItem>, userId?: string, jwt?: string): Promise<ActionItem | null> {
     await this.initialize();
-    
+
+    // Completion semantics must survive the generic PATCH path: the UI completes
+    // tasks through update(), and a shallow merge never stamped completedAt —
+    // silently zeroing every digest "completed today" counter (surfaced by the
+    // browser-driven cross-surface verification lane). Stamp on completion,
+    // clear on reopening; deterministic on transition direction alone.
+    if (updates.status === 'completed' && updates.completedAt === undefined) {
+      updates = { ...updates, completedAt: new Date().toISOString() };
+    } else if (updates.status !== undefined && updates.status !== 'completed' && updates.completedAt === undefined) {
+      updates = { ...updates, completedAt: null };
+    }
+
     if (this.useSupabase && this.supabaseStore) {
       try {
         return await this.supabaseStore.update(id, updates, userId, jwt);
