@@ -170,13 +170,21 @@ async function handleTaskAction(
           limit: 100,
         });
         const searchLower = (intent.searchTerm || '').toLowerCase();
-        const match = tasks.find(t =>
+        const matches = tasks.filter(t =>
           t.title.toLowerCase().includes(searchLower) ||
           (t.description && t.description.toLowerCase().includes(searchLower))
         );
-        if (!match) {
+        if (matches.length === 0) {
           return { action: 'none', error: `No pending task found matching "${intent.searchTerm}"` };
         }
+        // Multi-match write actions must never silently mutate an arbitrary
+        // task — the user cannot know the wrong one was completed. Refuse
+        // with the matching titles so they can re-ask specifically.
+        if (matches.length > 1) {
+          const titles = matches.slice(0, 5).map(t => `"${t.title}"`).join(', ');
+          return { action: 'none', error: `${matches.length} pending tasks match "${intent.searchTerm}": ${titles}. Which one did you mean?` };
+        }
+        const match = matches[0];
         const completed = await hybridActionItems.complete(match.id, userId, jwt);
         return {
           action: 'completed',
@@ -192,13 +200,18 @@ async function handleTaskAction(
           limit: 100,
         });
         const delSearch = (intent.searchTerm || '').toLowerCase();
-        const delMatch = allTasks.find(t =>
+        const delMatches = allTasks.filter(t =>
           t.title.toLowerCase().includes(delSearch) ||
           (t.description && t.description.toLowerCase().includes(delSearch))
         );
-        if (!delMatch) {
+        if (delMatches.length === 0) {
           return { action: 'none', error: `No task found matching "${intent.searchTerm}"` };
         }
+        if (delMatches.length > 1) {
+          const titles = delMatches.slice(0, 5).map(t => `"${t.title}"`).join(', ');
+          return { action: 'none', error: `${delMatches.length} tasks match "${intent.searchTerm}": ${titles}. Which one did you mean?` };
+        }
+        const delMatch = delMatches[0];
         await hybridActionItems.delete(delMatch.id, userId, jwt);
         return { action: 'deleted', taskId: delMatch.id, taskTitle: delMatch.title };
       }
