@@ -42,3 +42,13 @@ test('inbox questions must not be swallowed by the task router', () => {
     assert.equal(detectTaskIntent(q).action, 'none', `"${q}" must stay an inbox query`);
   }
 });
+
+test('meta inbox queries are recognized for deterministic overview', async () => {
+  const { isInboxOverviewQuery } = await import('../services/ai-chat');
+  for (const q of ['Show all my messages', 'show recent messages', 'list my inbox', 'view conversations']) {
+    assert.equal(isInboxOverviewQuery(q), true, `"${q}" must route to inbox overview`);
+  }
+  for (const q of ['find messages from HR', 'show my tasks', 'what did priya say']) {
+    assert.equal(isInboxOverviewQuery(q), false, `"${q}" must stay a keyword/query search`);
+  }
+});

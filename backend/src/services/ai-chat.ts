@@ -1333,7 +1333,7 @@ function generateSuggestions(userQuery: string, reply: string, intent: QueryInte
 let messageIdCounter = 0;
 function genId(): string { return `chat-${Date.now()}-${++messageIdCounter}`; }
 
-export { detectTaskIntent };
+export { detectTaskIntent, isInboxOverviewQuery };
 export type { TaskIntent };
 
 export async function chat(
