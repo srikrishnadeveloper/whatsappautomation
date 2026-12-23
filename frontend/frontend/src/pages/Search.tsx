@@ -1265,7 +1265,7 @@ export default function SearchPage() {
                     {s.messageCount > 0 && ` · ${s.messageCount} msgs`}
                   </p>
                 </div>
-                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-all flex-shrink-0">
+                <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-all flex-shrink-0">
                   <button
                     onClick={(e) => startRename(s.sessionId, s.title, e)}
                     aria-label="Rename chat"
