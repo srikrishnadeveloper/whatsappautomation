@@ -263,6 +263,7 @@ export default function ActionItems() {
       setItems(prev => prev.filter(i => i.id !== id))
       setConfirmDeleteId(null)
     } catch (err) {
+      console.error('Failed to delete:', err)
       setWriteError('Could not delete this item — please check your connection and try again.')
     }
   }
@@ -318,6 +319,7 @@ export default function ActionItems() {
         setWriteError('Could not save your changes — the server refused. Please try again.')
       }
     } catch (err) {
+      console.error('Failed to save changes:', err)
       setWriteError('Could not save your changes — please check your connection and try again.')
     } finally {
       saveEditRef.current = false
@@ -354,6 +356,7 @@ export default function ActionItems() {
         setWriteError('Could not save the task — the server refused. Please try again.')
       }
     } catch (err) {
+      console.error('Failed to save task:', err)
       setWriteError('Could not save the task — please check your connection and try again.')
     } finally {
       createItemRef.current = false
