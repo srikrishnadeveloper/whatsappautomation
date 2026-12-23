@@ -738,7 +738,7 @@ export default function ActionItems() {
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={() => setEditingItem(null)}>
           <div role="dialog" aria-modal="true" aria-label="Edit task" tabIndex={-1} className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-[calc(100%-2rem)] max-w-md max-h-[calc(100vh-2rem)] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--divider)]">
-              <h3 className="font-medium text-[var(--text-primary)]">Edit task</h3>
+              <h2 className="font-medium text-[var(--text-primary)]">Edit task</h2>
               <button onClick={() => setEditingItem(null)} aria-label="Close edit task" className="p-1 hover:bg-[var(--bg-hover)] rounded">
                 <X className="w-4 h-4 text-[var(--text-muted)]" />
               </button>
@@ -845,7 +845,7 @@ export default function ActionItems() {
         <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
           <div role="dialog" aria-modal="true" aria-label="New task" tabIndex={-1} className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-[calc(100%-2rem)] max-w-md max-h-[calc(100vh-2rem)] flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--divider)]">
-              <h3 className="font-medium text-[var(--text-primary)]">New task</h3>
+              <h2 className="font-medium text-[var(--text-primary)]">New task</h2>
               <button onClick={closeAddModal} aria-label="Close new task" className="p-1 hover:bg-[var(--bg-hover)] rounded">
                 <X className="w-4 h-4 text-[var(--text-muted)]" />
               </button>

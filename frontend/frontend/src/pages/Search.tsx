@@ -359,7 +359,7 @@ function FileCard({
           {imgError ? (
             <div className="flex flex-col items-center gap-1 px-2">
               <ImageIcon className="w-5 h-5 text-[var(--text-muted)]" />
-              <span className="text-[9px] text-[var(--text-muted)] text-center leading-tight">Expired — re-receive<br/>to reload</span>
+              <span className="text-[10px] text-[var(--text-secondary)] text-center leading-tight">Expired — re-receive<br/>to reload</span>
             </div>
           ) : imgUrl ? (
             <img
@@ -387,7 +387,7 @@ function FileCard({
           {source.sender} · {fmtSourceDate(source.timestamp).split(' · ')[0]}
         </p>
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[9px] font-bold tracking-wide px-1.5 py-0.5 rounded bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)] uppercase">
+          <span className="text-[10px] font-bold tracking-wide px-1.5 py-0.5 rounded bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-subtle)] uppercase">
             {badge}
           </span>
           {source.messageKey && directUrl && (
@@ -566,7 +566,7 @@ function AiBubble({
           <span className="text-xs font-semibold text-[var(--text-primary)]">Mindline AI</span>
           <span className="text-[10px] text-[var(--text-muted)]">{formatTime(message.timestamp)}</span>
           {message.model && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--bg-surface-soft)] border border-[var(--border-subtle)] text-[9px] font-medium text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--bg-surface-soft)] border border-[var(--border-subtle)] text-[10px] font-medium text-[var(--text-secondary)]">
               <Cpu className="w-2.5 h-2.5" />
               {message.model.replace('gemini-', '').replace('-preview', '').replace(/-\d{2}-\d{2}$/, '')}
             </span>
@@ -1188,7 +1188,7 @@ export default function SearchPage() {
                         className="w-full text-left"
                       >
                       <p className={clsx('text-xs font-medium truncate leading-tight', s.sessionId === currentSessionId ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]')}>{s.title || 'New Chat'}</p>
-                      <p className="text-[9px] text-[var(--text-muted)] mt-0.5 truncate">
+                      <p className="text-[10px] text-[var(--text-secondary)] mt-0.5 truncate">
                         {new Date(s.lastMessageAt || s.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                         {s.messageCount > 0 && ` · ${s.messageCount} msgs`}
                       </p>
@@ -1260,7 +1260,7 @@ export default function SearchPage() {
                     )}>{s.title || 'New Chat'}</p>
                     </button>
                   )}
-                  <p className="text-[9px] text-[var(--text-muted)] mt-0.5 truncate">
+                  <p className="text-[10px] text-[var(--text-secondary)] mt-0.5 truncate">
                     {new Date(s.lastMessageAt || s.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                     {s.messageCount > 0 && ` · ${s.messageCount} msgs`}
                   </p>
