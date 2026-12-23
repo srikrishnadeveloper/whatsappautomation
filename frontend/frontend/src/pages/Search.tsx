@@ -583,7 +583,7 @@ function AiBubble({
               Memory
             </span>
           )}
-          {message.retryCount && message.retryCount > 0 && (
+          {typeof message.retryCount === 'number' && message.retryCount > 0 && (
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-[9px] font-medium text-amber-800 dark:text-amber-400">
               <RefreshCw className="w-2.5 h-2.5" />
               Retried {message.retryCount}x
