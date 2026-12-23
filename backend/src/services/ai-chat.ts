@@ -1023,7 +1023,7 @@ function prioritizeDirectEvidence(userQuery: string, evidence: MessageData[]): M
 // listing of the actual recent inbox instead.
 function isInboxOverviewQuery(q: string): boolean {
   const t = q.trim();
-  return /^(show|list|view|get|see|read)\s+(all\s+)?(my\s+)?(messages|inbox|chats|texts|conversations)\s*[.!?]?$/i.test(t)
+  return /^(show|list|view|get|see|read)\s+(all\s+)?(my\s+)?(recent\s+|new\s+|latest\s+|today's\s+|unread\s+)?(messages|inbox|chats|texts|conversations)\s*[.!?]?$/i.test(t)
     || /^what('s| is)\s+(in\s+)?my\s+(inbox|messages)/i.test(t);
 }
 
