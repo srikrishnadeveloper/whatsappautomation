@@ -893,7 +893,7 @@ function detectTaskIntent(query: string): TaskIntent {
   // List — verb-led forms plus natural question forms. Without these the
   // backend's own suggestion chips ("Find my tasks", "What tasks are due
   // today?") misroute to inbox search and answer with no-evidence text.
-  if (/^(list|show|view|get|find)\s+(all\s+)?(my\s+)?(tasks|todos|to-dos|action\s*items)/i.test(q)) {
+  if (/^(list|show|view|get|find)\s+(all\s+)?(my\s+)?(recent\s+|pending\s+|new\s+|open\s+|active\s+|current\s+)?(tasks|todos|to-dos|action\s*items)/i.test(q)) {
     return { action: 'list' };
   }
   if (/^(?:what|which)\s+tasks?\s+(?:are|do|is|am)\b/i.test(q)
@@ -1015,6 +1015,35 @@ function prioritizeDirectEvidence(userQuery: string, evidence: MessageData[]): M
   return maxHits > 1
     ? scored.filter(entry => entry.hits === maxHits).map(entry => entry.message)
     : evidence;
+}
+
+// Meta inbox queries ("show all my messages") carry no keywords, so evidence
+// filtering can never match them — the product's own suggestion chip would
+// always answer with no-evidence text. Answer them with a deterministic
+// listing of the actual recent inbox instead.
+function isInboxOverviewQuery(q: string): boolean {
+  const t = q.trim();
+  return /^(show|list|view|get|see|read)\s+(all\s+)?(my\s+)?(messages|inbox|chats|texts|conversations)\s*[.!?]?$/i.test(t)
+    || /^what('s| is)\s+(in\s+)?my\s+(inbox|messages)/i.test(t);
+}
+
+function buildInboxOverview(messages: MessageData[]): string {
+  if (!messages.length) {
+    return 'Your inbox is empty — no messages have been captured yet.';
+  }
+  const newest = messages.slice()
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .slice(0, 8);
+  const lines = newest.map(m => {
+    const preview = m.content.length > 110 ? `${m.content.slice(0, 110)}…` : m.content;
+    const where = m.chat_name ? ` in **${m.chat_name}**` : '';
+    return `- **${m.sender}**${where}: "${preview}"`;
+  });
+  return `Here are your **${newest.length}** most recent messages (of ${messages.length} captured):
+
+${lines.join('\n')}
+
+_AI synthesis is unavailable in this demo environment, so this is a deterministic inbox listing rather than a generated summary._`;
 }
 
 function buildExtractiveFallback(userQuery: string, evidence: MessageData[]): string {
@@ -1415,7 +1444,9 @@ export async function chat(
       role: 'assistant',
       content: intent === 'task'
         ? 'AI generation is currently unavailable, but this task command was interpreted locally. The deterministic task result is shown below; no messages were sent to an AI provider.'
-        : buildExtractiveFallback(userQuery, offlineShown),
+        : isInboxOverviewQuery(userQuery)
+          ? buildInboxOverview(cleanedMessages)
+          : buildExtractiveFallback(userQuery, offlineShown),
       timestamp: new Date().toISOString(),
       sources: intent === 'task' ? [] : offlineShown.slice(0, 5).map(m => buildSource(m, 'Keyword match')),
       suggestions: ['Show all my messages', 'Find recent tasks', 'Summarize today\'s messages'],

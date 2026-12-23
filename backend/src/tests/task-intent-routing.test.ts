@@ -30,3 +30,15 @@ test('action intents unaffected', () => {
   assert.equal(detectTaskIntent('complete the payment patch').action, 'complete');
   assert.equal(detectTaskIntent('delete task review notes').action, 'delete');
 });
+
+test('qualifier-adjective chip forms route to list', () => {
+  for (const q of ['Find recent tasks', 'show pending tasks', 'list my open tasks']) {
+    assert.equal(detectTaskIntent(q).action, 'list', `"${q}" must route to list`);
+  }
+});
+
+test('inbox questions must not be swallowed by the task router', () => {
+  for (const q of ['show all my messages', 'find messages from HR']) {
+    assert.equal(detectTaskIntent(q).action, 'none', `"${q}" must stay an inbox query`);
+  }
+});
