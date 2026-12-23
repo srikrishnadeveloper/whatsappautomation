@@ -1176,27 +1176,23 @@ export default function SearchPage() {
                   <div
                     key={s.sessionId}
                     onClick={() => { switchSession(s.sessionId); setMobileSidebarOpen(false) }}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Open chat ${s.title || 'New Chat'}`}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        switchSession(s.sessionId)
-                        setMobileSidebarOpen(false)
-                      }
-                    }}
                     className={clsx(
                       'group flex items-start justify-between gap-1 px-3 py-2 cursor-pointer rounded-lg mx-1 transition-colors',
                       s.sessionId === currentSessionId ? 'bg-[var(--accent-light)] text-[var(--accent-primary)]' : 'hover:bg-[var(--bg-surface)] text-[var(--text-secondary)]'
                     )}
                   >
                     <div className="flex-1 min-w-0">
+                      <button
+                        onClick={() => { switchSession(s.sessionId); setMobileSidebarOpen(false) }}
+                        aria-label={`Open chat ${s.title || 'New Chat'}`}
+                        className="w-full text-left"
+                      >
                       <p className={clsx('text-xs font-medium truncate leading-tight', s.sessionId === currentSessionId ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]')}>{s.title || 'New Chat'}</p>
                       <p className="text-[9px] text-[var(--text-muted)] mt-0.5 truncate">
                         {new Date(s.lastMessageAt || s.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                         {s.messageCount > 0 && ` · ${s.messageCount} msgs`}
                       </p>
+                      </button>
                     </div>
                     <button onClick={(e) => deleteSession(s.sessionId, e)} aria-label="Delete chat" className="p-0.5 rounded text-[var(--text-muted)] hover:text-red-600 transition-all flex-shrink-0"><Trash2 className="w-3 h-3" /></button>
                   </div>
@@ -1230,15 +1226,6 @@ export default function SearchPage() {
               <div
                 key={s.sessionId}
                 onClick={() => switchSession(s.sessionId)}
-                role="button"
-                tabIndex={0}
-                aria-label={`Open chat ${s.title || 'New Chat'}`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    switchSession(s.sessionId)
-                  }
-                }}
                 className={clsx(
                   'group flex items-start justify-between gap-1 px-3 py-2 cursor-pointer rounded-lg mx-1 transition-colors',
                   s.sessionId === currentSessionId
@@ -1262,10 +1249,16 @@ export default function SearchPage() {
                       className="w-full text-xs font-medium bg-[var(--bg-primary)] border border-[var(--accent-primary)] rounded px-1.5 py-0.5 text-[var(--text-primary)] focus:outline-none"
                     />
                   ) : (
+                    <button
+                      onClick={() => switchSession(s.sessionId)}
+                      aria-label={`Open chat ${s.title || 'New Chat'}`}
+                      className="w-full text-left"
+                    >
                     <p className={clsx(
                       'text-xs font-medium truncate leading-tight',
                       s.sessionId === currentSessionId ? 'text-[var(--accent-primary)]' : 'text-[var(--text-primary)]'
                     )}>{s.title || 'New Chat'}</p>
+                    </button>
                   )}
                   <p className="text-[9px] text-[var(--text-muted)] mt-0.5 truncate">
                     {new Date(s.lastMessageAt || s.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
