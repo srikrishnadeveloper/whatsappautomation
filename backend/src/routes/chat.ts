@@ -226,7 +226,7 @@ async function handleTaskAction(
         // full list for 'due today' makes the answer wrong even when disclosed.
         const lq = query.toLowerCase();
         const localToday = new Date();
-        const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+        const isoDay = (d: Date) => localDateString(d);
         let filtered = listTasks;
         let qualifier = '';
         if (/\boverdue\b/.test(lq)) {
