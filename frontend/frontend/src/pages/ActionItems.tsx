@@ -80,6 +80,13 @@ export default function ActionItems() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
   const [showAddModal, setShowAddModal] = useState(false)
+  // User-facing failure/validation feedback: the write surface previously
+  // failed silently — console-only errors and blocked-but-unexplained submits
+  // are indistinguishable from dead buttons.
+  const [writeError, setWriteError] = useState<string | null>(null)
+  const [titleError, setTitleError] = useState(false)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [confirmBulk, setConfirmBulk] = useState(false)
   const [editingItem, setEditingItem] = useState<ActionItem | null>(null)
 
   // Dialog behavior for the edit/new task modals (WCAG dialog pattern):
@@ -247,12 +254,16 @@ export default function ActionItems() {
   // Removed unused updateStatus function
 
   const deleteItem = async (id: string) => {
-    if (!confirm('Delete this action item?')) return
     try {
-      await authFetch(`${API_BASE}/actions/${id}`, { method: 'DELETE' })
+      const res = await authFetch(`${API_BASE}/actions/${id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        setWriteError('Could not delete this item — the server refused. Please try again.')
+        return
+      }
       setItems(prev => prev.filter(i => i.id !== id))
+      setConfirmDeleteId(null)
     } catch (err) {
-      console.error('Failed to delete:', err)
+      setWriteError('Could not delete this item — please check your connection and try again.')
     }
   }
 
@@ -276,7 +287,12 @@ export default function ActionItems() {
   const createItemRef = useRef(false)
 
   const saveEdit = async () => {
-    if (!editingItem || !editForm.title.trim()) return
+    if (!editingItem) return
+    if (!editForm.title.trim()) {
+      setTitleError(true)
+      return
+    }
+    setTitleError(false)
     if (saveEditRef.current) return
     saveEditRef.current = true
     try {
@@ -298,15 +314,22 @@ export default function ActionItems() {
         setItems(prev => prev.map(i => i.id === editingItem.id ? json.data : i))
         setEditingItem(null)
       }
+      else {
+        setWriteError('Could not save your changes — the server refused. Please try again.')
+      }
     } catch (err) {
-      console.error('Failed to save edit:', err)
+      setWriteError('Could not save your changes — please check your connection and try again.')
     } finally {
       saveEditRef.current = false
     }
   }
 
   const createItem = async () => {
-    if (!newItem.title.trim()) return
+    if (!newItem.title.trim()) {
+      setTitleError(true)
+      return
+    }
+    setTitleError(false)
     if (createItemRef.current) return
     createItemRef.current = true
     try {
@@ -327,8 +350,11 @@ export default function ActionItems() {
         setShowAddModal(false)
         setNewItem({ title: '', description: '', priority: 'medium', category: 'other', dueDate: '', recurrence: '', tags: '' })
       }
+      else {
+        setWriteError('Could not save the task — the server refused. Please try again.')
+      }
     } catch (err) {
-      console.error('Failed to create:', err)
+      setWriteError('Could not save the task — please check your connection and try again.')
     } finally {
       createItemRef.current = false
     }
@@ -375,7 +401,6 @@ export default function ActionItems() {
   }
 
   const bulkDelete = async () => {
-    if (!confirm(`Delete ${selectedIds.size} selected item${selectedIds.size !== 1 ? 's' : ''}?`)) return
     setBulkBusy(true)
     try {
       const results = await Promise.allSettled([...selectedIds].map(id =>
@@ -383,7 +408,12 @@ export default function ActionItems() {
       ))
       const done = new Set([...selectedIds].filter((_, i) => results[i].status === 'fulfilled' && (results[i] as PromiseFulfilledResult<Response>).value.ok))
       setItems(prev => prev.filter(i => !done.has(i.id)))
+      const failed = selectedIds.size - done.size
+      if (failed > 0) {
+        setWriteError(`Could not delete ${failed} of ${selectedIds.size} item${selectedIds.size !== 1 ? 's' : ''} — the rest were deleted. Please try again.`)
+      }
       exitSelectMode()
+      setConfirmBulk(false)
     } finally {
       setBulkBusy(false)
     }
@@ -623,7 +653,7 @@ export default function ActionItems() {
           expandedItems={expandedItems}
           onToggleExpand={toggleExpand}
           onToggleComplete={toggleComplete}
-          onDelete={deleteItem}
+          onDelete={(id) => setConfirmDeleteId(id)}
           onEditTags={editTags}
           onEdit={(item) => openEdit(item)}
         />
@@ -672,7 +702,7 @@ export default function ActionItems() {
                       expanded={expandedItems.has(item.id)}
                       onToggleExpand={() => toggleExpand(item.id)}
                       onToggleComplete={() => toggleComplete(item)}
-                      onDelete={() => deleteItem(item.id)}
+                      onDelete={() => setConfirmDeleteId(item.id)}
                     selectMode={selectMode}
                     selected={selectedIds.has(item.id)}
                     onToggleSelect={() => toggleSelect(item.id)}
@@ -702,7 +732,7 @@ export default function ActionItems() {
                     expanded={expandedItems.has(item.id)}
                     onToggleExpand={() => toggleExpand(item.id)}
                     onToggleComplete={() => toggleComplete(item)}
-                    onDelete={() => deleteItem(item.id)}
+                    onDelete={() => setConfirmDeleteId(item.id)}
                     selectMode={selectMode}
                     selected={selectedIds.has(item.id)}
                     onToggleSelect={() => toggleSelect(item.id)}
@@ -725,11 +755,47 @@ export default function ActionItems() {
             {bulkBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
             Complete
           </button>
-          <button onClick={bulkDelete} disabled={bulkBusy} className="notion-btn text-sm text-red-600 flex items-center gap-1">
+          <button onClick={() => setConfirmBulk(true)} disabled={bulkBusy} className="notion-btn text-sm text-red-600 flex items-center gap-1">
             <Trash2 className="w-3.5 h-3.5" />
             Delete
           </button>
           <button onClick={exitSelectMode} className="notion-btn text-sm">Cancel</button>
+        </div>
+      )}
+
+      {writeError && (
+        <div role="alert" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 px-4 py-2 rounded-lg shadow-lg border border-red-300 bg-red-50 text-red-800 text-sm max-w-md">
+          <span>{writeError}</span>
+          <button onClick={() => setWriteError(null)} aria-label="Dismiss error" className="font-medium underline shrink-0">Dismiss</button>
+        </div>
+      )}
+
+      {/* Delete confirmation modal — replaces the native blocking confirm(),
+          which automation and assistive contexts silently auto-dismiss (the
+          delete then silently no-ops) and which is outside the design system */}
+      {confirmBulk && (
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={() => setConfirmBulk(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Confirm bulk deletion" className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-[calc(100%-2rem)] max-w-sm p-4" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-medium text-[var(--text-primary)] mb-2">Delete {selectedIds.size} selected item{selectedIds.size !== 1 ? 's' : ''}?</h2>
+            <p className="text-sm text-[var(--text-muted)] mb-4">This cannot be undone.</p>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setConfirmBulk(false)} className="notion-btn text-sm">Cancel</button>
+              <button onClick={bulkDelete} className="notion-btn text-sm text-red-600 font-medium">Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmDeleteId && (
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50" onClick={() => setConfirmDeleteId(null)}>
+          <div role="dialog" aria-modal="true" aria-label="Confirm deletion" className="bg-[var(--bg-primary)] border border-[var(--border-medium)] rounded-lg shadow-lg w-[calc(100%-2rem)] max-w-sm p-4" onClick={(e) => e.stopPropagation()}>
+            <h2 className="font-medium text-[var(--text-primary)] mb-2">Delete this action item?</h2>
+            <p className="text-sm text-[var(--text-muted)] mb-4">This cannot be undone.</p>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setConfirmDeleteId(null)} className="notion-btn text-sm">Cancel</button>
+              <button onClick={() => deleteItem(confirmDeleteId)} className="notion-btn text-sm text-red-600 font-medium">Delete</button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -746,10 +812,13 @@ export default function ActionItems() {
             <div className="p-4 space-y-4 overflow-y-auto">
               <div>
                 <label htmlFor="f-editForm-title" className="block text-xs text-[var(--text-muted)] mb-1">Title</label>
+                {titleError && editingItem && (
+                  <p className="text-xs text-red-500 mb-1" role="alert">A title is required — the task cannot be saved without one.</p>
+                )}
                 <input id="f-editForm-title"
                   type="text"
                   value={editForm.title}
-                  onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                  onChange={(e) => { setTitleError(false); setEditForm({ ...editForm, title: e.target.value }); }}
                   className="notion-input w-full"
                   autoFocus
                 />
@@ -853,11 +922,14 @@ export default function ActionItems() {
             <div className="p-4 space-y-4 overflow-y-auto">
               <div>
                 <label htmlFor="f-newItem-title" className="block text-xs text-[var(--text-muted)] mb-1">Title</label>
+                {titleError && showAddModal && (
+                  <p className="text-xs text-red-500 mb-1" role="alert">A title is required — the task cannot be saved without one.</p>
+                )}
                 <input id="f-newItem-title"
                   type="text"
                   placeholder="What needs to be done?"
                   value={newItem.title}
-                  onChange={(e) => setNewItem({ ...newItem, title: e.target.value })}
+                  onChange={(e) => { setTitleError(false); setNewItem({ ...newItem, title: e.target.value }); }}
                   className="notion-input w-full"
                   autoFocus
                 />
