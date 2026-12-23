@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-const src = readFileSync(join(__dirname, '..', 'routes', 'chat.ts'), 'utf8');
+const src = readFileSync(join(__dirname, '..', '..', 'src', 'routes', 'chat.ts'), 'utf8');
 
 test('date narrowing uses owner-local calendar days, not UTC', () => {
   assert.ok(!src.includes('const isoDay = (d: Date) => d.toISOString()'),
