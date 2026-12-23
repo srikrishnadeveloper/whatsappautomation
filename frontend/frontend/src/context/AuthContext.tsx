@@ -5,7 +5,7 @@
  */
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { supabase } from '../config/supabase';
+import { supabase, supabaseUrl } from '../config/supabase';
 import { Session, User as SupabaseUser } from '@supabase/supabase-js';
 import { API_BASE } from '../services/api';
 
@@ -212,6 +212,24 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setLoading(true);
     
     try {
+      // Preflight the auth provider before redirecting: signInWithOAuth only
+      // performs window.location.assign — it never fetches, so a dead or
+      // paused Supabase project (verified 2026-12-24: the project subdomain
+      // returns NXDOMAIN for every visitor) carries the user onto a browser
+      // error page with zero explanation and no way back short of the back
+      // button. A bounded health probe fails honestly in-place instead.
+      if (supabaseUrl) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        try {
+          await fetch(`${supabaseUrl}/auth/v1/health`, { signal: controller.signal, mode: 'no-cors' });
+        } catch {
+          clearTimeout(timer);
+          throw new Error('Sign-in is temporarily unavailable — the authentication service is unreachable. Please try again in a little while.');
+        }
+        clearTimeout(timer);
+      }
+
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
