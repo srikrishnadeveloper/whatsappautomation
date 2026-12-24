@@ -373,7 +373,7 @@ function fallbackSearch(query: string, messages: MessageData[]): AISearchRespons
   return {
     query,
     answer: results.length > 0 
-      ? `Found ${results.length} messages matching your search.`
+      ? `Found ${results.length} message${results.length === 1 ? '' : 's'} matching your search.`
       : 'No messages found matching your search.',
     results,
     summary: `Keyword search found ${results.length} results.`
