@@ -300,9 +300,14 @@ function readState(): DemoState {
       // crash surfaces mid-render — reseed cleanly instead, same contract
       // the RTLMS demo carries.
       if (!Array.isArray(parsed.messages) || !Array.isArray(parsed.actions)) throw new Error('bad demo state')
-      const todayStr = dateInDays(0)
-      const hasToday = parsed.messages.some((m) => isoDate(m.timestamp) === todayStr)
-      if (hasToday) return parsed
+      // Freshness rebase fires only on time-stale fixtures — messages exist
+      // but none is recent. An emptied collection is a VALID visitor action
+      // (the clear endpoints): resurrecting it would silently undo what the
+      // visitor deliberately did, so empty state is honored as-is.
+      if (parsed.messages.length === 0) return parsed
+      const newest = Math.max(...parsed.messages.map((m) => new Date(m.timestamp).getTime()))
+      const freshEnough = newest > Date.now() - 2 * 86400000
+      if (freshEnough) return parsed
     }
   } catch {}
   const state = freshState()
@@ -695,6 +700,19 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     return jsonResponse({ success: true, data: stats, storage: 'browser-local' })
   }
 
+  if (pathname === '/api/actions/clear' && method === 'DELETE') {
+    const count = state.actions.length
+    state.actions = []
+    writeState(state)
+    return jsonResponse({ success: true, message: `Cleared ${count} action items`, count, storage: 'browser-local' })
+  }
+  if (pathname === '/api/messages/clear' && method === 'DELETE') {
+    const count = state.messages.length
+    state.messages = []
+    writeState(state)
+    return jsonResponse({ success: true, message: `Cleared ${count} messages`, count, storage: 'browser-local' })
+  }
+
   const actionMatch = pathname.match(/^\/api\/actions\/([^/]+)$/)
   if (actionMatch && (method === 'PATCH' || method === 'PUT')) {
     const id = actionMatch[1]
@@ -795,7 +813,7 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     state.actions = state.actions.filter((a) => a.id !== actionMatch[1])
     if (state.actions.length === before) return notFound()
     writeState(state)
-    return jsonResponse({ success: true })
+    return jsonResponse({ success: true, message: 'Action item deleted' })
   }
 
   // ── daily digest — derived from the same fixture data with the same

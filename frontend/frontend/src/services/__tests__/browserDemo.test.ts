@@ -160,6 +160,21 @@ describe('chat honesty', () => {
     expect(write.status).toBe(501)
   })
 
+  it('clear endpoints empty collections honestly — implemented, never silently failing', async () => {
+    // route-ordering proof: /api/messages/clear is not swallowed by the :id matcher
+    const res = demoHandle('/api/messages/clear', { method: 'DELETE' })!
+    expect(res.status).toBe(200)
+    const body = await json(res)
+    expect(body.success).toBe(true)
+    expect(typeof body.count).toBe('number')
+    const after = await json(demoHandle('/api/messages')!)
+    expect(after.data.length).toBe(0)
+    const ares = demoHandle('/api/actions/clear', { method: 'DELETE' })!
+    expect(ares.status).toBe(200)
+    const alist = await json(demoHandle('/api/actions')!)
+    expect(alist.data.length).toBe(0)
+  })
+
   it('recurrence rollforward: completing a week-late daily task spawns a FUTURE instance, never an overdue one', async () => {
     // Backend parity (recurrence.ts): roll forward in whole intervals until
     // the next occurrence is in the future. The first demo implementation
