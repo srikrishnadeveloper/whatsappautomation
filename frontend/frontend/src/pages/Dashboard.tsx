@@ -176,7 +176,12 @@ function toInboxItem(msg: WAMessage): InboxItem {
     decision:       msg.decision || null,
     priority:       msg.priority || null,
     timestamp:      msg.timestamp || msg.created_at,
-    isRead:         true,
+    // WhatsApp messages carry no server-side read state. Treating them as
+    // always-read (the previous hardcode) silently exempted the product's
+    // primary source from the unread filter, badge and highlight — the
+    // whole unread interaction design was dead code for WhatsApp. They
+    // are unseen-in-Mindline until the reader opens them here.
+    isRead:         false,
     hasAttachments: mediaType === 'document',
     mediaType,
     raw:            msg,
@@ -627,7 +632,10 @@ export default function Dashboard() {
   const [filter,        setFilter]        = useState<FilterKey>('all')
   const [search,        setSearch]        = useState('')
   const [expandedId,    setExpandedId]    = useState<string | null>(null)
-  const [readIds,       setReadIds]       = useState<Set<string>>(new Set())
+  const [readIds,       setReadIds]       = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem('mindline-read-ids') || '[]')) }
+    catch { return new Set() }
+  })
   const [waHasMore,     setWaHasMore]     = useState(false)
   const [waSearchResults, setWaSearchResults] = useState<WAMessage[] | null>(null)
   const [loadingMore,   setLoadingMore]   = useState(false)
@@ -907,7 +915,11 @@ export default function Dashboard() {
     return true
   })
 
-  const unreadCount = allItems.filter(i => !i.isRead).length
+  // Same predicate as the row rendering: an item the reader has opened
+  // (readIds) is read, and the badge must agree with the rows it
+  // summarizes — counting clicked items as still-unread made the badge
+  // permanently noisy.
+  const unreadCount = allItems.filter(i => !i.isRead && !readIds.has(i.id)).length
 
   // -- Render ------------------------------------------------------------------
   if (loading) {
@@ -1126,7 +1138,11 @@ export default function Dashboard() {
                 <button
                   onClick={() => {
                     setExpandedId(isExpanded ? null : item.id)
-                    if (isUnread) setReadIds(prev => new Set([...prev, item.id]))
+                    if (isUnread) setReadIds(prev => {
+                      const next = new Set([...prev, item.id])
+                      try { localStorage.setItem('mindline-read-ids', JSON.stringify([...next])) } catch {}
+                      return next
+                    })
                   }}
                   className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-[var(--bg-surface-soft)] transition-colors group"
                 >
