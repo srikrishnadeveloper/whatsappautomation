@@ -137,6 +137,26 @@ describe('search honesty', () => {
   })
 })
 
+describe('state durability', () => {
+  it('self-heals parseable-but-wrong-shape state instead of crashing surfaces', async () => {
+    store.set('mindline.browser-demo.state.v1', JSON.stringify({ messages: 'corrupted', noActions: true }))
+    const res = demoHandle('/api/messages?limit=100')!
+    const body = await json(res)
+    expect(body.success).toBe(true)
+    expect(body.data.length).toBe(10)
+  })
+
+  it('rebases fixtures that have drifted off today', async () => {
+    demoHandle('/api/messages?limit=100') // seeds the state
+    const stale = JSON.parse(store.get('mindline.browser-demo.state.v1')!)
+    stale.messages = stale.messages.map((m: any) => ({ ...m, timestamp: '2020-01-01T00:00:00.000Z' }))
+    store.set('mindline.browser-demo.state.v1', JSON.stringify(stale))
+    const res = demoHandle('/api/stats')!
+    const body = await json(res)
+    expect(body.data.overview.recent_24h).toBeGreaterThan(0)
+  })
+})
+
 describe('anti-fabrication contracts', () => {
   it('never claims a whatsapp connection — no real link exists in a browser demo', async () => {
     const res = demoHandle('/api/whatsapp/status')!

@@ -273,6 +273,11 @@ function readState(): DemoState {
     const raw = localStorage.getItem(STATE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as DemoState
+      // Shape validation before trust: a parseable-but-wrong state (schema
+      // drift across deploys, partial writes, visitor tampering) must not
+      // crash surfaces mid-render — reseed cleanly instead, same contract
+      // the RTLMS demo carries.
+      if (!Array.isArray(parsed.messages) || !Array.isArray(parsed.actions)) throw new Error('bad demo state')
       const todayStr = dateInDays(0)
       const hasToday = parsed.messages.some((m) => isoDate(m.timestamp) === todayStr)
       if (hasToday) return parsed
