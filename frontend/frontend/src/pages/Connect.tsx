@@ -298,6 +298,10 @@ export default function Connect() {
   }
 
   const handleConnect = async () => {
+    // Browser-local demo: no connection theater. The poll loop below can
+    // never succeed — there is no backend — and 30 seconds of
+    // "Initializing WhatsApp..." progress copy would be a fabrication.
+    if (browserDemoActive) return
     if (actionRef.current) return
     actionRef.current = true
     setActionLoading(true)
@@ -661,16 +665,18 @@ export default function Connect() {
           )}
           <button
             onClick={handleConnect}
-            disabled={actionLoading || serverWaking}
+            disabled={actionLoading || serverWaking || browserDemoActive}
             className="btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {actionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wifi className="w-4 h-4" />}
             {actionLoading ? 'Connecting...' : 'Connect'}
           </button>
 
-          <p className="text-[10px] text-[var(--text-muted)] mt-3 px-8">
-            ⚡ First load may take a moment if server is sleeping
-          </p>
+          {!browserDemoActive && (
+            <p className="text-[10px] text-[var(--text-muted)] mt-3 px-8">
+              ⚡ First load may take a moment if server is sleeping
+            </p>
+          )}
         </div>
       )}
 

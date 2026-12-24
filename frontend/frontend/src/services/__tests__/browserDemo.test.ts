@@ -160,6 +160,22 @@ describe('chat honesty', () => {
     expect(write.status).toBe(501)
   })
 
+  it('connect theater cannot run in demo — the fabrication class is structurally excluded', async () => {
+    // The Connect page's poll-loop ("Initializing WhatsApp connection...")
+    // can never succeed without a backend; running it in demo would present
+    // impossible functionality as in-progress. Source contract pin: the
+    // handler short-circuits on the demo flag before any of the theater.
+    const fs = await import('fs')
+    const page = fs.readFileSync(new URL('../../pages/Connect.tsx', import.meta.url), 'utf8')
+    const handlerStart = page.indexOf('const handleConnect = async')
+    const theaterStart = page.indexOf('Connecting to server...')
+    expect(handlerStart).toBeGreaterThan(-1)
+    const shortCircuit = page.indexOf('if (browserDemoActive) return', handlerStart)
+    expect(shortCircuit).toBeGreaterThan(-1)
+    expect(shortCircuit).toBeLessThan(theaterStart)
+    expect(page).toContain('disabled={actionLoading || serverWaking || browserDemoActive}')
+  })
+
   it('clear endpoints empty collections honestly — implemented, never silently failing', async () => {
     // route-ordering proof: /api/messages/clear is not swallowed by the :id matcher
     const res = demoHandle('/api/messages/clear', { method: 'DELETE' })!
