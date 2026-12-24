@@ -1068,6 +1068,29 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
 
   // ── gmail messages — the same small deterministic set the backend fixture
   // carries, so the inbox's Gmail lane is real rather than empty ──
+  // Gmail status/sync — exact port of the backend's own demo-mode behavior
+  // (gmail.ts): connected with the obviously-demo identity demo@mindline.local,
+  // sync an honest no-op that discloses "already current". Without these the
+  // lane never renders and the fixture messages are dead data.
+  if (pathname === '/api/gmail/status' && method === 'GET') {
+    return jsonResponse({
+      success: true,
+      data: {
+        connected: true,
+        email: 'demo@mindline.local',
+        lastSyncAt: new Date().toISOString(),
+        totalSynced: 2,
+        syncEnabled: true,
+      },
+    })
+  }
+  if (pathname === '/api/gmail/sync' && method === 'POST') {
+    return jsonResponse({
+      success: true,
+      data: { synced: 0, total: 2, demo: true, message: 'Demo Gmail dataset is already current' },
+    })
+  }
+
   if (pathname === '/api/gmail/messages' && method === 'GET') {
     const gmail = [
       {

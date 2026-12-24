@@ -160,6 +160,15 @@ describe('chat honesty', () => {
     expect(write.status).toBe(501)
   })
 
+  it('gmail status+sync port the backend demo-mode contract exactly', async () => {
+    const status = await json(demoHandle('/api/gmail/status')!)
+    expect(status.data.connected).toBe(true)
+    expect(status.data.email).toBe('demo@mindline.local') // obviously-demo, non-routable identity
+    const sync = await json(demoHandle('/api/gmail/sync', { method: 'POST' })!)
+    expect(sync.data.demo).toBe(true)
+    expect(sync.data.synced).toBe(0) // honest no-op, never a fake sync count
+  })
+
   it('connect theater cannot run in demo — the fabrication class is structurally excluded', async () => {
     // The Connect page's poll-loop ("Initializing WhatsApp connection...")
     // can never succeed without a backend; running it in demo would present
