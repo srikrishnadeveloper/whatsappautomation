@@ -112,6 +112,7 @@ interface LogEntry {
 }
 
 export default function Connect() {
+  const browserDemoActive = (() => { try { return localStorage.getItem('mindline.browser-demo.active') === '1' } catch { return false } })()
   const [state, setState] = useState<WhatsAppState>({
     status: 'disconnected',
     qrCode: null,
@@ -653,6 +654,11 @@ export default function Connect() {
           </div>
           <h2 className="text-base font-medium text-[var(--text-primary)] mb-1">Connect WhatsApp</h2>
           <p className="text-xs text-[var(--text-secondary)] mb-5">Link your account to extract tasks</p>
+          {browserDemoActive && (
+            <p className="text-xs text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-2 mb-4 max-w-xs mx-auto">
+              Connection controls need the live backend — they are not part of the browser-local demo. The inbox, tasks, digest and chat show what captured data looks like.
+            </p>
+          )}
           <button
             onClick={handleConnect}
             disabled={actionLoading || serverWaking}
