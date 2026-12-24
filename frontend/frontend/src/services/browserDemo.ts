@@ -502,6 +502,97 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     return jsonResponse({ success: true })
   }
 
+  // ── daily digest — derived from the same fixture data with the same
+  // bucketing and narrative arithmetic as the backend builder; the browser
+  // is the visitor's own frame so local dates are plain local dates ──
+  if (pathname === '/api/daily-summary' && method === 'GET') {
+    const dayStr = query.get('date') || dateInDays(0)
+    const dayStart = new Date(`${dayStr}T00:00:00`)
+    const dayEnd = new Date(dayStart.getTime() + DAY_MS)
+    const inDay = (iso: string) => {
+      const t = new Date(iso).getTime()
+      return t >= dayStart.getTime() && t < dayEnd.getTime()
+    }
+    const messages = state.messages.filter((m) => inDay(m.timestamp))
+    const createdTasks = state.actions.filter((a) => inDay(a.createdAt))
+    const completedTasks = state.actions.filter((a) => a.completedAt && inDay(a.completedAt))
+    const senders = [...new Set(messages.map((m) => m.sender))]
+    const categories: Record<string, number> = {}
+    let urgentCount = 0
+    for (const m of messages) {
+      if (m.classification) categories[m.classification] = (categories[m.classification] || 0) + 1
+      if (m.priority === 'urgent' || m.priority === 'high') urgentCount++
+    }
+    const isToday = dayStr === dateInDays(0)
+    const dayLabel = isToday ? 'Today' : `On ${dayStart.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}`
+    let narrative: string
+    if (messages.length === 0) {
+      narrative = 'It was a quiet day with no messages received.'
+    } else if (messages.length === 1) {
+      narrative = `${dayLabel}, you received 1 message from ${senders[0]}.`
+    } else if (messages.length < 5) {
+      narrative = `${dayLabel}, you received ${messages.length} messages from ${senders.length} ${senders.length === 1 ? 'person' : 'people'}.`
+    } else {
+      narrative = `${dayLabel}, you had a moderately active day with ${messages.length} messages across ${senders.length} conversations.`
+    }
+    const topCategory = Object.entries(categories).sort((a, b) => b[1] - a[1])[0]
+    if (topCategory && categories[topCategory[0]] > messages.length * 0.3) {
+      const pct = Math.round((categories[topCategory[0]] / messages.length) * 100)
+      narrative += ` Most of your communication (${pct}%) was ${topCategory[0]}-related.`
+    }
+    const highlights: string[] = []
+    if (messages.length > 0) highlights.push(`${messages.length} messages from ${senders.length} ${senders.length === 1 ? 'contact' : 'contacts'}`)
+    if (urgentCount > 0) highlights.push(`${urgentCount} high-priority ${urgentCount === 1 ? 'message' : 'messages'}`)
+    if (createdTasks.length > 0) highlights.push(`${createdTasks.length} new ${createdTasks.length === 1 ? 'task created' : 'tasks created'}`)
+    if (completedTasks.length > 0) highlights.push(`${completedTasks.length} ${completedTasks.length === 1 ? 'task completed' : 'tasks completed'}`)
+    if (topCategory) highlights.push(`Most messages were ${topCategory[0]}`)
+    const senderCounts: Record<string, number> = {}
+    for (const m of messages) senderCounts[m.sender] = (senderCounts[m.sender] || 0) + 1
+    const topSenders = Object.entries(senderCounts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([sender, count]) => ({ sender, count }))
+    return jsonResponse({
+      success: true,
+      data: {
+        date: dayStart.toISOString(),
+        narrative,
+        highlights,
+        stats: {
+          totalMessages: messages.length,
+          totalSenders: senders.length,
+          urgentMessages: urgentCount,
+          tasksCreated: createdTasks.length,
+          tasksCompleted: completedTasks.length,
+          categories,
+          topSenders,
+        },
+        tasks: {
+          created: createdTasks.map((t) => ({ id: t.id, title: t.title, priority: t.priority, status: t.status })),
+          completed: completedTasks.map((t) => ({ id: t.id, title: t.title, priority: t.priority, completedAt: t.completedAt })),
+        },
+      },
+    })
+  }
+
+  if (pathname === '/api/daily-summary/week' && method === 'GET') {
+    const summaries = []
+    for (let i = 0; i < 7; i++) {
+      const dayStr = dateInDays(-i)
+      const dayStart = new Date(`${dayStr}T00:00:00`)
+      const dayEnd = new Date(dayStart.getTime() + DAY_MS)
+      const inDay = (iso: string) => {
+        const t = new Date(iso).getTime()
+        return t >= dayStart.getTime() && t < dayEnd.getTime()
+      }
+      summaries.push({
+        date: dayStr,
+        messageCount: state.messages.filter((m) => inDay(m.timestamp)).length,
+        tasksCompleted: state.actions.filter((a) => a.completedAt && inDay(a.completedAt)).length,
+      })
+    }
+    return jsonResponse({ success: true, data: summaries })
+  }
+
   // ── whatsapp state — honestly disconnected. A browser-local demo has no
   // real WhatsApp link, and claiming one (even as 'Demo User') would be the
   // exact fabrication this product exists to avoid. The Connect surface shows

@@ -177,3 +177,25 @@ describe('honest degradation for unimplemented surfaces', () => {
     }
   })
 })
+
+describe('digest surface', () => {
+  it('today digest derives from the fixture with exact arithmetic', async () => {
+    const res = demoHandle('/api/daily-summary')!
+    const body = await json(res)
+    expect(body.success).toBe(true)
+    expect(body.data.stats.totalMessages).toBeGreaterThan(0)
+    expect(body.data.narrative.length).toBeGreaterThan(10)
+    expect(body.data.stats.totalSenders).toBeGreaterThan(0)
+    // internal consistency: categories sum to totalMessages
+    const sum = Object.values(body.data.stats.categories as Record<string, number>).reduce((a, b) => a + b, 0)
+    expect(sum).toBe(body.data.stats.totalMessages)
+  })
+
+  it('week view returns exactly 7 day rows ending today', async () => {
+    const res = demoHandle('/api/daily-summary/week')!
+    const body = await json(res)
+    expect(body.data.length).toBe(7)
+    const total = body.data.reduce((a: number, r: any) => a + r.messageCount, 0)
+    expect(total).toBe(10)
+  })
+})
