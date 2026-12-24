@@ -379,8 +379,24 @@ function searchMessages(state: DemoState, query: string) {
   const q = query.trim().toLowerCase()
   if (!q) return []
   const terms = q.split(/\s+/).filter((w) => w.length > 1)
+  // Backend parity (hybrid-message-store messageMatchesSearch): the search
+  // blob spans every indexed metadata field, not just sender/content — a
+  // visitor searching 'pdf' or a transcript word must hit the same messages
+  // the live product would.
   return state.messages.filter((m) => {
-    const haystack = `${m.sender} ${m.chat_name || ''} ${m.content}`.toLowerCase()
+    const meta = (m as any).metadata || {}
+    const haystack = [
+      m.content,
+      m.sender,
+      m.chat_name || '',
+      meta.document?.fileName || '',
+      meta.imageAnalysis?.description || '',
+      meta.imageAnalysis?.extractedText || '',
+      meta.documentAnalysis?.summary || '',
+      meta.documentAnalysis?.extractedText || '',
+      meta.audioAnalysis?.transcript || '',
+      meta.audioAnalysis?.summary || '',
+    ].join(' ').toLowerCase()
     return terms.some((t) => haystack.includes(t))
   })
 }

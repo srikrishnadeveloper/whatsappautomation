@@ -143,6 +143,16 @@ describe('chat honesty', () => {
     expect(text).toContain("couldn't find direct message evidence")
   })
 
+  it('inbox search spans indexed metadata — pdf filename and transcript words match', async () => {
+    // Backend parity: the live product's search blob includes document
+    // filenames and media transcripts. 'retro' appears only in the Sprint
+    // Bot PDF filename; 'toolkit' only in the voice-note transcript.
+    const byDoc = await json(demoHandle('/api/messages?search=retro')!)
+    expect(byDoc.data.some((m: any) => m.sender === 'Sprint Bot')).toBe(true)
+    const byTranscript = await json(demoHandle('/api/messages?search=toolkit')!)
+    expect(byTranscript.data.some((m: any) => m.sender === 'Vishal')).toBe(true)
+  })
+
   it('stopwords never drive matching — parity with the backend offline path', async () => {
     // 'what did X say about the Y' reduces to content words only; a query of
     // pure stopwords must match nothing rather than everything.
