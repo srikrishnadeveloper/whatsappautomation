@@ -24,11 +24,6 @@ beforeEach(() => {
   activateBrowserDemo()
 })
 
-function readJson(res: Response): any {
-  return JSON.parse((res as any)._body ?? '')
-}
-
-// Response in node — parse via the text() promise
 async function json(res: Response) {
   return res.json()
 }

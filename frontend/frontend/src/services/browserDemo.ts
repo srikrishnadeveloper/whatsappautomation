@@ -542,9 +542,43 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     })
   }
 
-  // ── gmail messages — a small honest set mirroring the backend fixture ──
+  // ── gmail messages — the same small deterministic set the backend fixture
+  // carries, so the inbox's Gmail lane is real rather than empty ──
   if (pathname === '/api/gmail/messages' && method === 'GET') {
-    return jsonResponse({ success: true, data: [], total: 0 })
+    const gmail = [
+      {
+        id: 'demo-gmail-1', gmail_id: 'demo-gmail-1',
+        from_email: 'priya@productstudio.example', from_name: 'Priya Raman',
+        subject: 'Release freeze moved to 7 PM',
+        snippet: 'QA accepts one more candidate tonight — finish the payment-retry patch and post the signed build link before 6 PM.',
+        body_text: 'Please finish the payment-retry patch and post the signed build link before 6 PM. QA will only accept one more candidate tonight.',
+        labels: ['INBOX', 'IMPORTANT'], gmail_timestamp: daysAgo(0, 9, 20),
+        is_read: false, has_attachments: false,
+        classification: 'work', decision: 'create', priority: 'urgent',
+      },
+      {
+        id: 'demo-gmail-2', gmail_id: 'demo-gmail-2',
+        from_email: 'mentor@ssn.example', from_name: 'Dr. Meena Krishnan',
+        subject: 'Scholarship statement feedback',
+        snippet: 'Your draft is strong. Tighten the systems-project evidence and send the final version by Friday.',
+        body_text: 'Your draft is strong. Tighten the systems-project evidence and send the final version by Friday.',
+        labels: ['INBOX'], gmail_timestamp: daysAgo(1, 16, 45),
+        is_read: true, has_attachments: true,
+        classification: 'study', decision: 'create', priority: 'high',
+      },
+      {
+        id: 'demo-gmail-3', gmail_id: 'demo-gmail-3',
+        from_email: 'digest@devnews.example', from_name: 'DevNews Digest',
+        subject: 'This week in developer tools',
+        snippet: 'AI coding agents, TypeScript performance, and a new release radar.',
+        body_text: 'AI coding agents, TypeScript performance, and a new release radar.',
+        labels: ['INBOX', 'PROMOTIONS'], gmail_timestamp: daysAgo(2, 8, 5),
+        is_read: true, has_attachments: false,
+        classification: 'ignore', decision: 'ignore', priority: 'low',
+      },
+    ]
+    const limit = parseInt(query.get('limit') || '100', 10)
+    return jsonResponse({ success: true, data: gmail.slice(0, limit), total: gmail.length })
   }
 
   // anything else: not implemented in the demo — honest refusal, and null lets
