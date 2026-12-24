@@ -158,7 +158,7 @@ describe('chat honesty', () => {
 
 describe('state durability', () => {
   it('self-heals parseable-but-wrong-shape state instead of crashing surfaces', async () => {
-    store.set('mindline.browser-demo.state.v1', JSON.stringify({ messages: 'corrupted', noActions: true }))
+    store.set('mindline.browser-demo.state.v2', JSON.stringify({ messages: 'corrupted', noActions: true }))
     const res = demoHandle('/api/messages?limit=100')!
     const body = await json(res)
     expect(body.success).toBe(true)
@@ -167,9 +167,9 @@ describe('state durability', () => {
 
   it('rebases fixtures that have drifted off today', async () => {
     demoHandle('/api/messages?limit=100') // seeds the state
-    const stale = JSON.parse(store.get('mindline.browser-demo.state.v1')!)
+    const stale = JSON.parse(store.get('mindline.browser-demo.state.v2')!)
     stale.messages = stale.messages.map((m: any) => ({ ...m, timestamp: '2020-01-01T00:00:00.000Z' }))
-    store.set('mindline.browser-demo.state.v1', JSON.stringify(stale))
+    store.set('mindline.browser-demo.state.v2', JSON.stringify(stale))
     const res = demoHandle('/api/stats')!
     const body = await json(res)
     expect(body.data.overview.recent_24h).toBeGreaterThan(0)

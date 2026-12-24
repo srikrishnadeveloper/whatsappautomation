@@ -15,7 +15,7 @@
  */
 
 const FLAG_KEY = 'mindline.browser-demo.active'
-const STATE_KEY = 'mindline.browser-demo.state.v1'
+const STATE_KEY = 'mindline.browser-demo.state.v2'
 
 export function isBrowserDemoActive(): boolean {
   try { return localStorage.getItem(FLAG_KEY) === '1' } catch { return false }
@@ -126,6 +126,10 @@ function seedMessages(): DemoMessage[] {
       content: 'Sprint retro notes.pdf\nPlease review the action items before tomorrow\'s planning call.',
       message_type: 'document', classification: 'work', decision: 'review', priority: 'high',
       ai_reasoning: 'Document contains meeting follow-ups, but a human should verify the extracted owners.',
+      metadata: {
+        mediaType: 'document',
+        document: { fileName: 'Sprint retro notes.pdf', mimeType: 'application/pdf', fileSize: 674, pageCount: 1 },
+      },
     },
     {
       sender: 'Amma', chat_name: null, timestamp: daysAgo(1, 19, 30),
@@ -144,6 +148,16 @@ function seedMessages(): DemoMessage[] {
       content: 'Voice note\nThe Sunday ride starts at 6 AM from the usual gate; bring the spare toolkit.',
       message_type: 'audio', classification: 'personal', decision: 'review', priority: 'low',
       ai_reasoning: 'Social plan with weak actionability; keep for review rather than creating a task automatically.',
+      metadata: {
+        mediaType: 'audio',
+        audioAnalysis: {
+          transcript: 'The Sunday ride starts at 6 AM from the usual gate; bring the spare toolkit.',
+          summary: 'Sunday ride logistics and toolkit reminder.',
+          language: 'en',
+          hasActionable: true,
+          mimeType: 'audio/wav',
+        },
+      },
     },
     {
       sender: 'DevNews Digest', chat_name: null, timestamp: daysAgo(4, 8, 5),

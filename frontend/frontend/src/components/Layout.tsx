@@ -98,7 +98,7 @@ export default function Layout() {
     if (browserDemoActive) {
       try {
         localStorage.removeItem('mindline.browser-demo.active')
-        localStorage.removeItem('mindline.browser-demo.state.v1')
+        localStorage.removeItem('mindline.browser-demo.state.v2')
         localStorage.removeItem('mindline.browser-demo.chat.v1')
       } catch {}
       window.location.href = '/welcome'
@@ -184,7 +184,7 @@ export default function Layout() {
                     onClick={() => {
                       try {
                         localStorage.removeItem('mindline.browser-demo.active')
-                        localStorage.removeItem('mindline.browser-demo.state.v1')
+                        localStorage.removeItem('mindline.browser-demo.state.v2')
                       } catch {}
                       window.location.href = '/welcome'
                     }}
