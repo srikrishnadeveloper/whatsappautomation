@@ -39,6 +39,7 @@ interface WhatsAppStatus {
 }
 
 export default function Layout() {
+  const browserDemoActive = (() => { try { return localStorage.getItem('mindline.browser-demo.active') === '1' } catch { return false } })()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [waStatus, setWaStatus] = useState<WhatsAppStatus>({
     status: 'disconnected',
@@ -164,9 +165,14 @@ export default function Layout() {
               <p className="text-xs text-[var(--text-muted)] truncate">
                 Message tasks
               </p>
-              {import.meta.env.VITE_DEMO_BYPASS === '1' && (
-                <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/30">
-                  Demo data
+              {(import.meta.env.VITE_DEMO_BYPASS === '1' || browserDemoActive) && (
+                <span
+                  className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/30"
+                  title={browserDemoActive && import.meta.env.VITE_DEMO_BYPASS !== '1'
+                    ? 'Browser-local demo — fixture data rendered entirely in your browser; nothing is sent anywhere'
+                    : 'Demo data'}
+                >
+                  {browserDemoActive && import.meta.env.VITE_DEMO_BYPASS !== '1' ? 'Browser-local demo' : 'Demo data'}
                 </span>
               )}
             </div>

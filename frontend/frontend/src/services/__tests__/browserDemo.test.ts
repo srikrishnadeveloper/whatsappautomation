@@ -1,0 +1,150 @@
+/**
+ * Browser-local demo regression pin.
+ *
+ * The demo is a full reimplementation of the API contract — exactly the
+ * surface where parity drift bites (see the RTLMS demo/backend divergence
+ * class). These pins lock the fixtures, the arithmetic, the write path, and
+ * above all the honesty contracts.
+ */
+import { describe, it, expect, beforeEach } from 'vitest'
+
+// minimal localStorage shim for node
+const store = new Map<string, string>()
+;(globalThis as any).localStorage = {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => { store.set(k, String(v)) },
+  removeItem: (k: string) => { store.delete(k) },
+}
+;(globalThis as any).window = { location: { origin: 'http://localhost' } }
+
+import { demoHandle, isBrowserDemoActive, activateBrowserDemo, deactivateBrowserDemo } from '../browserDemo'
+
+beforeEach(() => {
+  store.clear()
+  activateBrowserDemo()
+})
+
+function readJson(res: Response): any {
+  return JSON.parse((res as any)._body ?? '')
+}
+
+// Response in node — parse via the text() promise
+async function json(res: Response) {
+  return res.json()
+}
+
+describe('activation contract', () => {
+  it('is inactive by default and visitor-activated', () => {
+    deactivateBrowserDemo()
+    expect(isBrowserDemoActive()).toBe(false)
+    activateBrowserDemo()
+    expect(isBrowserDemoActive()).toBe(true)
+  })
+})
+
+describe('messages surface', () => {
+  it('serves the deterministic fixture with the documented shape', async () => {
+    const res = demoHandle('/api/messages?limit=100')!
+    const body = await json(res)
+    expect(body.success).toBe(true)
+    expect(body.data.length).toBe(10)
+    expect(body.total).toBe(10)
+    const priya = body.data.find((m: any) => m.sender === 'Priya Raman')
+    expect(priya).toBeTruthy()
+    expect(priya.priority).toBe('urgent')
+    expect(priya.classification).toBe('work')
+  })
+
+  it('filters by classification exactly', async () => {
+    const res = demoHandle('/api/messages?classification=work')!
+    const body = await json(res)
+    expect(body.data.every((m: any) => m.classification === 'work')).toBe(true)
+    expect(body.total).toBeGreaterThan(0)
+  })
+
+  it('returns 404 for unknown message ids — never a fabricated record', async () => {
+    const res = demoHandle('/api/messages/nonexistent-id')!
+    expect(res.status).toBe(404)
+  })
+})
+
+describe('stats arithmetic', () => {
+  it('overview counts are internally consistent with the fixture', async () => {
+    const res = demoHandle('/api/stats')!
+    const body = await json(res)
+    const ov = body.data.overview
+    expect(ov.total_messages).toBe(10)
+    expect(ov.tasks_created).toBe(8)
+    // classification buckets must sum to the total — no phantom rows
+    const sum = Object.values(body.data.by_classification as Record<string, number>).reduce((a, b) => a + b, 0)
+    expect(sum).toBe(ov.total_messages)
+  })
+
+  it('timeline covers the requested window with exact day rows', async () => {
+    const res = demoHandle('/api/stats/timeline?days=7')!
+    const body = await json(res)
+    expect(body.data.length).toBe(7)
+    for (const row of body.data) {
+      expect(row.count).toBe(row.work + row.study + row.personal + row.ignore)
+    }
+  })
+})
+
+describe('task write path', () => {
+  it('completing a task persists and stamps completedAt', async () => {
+    const list = await json(demoHandle('/api/actions')!)
+    const target = list.data.find((a: any) => a.title.includes('payment-retry'))
+    const patch = demoHandle(`/api/actions/${target.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'completed' }),
+    })!
+    const updated = await json(patch)
+    expect(updated.success).toBe(true)
+    expect(updated.data.completedAt).toBeTruthy()
+    // survives a fresh read — the localStorage round trip
+    const reread = await json(demoHandle('/api/actions')!)
+    const again = reread.data.find((a: any) => a.id === target.id)
+    expect(again.status).toBe('completed')
+  })
+
+  it('completing a recurring task spawns the next instance', async () => {
+    const list = await json(demoHandle('/api/actions')!)
+    const before = list.data.length
+    const recur = list.data.find((a: any) => a.recurrence === 'daily')
+    demoHandle(`/api/actions/${recur.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) })
+    const after = await json(demoHandle('/api/actions')!)
+    expect(after.data.length).toBe(before + 1)
+    const spawned = after.data.find((a: any) => a.title === recur.title && a.status === 'pending' && a.id !== recur.id)
+    expect(spawned).toBeTruthy()
+    expect(spawned.dueDate > recur.dueDate).toBe(true)
+  })
+
+  it('returns 404 for unknown task ids — honest no-op refusal', async () => {
+    const res = demoHandle('/api/actions/nonexistent', { method: 'PATCH', body: '{}' })!
+    expect(res.status).toBe(404)
+  })
+})
+
+describe('search honesty', () => {
+  it('keyword search labels itself — never pretends semantic synthesis', async () => {
+    const res = demoHandle('/api/search', { method: 'POST', body: JSON.stringify({ query: 'insurance' }) })!
+    const body = await json(res)
+    expect(body.data.results.length).toBeGreaterThan(0)
+    expect(body.data.results[0].matchType).toBe('Keyword match')
+    expect(body.data.demo).toContain('not part of the demo')
+  })
+
+  it('reports exact zero-hit searches honestly', async () => {
+    const res = demoHandle('/api/search', { method: 'POST', body: JSON.stringify({ query: 'zzz-no-such-thing' }) })!
+    const body = await json(res)
+    expect(body.data.results.length).toBe(0)
+    expect(body.data.answer).toContain('No messages match')
+  })
+})
+
+describe('honest degradation for unimplemented surfaces', () => {
+  it('unimplemented endpoints return null — never a fabricated success', () => {
+    expect(demoHandle('/api/privacy/blocked')).toBeNull()
+    expect(demoHandle('/api/logs')).toBeNull()
+  })
+})

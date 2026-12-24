@@ -60,6 +60,20 @@ async function getFreshAuthHeaders(): Promise<Record<string, string>> {
 
 // Helper for authenticated fetch
 export async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  // Browser-local demo: when the visitor explicitly activated it, every API
+  // call the demo implements is answered from the local fixture store —
+  // honestly labeled, never touching the network.
+  if (url.includes('/api/')) {
+    try {
+      const { isBrowserDemoActive, demoHandle } = await import('./browserDemo');
+      if (isBrowserDemoActive()) {
+        const local = demoHandle(url, options);
+        if (local) return local;
+      }
+    } catch {
+      // demo module absent — fall through to the network
+    }
+  }
   // Explicit caller headers (e.g. a fresh token right after OAuth) override;
   // otherwise use the freshest token, which the Supabase client refreshes
   // transparently when expired.

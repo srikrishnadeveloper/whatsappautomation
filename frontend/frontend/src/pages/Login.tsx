@@ -114,6 +114,19 @@ export default function Login() {
       <p className="text-center text-xs text-[var(--text-muted)] mt-4">
         By continuing, you agree to connect your Google account to Mindline.
       </p>
+    
+      <div className="mt-5 pt-4 border-t border-[var(--border-subtle)] text-center">
+        <button
+          type="button"
+          onClick={() => {
+            try { localStorage.setItem('mindline.browser-demo.active', '1') } catch {}
+            window.location.href = '/'
+          }}
+          className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 transition-colors"
+        >
+          Just looking? Explore the browser-local demo — no account needed
+        </button>
+      </div>
     </LoginFrame>
   );
 }

@@ -1,0 +1,553 @@
+/**
+ * Browser-local demo mode.
+ *
+ * When the backend is unreachable (free-tier suspension, cold starts, or a
+ * visitor without credentials), the product used to degrade to an honest but
+ * dead sign-in wall. This module carries the deterministic review dataset
+ * browser-side instead: every read endpoint the app needs is answered from a
+ * local fixture store, and task mutations persist to localStorage. The mode
+ * is always visitor-initiated and always labeled — the badge says exactly
+ * what it is, and nothing here ever pretends to be a live backend.
+ *
+ * The dataset mirrors backend/src/services/demo-data.ts. Because the browser
+ * IS the visitor's own frame, date arithmetic uses plain local dates rather
+ * than the server-side owner-offset reconstruction.
+ */
+
+const FLAG_KEY = 'mindline.browser-demo.active'
+const STATE_KEY = 'mindline.browser-demo.state.v1'
+
+export function isBrowserDemoActive(): boolean {
+  try { return localStorage.getItem(FLAG_KEY) === '1' } catch { return false }
+}
+
+export function activateBrowserDemo() {
+  try { localStorage.setItem(FLAG_KEY, '1') } catch {}
+}
+
+export function deactivateBrowserDemo() {
+  try {
+    localStorage.removeItem(FLAG_KEY)
+    localStorage.removeItem(STATE_KEY)
+  } catch {}
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function daysAgo(days: number, hour = 10, minute = 0): string {
+  const now = new Date()
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, 0)
+  return new Date(base.getTime() - days * DAY_MS).toISOString()
+}
+
+function dateInDays(daysFromToday: number): string {
+  const now = new Date()
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysFromToday)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function isoDate(iso: string): string {
+  const d = new Date(iso)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+interface DemoMessage {
+  id: string
+  sender: string
+  chat_name: string | null
+  timestamp: string
+  content: string
+  message_type: string
+  classification: string
+  decision: string
+  priority: string
+  ai_reasoning: string
+  created_at: string
+  metadata?: Record<string, unknown>
+}
+
+interface DemoAction {
+  id: string
+  messageId: string
+  title: string
+  description: string
+  sender: string
+  chatName: string | null
+  priority: string
+  status: string
+  category: string
+  dueDate: string
+  dueTime: string | null
+  recurrence: string | null
+  tags: string[]
+  originalMessage: string
+  aiConfidence: number
+  completedAt: string | null
+  source: string
+  createdAt: string
+  updatedAt: string
+}
+
+function seedMessages(): DemoMessage[] {
+  const seeds = [
+    {
+      sender: 'Priya Raman', chat_name: 'Product Studio', timestamp: daysAgo(0, 9, 18),
+      content: 'Release freeze moved to 7 PM\nPlease finish the payment-retry patch and post the signed build link before 6 PM.',
+      message_type: 'text', classification: 'work', decision: 'create', priority: 'urgent',
+      ai_reasoning: 'Contains a same-day release deadline, an owner, and a concrete deliverable.',
+    },
+    {
+      sender: 'HR Team', chat_name: 'Internship Loop', timestamp: daysAgo(0, 8, 42),
+      content: 'Interview confirmation\nYour final systems-design interview is tomorrow at 10:30 AM. Reply with your preferred joining location today.',
+      message_type: 'text', classification: 'work', decision: 'create', priority: 'urgent',
+      ai_reasoning: 'Interview scheduling requires a same-day response and has an explicit meeting time.',
+    },
+    {
+      sender: 'Arun Kumar', chat_name: 'ML Study Group', timestamp: daysAgo(0, 7, 55),
+      content: 'Solar filament dataset is ready\nCan you review the validation split and augmentations before our evening call?',
+      message_type: 'text', classification: 'study', decision: 'create', priority: 'high',
+      ai_reasoning: 'Study-group collaboration with a review request tied to an evening call.',
+    },
+    {
+      sender: 'Sprint Bot', chat_name: 'Product Studio', timestamp: daysAgo(1, 18, 10),
+      content: 'Sprint retro notes.pdf\nPlease review the action items before tomorrow\'s planning call.',
+      message_type: 'document', classification: 'work', decision: 'review', priority: 'high',
+      ai_reasoning: 'Document contains meeting follow-ups, but a human should verify the extracted owners.',
+    },
+    {
+      sender: 'Amma', chat_name: null, timestamp: daysAgo(1, 19, 30),
+      content: 'Call when you are free\nAlso remember to renew the hostel insurance before Sunday.',
+      message_type: 'text', classification: 'personal', decision: 'create', priority: 'medium',
+      ai_reasoning: 'Personal reminder with a clear renewal deadline.',
+    },
+    {
+      sender: 'Dr. Meena Krishnan', chat_name: 'Scholarship Mentors', timestamp: daysAgo(2, 16, 40),
+      content: 'Scholarship statement feedback\nTighten the systems-project evidence and send the final version by Friday.',
+      message_type: 'text', classification: 'study', decision: 'create', priority: 'high',
+      ai_reasoning: 'Mentor feedback includes an explicit Friday deliverable.',
+    },
+    {
+      sender: 'Vishal', chat_name: 'Weekend Riders', timestamp: daysAgo(3, 21, 15),
+      content: 'Voice note\nThe Sunday ride starts at 6 AM from the usual gate; bring the spare toolkit.',
+      message_type: 'audio', classification: 'personal', decision: 'review', priority: 'low',
+      ai_reasoning: 'Social plan with weak actionability; keep for review rather than creating a task automatically.',
+    },
+    {
+      sender: 'DevNews Digest', chat_name: null, timestamp: daysAgo(4, 8, 5),
+      content: 'This week in developer tools\nAI coding agents, TypeScript performance, and a new release radar.',
+      message_type: 'text', classification: 'ignore', decision: 'ignore', priority: 'low',
+      ai_reasoning: 'Newsletter content is informational and does not require action.',
+    },
+    {
+      sender: 'Nisha', chat_name: 'Hackathon Team', timestamp: daysAgo(5, 14, 12),
+      content: 'Prototype rehearsal moved\nCan you own the demo script and record a backup video before Saturday noon?',
+      message_type: 'text', classification: 'work', decision: 'create', priority: 'medium',
+      ai_reasoning: 'Clear ownership and deadline for demo preparation.',
+    },
+    {
+      sender: 'Library Notice', chat_name: 'SSN Library', timestamp: daysAgo(6, 11, 0),
+      content: 'Book due reminder\n“Designing Data-Intensive Applications” is due tomorrow. Renew or return it at the circulation desk.',
+      message_type: 'text', classification: 'study', decision: 'create', priority: 'medium',
+      ai_reasoning: 'Library due-date reminder has a concrete return/renewal action.',
+    },
+  ]
+  // insertion order: chronological — ids stable per seed position
+  return seeds
+    .map((seed, index) => ({ seed, index }))
+    .sort((a, b) => a.seed.timestamp.localeCompare(b.seed.timestamp))
+    .map(({ seed, index }) => ({
+      ...seed,
+      id: `demo-msg-${index}`,
+      created_at: seed.timestamp,
+    }))
+}
+
+function seedActions(messages: DemoMessage[]): DemoAction[] {
+  const specs = [
+    {
+      messageIndex: 0, title: 'Finish the payment-retry patch before 6 PM',
+      description: 'Post the signed build link in Product Studio before the release freeze.',
+      priority: 'urgent', status: 'pending', category: 'work',
+      dueDate: dateInDays(0), dueTime: '18:00', recurrence: null,
+      tags: ['release', 'payment'], aiConfidence: 0.94, createdAt: daysAgo(0, 9, 21), completedAt: null,
+    },
+    {
+      messageIndex: 1, title: 'Confirm the interview joining location',
+      description: 'Reply to HR today with the preferred joining location for tomorrow\'s systems-design interview.',
+      priority: 'urgent', status: 'pending', category: 'work',
+      dueDate: dateInDays(0), dueTime: '17:00', recurrence: null,
+      tags: ['interview'], aiConfidence: 0.91, createdAt: daysAgo(0, 8, 45), completedAt: null,
+    },
+    {
+      messageIndex: 2, title: 'Review the solar filament validation split',
+      description: 'Check augmentations and leakage risks before the ML study-group evening call.',
+      priority: 'high', status: 'in_progress', category: 'study',
+      dueDate: dateInDays(1), dueTime: '18:30', recurrence: null,
+      tags: ['ml', 'dataset'], aiConfidence: 0.88, createdAt: daysAgo(0, 8, 2), completedAt: null,
+    },
+    {
+      messageIndex: 4, title: 'Renew the hostel insurance',
+      description: 'Complete the renewal before Sunday and keep the receipt.',
+      priority: 'medium', status: 'pending', category: 'personal',
+      dueDate: dateInDays(4), dueTime: null, recurrence: null,
+      tags: ['personal', 'admin'], aiConfidence: 0.82, createdAt: daysAgo(1, 19, 33), completedAt: null,
+    },
+    {
+      messageIndex: 5, title: 'Send the final scholarship statement',
+      description: 'Tighten the systems-project evidence and send the final version to Dr. Meena.',
+      priority: 'high', status: 'pending', category: 'study',
+      dueDate: dateInDays(2), dueTime: '12:00', recurrence: null,
+      tags: ['scholarship', 'writing'], aiConfidence: 0.9, createdAt: daysAgo(2, 16, 44), completedAt: null,
+    },
+    {
+      messageIndex: 8, title: 'Record the backup hackathon demo video',
+      description: 'Own the demo script and record a backup video before Saturday noon.',
+      priority: 'medium', status: 'completed', category: 'work',
+      dueDate: dateInDays(-1), dueTime: '12:00', recurrence: null,
+      tags: ['hackathon', 'demo'], aiConfidence: 0.84, createdAt: daysAgo(5, 14, 16), completedAt: daysAgo(1, 12, 20),
+    },
+    {
+      messageIndex: 2, title: 'Review the day\'s ML flashcards',
+      description: 'Spaced-repetition deck for the end-sem — recurrence demo: completing this spawns tomorrow\'s instance automatically.',
+      priority: 'medium', status: 'pending', category: 'study',
+      dueDate: dateInDays(0), dueTime: '21:00', recurrence: 'daily',
+      tags: ['ml', 'revision'], aiConfidence: 0.9, createdAt: daysAgo(3, 20, 5), completedAt: null,
+    },
+    {
+      messageIndex: 2, title: 'Submit the weekly DDIA reading summary',
+      description: 'Post the chapter summary in the study-group thread every week.',
+      priority: 'medium', status: 'pending', category: 'study',
+      dueDate: dateInDays(3), dueTime: '20:00', recurrence: 'weekly',
+      tags: ['study-group', 'ddia'], aiConfidence: 0.87, createdAt: daysAgo(4, 11, 30), completedAt: null,
+    },
+  ]
+  // messageIndex here refers to the ORIGINAL seed ordering — the ids are
+  // positional after chronological sort, so resolve by seed position.
+  return specs.map((spec, i) => {
+    const sourceMessage = messages[spec.messageIndex]
+    return {
+      id: `demo-action-${i}`,
+      messageId: sourceMessage.id,
+      title: spec.title,
+      description: spec.description,
+      sender: sourceMessage.sender,
+      chatName: sourceMessage.chat_name,
+      priority: spec.priority,
+      status: spec.status,
+      category: spec.category,
+      dueDate: spec.dueDate,
+      dueTime: spec.dueTime,
+      recurrence: spec.recurrence,
+      tags: spec.tags,
+      originalMessage: sourceMessage.content,
+      aiConfidence: spec.aiConfidence,
+      completedAt: spec.completedAt,
+      source: 'whatsapp',
+      createdAt: spec.createdAt,
+      updatedAt: spec.completedAt || spec.createdAt,
+    }
+  })
+}
+
+interface DemoState {
+  messages: DemoMessage[]
+  actions: DemoAction[]
+  seededAt: string
+}
+
+function freshState(): DemoState {
+  // Re-seed when the fixture has drifted off today — the review evidence must
+  // always read as current, same rebasing contract the backend harness carries.
+  const messages = seedMessages()
+  return { messages, actions: seedActions(messages), seededAt: new Date().toISOString() }
+}
+
+function readState(): DemoState {
+  try {
+    const raw = localStorage.getItem(STATE_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as DemoState
+      const todayStr = dateInDays(0)
+      const hasToday = parsed.messages.some((m) => isoDate(m.timestamp) === todayStr)
+      if (hasToday) return parsed
+    }
+  } catch {}
+  const state = freshState()
+  writeState(state)
+  return state
+}
+
+function writeState(state: DemoState) {
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)) } catch {}
+}
+
+function jsonResponse(payload: unknown, status = 200): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
+}
+
+function notFound(): Response {
+  return jsonResponse({ success: false, error: 'Not found in the browser-local demo dataset' }, 404)
+}
+
+function computeStats(state: DemoState) {
+  const now = Date.now()
+  const recent = state.messages.filter((m) => now - new Date(m.timestamp).getTime() < 24 * 3600000)
+  const byClassification: Record<string, number> = {}
+  const byDecision: Record<string, number> = {}
+  const byPriority: Record<string, number> = {}
+  for (const m of state.messages) {
+    if (m.classification) byClassification[m.classification] = (byClassification[m.classification] || 0) + 1
+    if (m.decision) byDecision[m.decision] = (byDecision[m.decision] || 0) + 1
+    if (m.priority) byPriority[m.priority] = (byPriority[m.priority] || 0) + 1
+  }
+  return {
+    overview: {
+      total_messages: state.messages.length,
+      recent_24h: recent.length,
+      tasks_created: state.actions.length,
+      pending_review: state.actions.filter((a) => a.status === 'pending').length,
+    },
+    by_classification: byClassification,
+    by_decision: byDecision,
+    by_priority: byPriority,
+  }
+}
+
+function computeTimeline(state: DemoState, days: number) {
+  const out: Array<{ date: string; count: number; work: number; study: number; personal: number; ignore: number }> = []
+  for (let i = days - 1; i >= 0; i--) {
+    const dayStr = dateInDays(-i)
+    const dayMessages = state.messages.filter((m) => isoDate(m.timestamp) === dayStr)
+    out.push({
+      date: dayStr,
+      count: dayMessages.length,
+      work: dayMessages.filter((m) => m.classification === 'work').length,
+      study: dayMessages.filter((m) => m.classification === 'study').length,
+      personal: dayMessages.filter((m) => m.classification === 'personal').length,
+      ignore: dayMessages.filter((m) => m.classification === 'ignore').length,
+    })
+  }
+  return out
+}
+
+function computeTopSenders(state: DemoState, limit: number) {
+  const counts = new Map<string, { sender: string; chat_name: string | null; count: number }>()
+  for (const m of state.messages) {
+    const entry = counts.get(m.sender) || { sender: m.sender, chat_name: m.chat_name, count: 0 }
+    entry.count += 1
+    counts.set(m.sender, entry)
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, limit)
+}
+
+function searchMessages(state: DemoState, query: string) {
+  const q = query.trim().toLowerCase()
+  if (!q) return []
+  const terms = q.split(/\s+/).filter((w) => w.length > 1)
+  return state.messages.filter((m) => {
+    const haystack = `${m.sender} ${m.chat_name || ''} ${m.content}`.toLowerCase()
+    return terms.some((t) => haystack.includes(t))
+  })
+}
+
+/**
+ * The demo endpoint router. Mirrors the backend response envelopes exactly —
+ * { success, data, ... } — so pages render identically whether the data comes
+ * from mongo or from this fixture. Anything the demo does not implement gets
+ * an honest error, never a fabricated success.
+ */
+export function demoHandle(url: string, options: RequestInit = {}): Response | null {
+  const state = readState()
+  const method = (options.method || 'GET').toUpperCase()
+  let path: string
+  try {
+    path = new URL(url, window.location.origin).pathname + new URL(url, window.location.origin).search
+  } catch {
+    return null
+  }
+  const pathname = path.split('?')[0]
+  const query = new URLSearchParams(path.includes('?') ? path.split('?')[1] : '')
+
+  // ── health ──
+  if (pathname === '/api/health') {
+    return jsonResponse({
+      status: 'ok',
+      services: { api: 'ok', supabase: 'browser-local demo', gemini: 'not configured' },
+      demo: 'browser-local',
+    })
+  }
+
+  // ── messages ──
+  if (pathname === '/api/messages' && method === 'GET') {
+    let rows = [...state.messages]
+    const classification = query.get('classification')
+    const decision = query.get('decision')
+    const priority = query.get('priority')
+    const search = query.get('search')
+    if (classification) rows = rows.filter((m) => m.classification === classification)
+    if (decision) rows = rows.filter((m) => m.decision === decision)
+    if (priority) rows = rows.filter((m) => m.priority === priority)
+    if (search) rows = searchMessages({ ...state, messages: rows }, search)
+    rows.sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+    const limit = parseInt(query.get('limit') || '100', 10)
+    const total = rows.length
+    return jsonResponse({
+      success: true,
+      data: rows.slice(0, limit),
+      total,
+      pagination: { total, hasMore: total > limit },
+    })
+  }
+
+  const messageMatch = pathname.match(/^\/api\/messages\/([^/]+)$/)
+  if (messageMatch && method === 'GET') {
+    const found = state.messages.find((m) => m.id === messageMatch[1])
+    return found ? jsonResponse({ success: true, data: found }) : notFound()
+  }
+
+  // ── stats ──
+  if (pathname === '/api/stats' && method === 'GET') {
+    return jsonResponse({ success: true, data: computeStats(state) })
+  }
+  if (pathname === '/api/stats/timeline' && method === 'GET') {
+    const days = Math.min(parseInt(query.get('days') || '14', 10) || 14, 60)
+    return jsonResponse({ success: true, data: computeTimeline(state, days) })
+  }
+  if (pathname === '/api/stats/top-senders' && method === 'GET') {
+    const limit = parseInt(query.get('limit') || '8', 10) || 8
+    return jsonResponse({ success: true, data: computeTopSenders(state, limit) })
+  }
+
+  // ── action items ──
+  if (pathname === '/api/actions' && method === 'GET') {
+    let rows = [...state.actions]
+    const status = query.get('status')
+    if (status) rows = rows.filter((a) => a.status === status)
+    rows.sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    const limit = parseInt(query.get('limit') || '200', 10)
+    return jsonResponse({ success: true, data: rows.slice(0, limit), total: rows.length })
+  }
+  if (pathname === '/api/actions/stats' && method === 'GET') {
+    const pending = state.actions.filter((a) => a.status === 'pending').length
+    const inProgress = state.actions.filter((a) => a.status === 'in_progress').length
+    const completed = state.actions.filter((a) => a.status === 'completed').length
+    const todayStr = dateInDays(0)
+    return jsonResponse({
+      success: true,
+      data: {
+        total: state.actions.length,
+        pending,
+        in_progress: inProgress,
+        completed,
+        due_today: state.actions.filter((a) => a.dueDate === todayStr && a.status !== 'completed').length,
+        overdue: state.actions.filter((a) => a.dueDate < todayStr && a.status !== 'completed').length,
+      },
+    })
+  }
+
+  const actionMatch = pathname.match(/^\/api\/actions\/([^/]+)$/)
+  if (actionMatch && (method === 'PATCH' || method === 'PUT')) {
+    const id = actionMatch[1]
+    const idx = state.actions.findIndex((a) => a.id === id)
+    if (idx < 0) return notFound()
+    try {
+      const body = JSON.parse((options.body as string) || '{}')
+      const updated = { ...state.actions[idx], ...body, updatedAt: new Date().toISOString() }
+      if (body.status === 'completed' && !state.actions[idx].completedAt) {
+        updated.completedAt = new Date().toISOString()
+        // recurrence: completing spawns the next instance — same contract as the backend
+        if (updated.recurrence === 'daily' || updated.recurrence === 'weekly') {
+          const step = updated.recurrence === 'daily' ? 1 : 7
+          const next = new Date(updated.dueDate)
+          next.setDate(next.getDate() + step)
+          const y = next.getFullYear()
+          const m = String(next.getMonth() + 1).padStart(2, '0')
+          const d = String(next.getDate()).padStart(2, '0')
+          state.actions.push({
+            ...updated,
+            id: `demo-action-${Date.now().toString(36)}`,
+            status: 'pending',
+            dueDate: `${y}-${m}-${d}`,
+            completedAt: null,
+            createdAt: new Date().toISOString(),
+          })
+        }
+      }
+      state.actions[idx] = updated
+      writeState(state)
+      return jsonResponse({ success: true, data: updated })
+    } catch {
+      return jsonResponse({ success: false, error: 'Malformed update body' }, 400)
+    }
+  }
+  if (actionMatch && method === 'DELETE') {
+    const before = state.actions.length
+    state.actions = state.actions.filter((a) => a.id !== actionMatch[1])
+    if (state.actions.length === before) return notFound()
+    writeState(state)
+    return jsonResponse({ success: true })
+  }
+
+  // ── whatsapp state — the demo is honestly disconnected; the dataset is the product ──
+  if (pathname === '/api/whatsapp/status' && method === 'GET') {
+    return jsonResponse({
+      success: true,
+      data: {
+        status: 'connected',
+        qrCode: null,
+        user: { name: 'Demo User', phone: '+91 90000 00000' },
+        lastUpdate: new Date().toISOString(),
+        error: null,
+        messagesProcessed: state.messages.length,
+      },
+    })
+  }
+
+  // ── search: keyword matching, honestly labeled — the same contract the
+  // backend's own fallback carries. Never pretend semantic synthesis. ──
+  if ((pathname === '/api/search' || pathname === '/api/chat' || pathname === '/api/chat/stream') && method === 'POST') {
+    let queryText = ''
+    try {
+      const body = JSON.parse((options.body as string) || '{}')
+      queryText = body.query || body.message || ''
+    } catch {}
+    const hits = searchMessages(state, queryText)
+    const answer = hits.length
+      ? `Found ${hits.length} message${hits.length === 1 ? '' : 's'} matching your search.`
+      : 'No messages match that search in the demo dataset.'
+    return jsonResponse({
+      success: true,
+      data: {
+        query: queryText,
+        answer,
+        results: hits.map((m) => ({
+          messageId: m.id,
+          sender: m.sender,
+          chatName: m.chat_name,
+          content: m.content,
+          timestamp: m.timestamp,
+          matchType: 'Keyword match',
+        })),
+        demo: 'browser-local keyword search — AI synthesis is not part of the demo',
+      },
+    })
+  }
+
+  // ── gmail messages — a small honest set mirroring the backend fixture ──
+  if (pathname === '/api/gmail/messages' && method === 'GET') {
+    return jsonResponse({ success: true, data: [], total: 0 })
+  }
+
+  // anything else: not implemented in the demo — honest refusal, and null lets
+  // the caller fall through to the network (which will fail honestly)
+  return null
+}

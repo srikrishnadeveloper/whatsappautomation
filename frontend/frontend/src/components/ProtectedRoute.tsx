@@ -34,6 +34,15 @@ export default function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (import.meta.env.VITE_DEMO_BYPASS === '1') return <>{children}</>;
 
+  // Browser-local demo: the visitor explicitly chose to explore the fixture
+  // workspace — no account exists or is needed. Activation is always
+  // visitor-initiated (never automatic), so this bypass can never mask a
+  // real sign-out.
+  try {
+    if (localStorage.getItem('mindline.browser-demo.active') === '1') return <>{children}</>;
+  } catch {}
+
+
   // Redirect signed-out visitors to the public landing page
   if (!user) {
     // Save the attempted location so we can redirect after login
