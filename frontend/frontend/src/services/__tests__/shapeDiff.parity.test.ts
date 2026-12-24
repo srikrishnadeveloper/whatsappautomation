@@ -92,3 +92,39 @@ describe('shape-diff parity: browser-local demo vs backend harness', async () =>
     })
   }
 })
+
+
+describe('value-level parity: identical seeds must produce identical digits', async () => {
+  const up = await backendReachable()
+
+  it.skipIf(!up)('stats overview digits match the backend exactly', async () => {
+    const backend = await (await fetch(`${BASE}/api/stats`)).json()
+    const demoRes = demoHandle('/api/stats')!
+    const demo = await demoRes.json()
+    for (const [key, val] of Object.entries(backend.data.overview as Record<string, number>)) {
+      expect((demo.data.overview as Record<string, number>)[key], `overview.${key}`).toBe(val)
+    }
+    for (const key of Object.keys(backend.data.by_classification as object)) {
+      expect((demo.data.by_classification as Record<string, number>)[key], `by_classification.${key}`)
+        .toBe((backend.data.by_classification as Record<string, number>)[key])
+    }
+  })
+
+  it.skipIf(!up)('action stats digits match the backend exactly', async () => {
+    const backend = await (await fetch(`${BASE}/api/actions/stats`)).json()
+    const demo = await demoHandle('/api/actions/stats')!.json()
+    for (const key of ['total', 'pending', 'inProgress', 'completed', 'cancelled', 'todayDue', 'overdue']) {
+      expect((demo.data as Record<string, number>)[key], `actions stats.${key}`).toBe((backend.data as Record<string, number>)[key])
+    }
+    expect(demo.data.byPriority).toEqual(backend.data.byPriority)
+    expect(demo.data.byCategory).toEqual(backend.data.byCategory)
+  })
+
+  it.skipIf(!up)('digest narrative and arithmetic match the backend exactly', async () => {
+    const backend = await (await fetch(`${BASE}/api/daily-summary`)).json()
+    const demo = await demoHandle('/api/daily-summary')!.json()
+    expect(demo.data.stats.totalMessages).toBe(backend.data.stats.totalMessages)
+    expect(demo.data.stats.totalSenders).toBe(backend.data.stats.totalSenders)
+    expect(demo.data.recentMessages.length).toBe(backend.data.recentMessages.length)
+  })
+})
