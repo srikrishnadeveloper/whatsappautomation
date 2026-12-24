@@ -204,6 +204,15 @@ export async function checkHealth(): Promise<{
   status: string;
   services: { api: string; supabase: string; gemini: string };
 }> {
+  // Browser-local demo: health is answered from the fixture router, honestly
+  // labeled — never the network.
+  try {
+    const { isBrowserDemoActive, demoHandle } = await import('./browserDemo');
+    if (isBrowserDemoActive()) {
+      const local = demoHandle(`${API_BASE}/health`);
+      if (local) return local.json();
+    }
+  } catch {}
   const res = await fetch(`${API_BASE}/health`);
   return res.json();
 }

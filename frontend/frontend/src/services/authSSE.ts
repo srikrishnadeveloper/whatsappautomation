@@ -55,6 +55,15 @@ export function connectAuthSSE(
   onEvent: SSEEventHandler,
   options: { retryMs?: number; onError?: (error: unknown) => void } = {},
 ): AuthSSEConnection {
+  // Browser-local demo: a static fixture has no realtime stream. Connecting
+  // would hit the network forever (this client retries politely but
+  // indefinitely) — meaningless for an unauthenticated demo visitor and slow
+  // against a suspended backend. Return an inert connection instead.
+  try {
+    if (localStorage.getItem('mindline.browser-demo.active') === '1') {
+      return { close() {} };
+    }
+  } catch {}
   const retryMs = options.retryMs ?? 5000;
   let closed = false;
   let connectionActive = false;

@@ -40,6 +40,12 @@ export default function BackendStatusBanner() {
 
     const probe = async () => {
       if (cancelled || probeInFlight || dismissedRef.current) return
+      // Browser-local demo: the product is running entirely off fixture data
+      // — there is no backend dependency to warn about, and probing one
+      // would only hit a suspended or meaningless host.
+      try {
+        if (localStorage.getItem('mindline.browser-demo.active') === '1') return
+      } catch {}
       probeInFlight = true
       let recovered = false
 
