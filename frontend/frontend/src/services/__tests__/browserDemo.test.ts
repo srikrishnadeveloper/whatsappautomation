@@ -43,7 +43,7 @@ describe('messages surface', () => {
     const body = await json(res)
     expect(body.success).toBe(true)
     expect(body.data.length).toBe(10)
-    expect(body.total).toBe(10)
+    expect(body.pagination.total).toBe(10)
     const priya = body.data.find((m: any) => m.sender === 'Priya Raman')
     expect(priya).toBeTruthy()
     expect(priya.priority).toBe('urgent')
@@ -54,7 +54,7 @@ describe('messages surface', () => {
     const res = demoHandle('/api/messages?classification=work')!
     const body = await json(res)
     expect(body.data.every((m: any) => m.classification === 'work')).toBe(true)
-    expect(body.total).toBeGreaterThan(0)
+    expect(body.pagination.total).toBeGreaterThan(0)
   })
 
   it('returns 404 for unknown message ids — never a fabricated record', async () => {

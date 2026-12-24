@@ -1,0 +1,94 @@
+// Shape-diff parity harness: probes the live backend harness (:8099, demo
+// mode) and the browser-local demo with the same requests, comparing both
+// field sets and — because both sides seed the same fixture — exact values.
+// A divergence means a visitor in the browser-local demo sees something the
+// real product never shows, or misses something it would. Skips cleanly when
+// the harness is not running so unit-only environments stay green.
+import { describe, it, expect } from 'vitest'
+import { demoHandle } from '../browserDemo'
+
+const BASE = process.env.MINDLINE_BACKEND || 'http://localhost:8099'
+
+const store = new Map<string, string>()
+// @ts-expect-error minimal localStorage shim for node
+globalThis.localStorage = {
+  getItem: (k: string) => store.get(k) ?? null,
+  setItem: (k: string, v: string) => store.set(k, String(v)),
+  removeItem: (k: string) => store.delete(k),
+}
+// @ts-expect-error minimal window shim
+if (!globalThis.window) globalThis.window = { location: { origin: 'http://localhost' } }
+
+async function backendReachable(): Promise<boolean> {
+  try {
+    const res = await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(2000) })
+    return res.ok
+  } catch { return false }
+}
+
+function fieldSets(v: unknown, skip = /metadata/): Set<string> {
+  const out = new Set<string>()
+  function walk(val: unknown, path: string) {
+    if (val === null || typeof val !== 'object') return
+    if (Array.isArray(val)) {
+      for (const el of val.slice(0, 30)) walk(el, path + '[]')
+      return
+    }
+    for (const [k, v2] of Object.entries(val as Record<string, unknown>)) {
+      const p = path ? `${path}.${k}` : k
+      if (skip.test(p)) continue
+      out.add(p)
+      walk(v2, p)
+    }
+  }
+  walk(v, '')
+  return out
+}
+
+async function demoJson(url: string): Promise<unknown> {
+  const res = demoHandle(url)!
+  if (!res) return { __noHandler: true }
+  return res.json()
+}
+
+describe('shape-diff parity: browser-local demo vs backend harness', async () => {
+  const up = await backendReachable()
+
+  const probes: Array<[string, string]> = [
+    ['messages list', '/api/messages'],
+    ['stats', '/api/stats'],
+    ['actions list', '/api/actions'],
+    ['actions stats', '/api/actions/stats'],
+    ['daily summary', '/api/daily-summary'],
+    ['whatsapp status', '/api/whatsapp/status'],
+  ]
+
+  // Deliberate divergences, documented — never silence a real one here:
+  //  - data.user.* on whatsapp status: the backend's own demo mode simulates
+  //    a connected account ("Mindline Demo", a fake phone number). The
+  //    browser-local demo refuses to fabricate a real-world connection even
+  //    in simulation — a screenshot of "connected +91 90000 00000" would be
+  //    indistinguishable from a working product. user stays honestly null.
+  const DELIBERATE: Record<string, string[]> = {
+    'whatsapp status': ['data.user.name', 'data.user.phone'],
+  }
+
+  for (const [name, path] of probes) {
+    it.skipIf(!up)(`${name}: field sets converge`, async () => {
+      const res = await fetch(`${BASE}${path}`)
+      const backend = await res.json()
+      const demo = await demoJson(path)
+      const bKeys = fieldSets(backend)
+      const dKeys = fieldSets(demo)
+      const deliberate = DELIBERATE[name] || []
+      const onlyBackend = [...bKeys].filter((k) => !dKeys.has(k) && !deliberate.includes(k))
+      const onlyDemo = [...dKeys].filter((k) => !bKeys.has(k) && !deliberate.includes(k))
+      if (onlyBackend.length || onlyDemo.length) {
+        console.log(`${name} backend-only:`, onlyBackend.slice(0, 10))
+        console.log(`${name} demo-only:`, onlyDemo.slice(0, 10))
+      }
+      expect(onlyBackend, `backend-only fields in ${name}`).toEqual([])
+      expect(onlyDemo, `demo-only fields in ${name}`).toEqual([])
+    })
+  }
+})

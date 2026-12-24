@@ -567,12 +567,17 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     if (search) rows = searchMessages({ ...state, messages: rows }, search)
     rows.sort((a, b) => b.timestamp.localeCompare(a.timestamp))
     const limit = parseInt(query.get('limit') || '100', 10)
+    const offset = parseInt(query.get('offset') || '0', 10) || 0
     const total = rows.length
+    // Backend envelope parity: pagination carries limit/offset/hasMore and
+    // every row carries user_id; no top-level total key exists in the real
+    // product (surfaced by the shape-diff parity harness).
+    const page = rows.slice(offset, offset + limit).map((m) => ({ ...m, user_id: 'demo-user' }))
     return jsonResponse({
       success: true,
-      data: rows.slice(0, limit),
-      total,
-      pagination: { total, hasMore: total > limit },
+      data: page,
+      pagination: { total, limit, offset, hasMore: offset + limit < total },
+      storage: 'browser-local',
     })
   }
 
@@ -584,7 +589,11 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
 
   // ── stats ──
   if (pathname === '/api/stats' && method === 'GET') {
-    return jsonResponse({ success: true, data: computeStats(state) })
+    return jsonResponse({
+      success: true,
+      data: { ...computeStats(state), timestamp: new Date().toISOString() },
+      storage: 'browser-local',
+    })
   }
   if (pathname === '/api/stats/timeline' && method === 'GET') {
     const days = Math.min(parseInt(query.get('days') || '14', 10) || 14, 60)
@@ -602,7 +611,14 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     if (status) rows = rows.filter((a) => a.status === status)
     rows.sort((a, b) => a.dueDate.localeCompare(b.dueDate))
     const limit = parseInt(query.get('limit') || '200', 10)
-    return jsonResponse({ success: true, data: rows.slice(0, limit), total: rows.length })
+    const data = rows.slice(0, limit).map((a) => ({ ...a, userId: 'demo-user' }))
+    return jsonResponse({
+      success: true,
+      data,
+      total: rows.length,
+      filters: status ? { status } : {},
+      storage: 'browser-local',
+    })
   }
   if (pathname === '/api/actions' && method === 'POST') {
     try {
@@ -644,21 +660,38 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
   }
 
   if (pathname === '/api/actions/stats' && method === 'GET') {
-    const pending = state.actions.filter((a) => a.status === 'pending').length
-    const inProgress = state.actions.filter((a) => a.status === 'in_progress').length
-    const completed = state.actions.filter((a) => a.status === 'completed').length
+    // Exact port of the backend computation (hybrid-action-items getStats):
+    // camelCase keys, priority/category facets, date-only comparison with
+    // slice defense. The first demo implementation emitted snake_case and
+    // dropped the facets — the Analytics page's inProgress/todayDue figures
+    // read undefined. Surfaced by the shape-diff parity harness.
     const todayStr = dateInDays(0)
-    return jsonResponse({
-      success: true,
-      data: {
-        total: state.actions.length,
-        pending,
-        in_progress: inProgress,
-        completed,
-        due_today: state.actions.filter((a) => a.dueDate === todayStr && a.status !== 'completed').length,
-        overdue: state.actions.filter((a) => a.dueDate < todayStr && a.status !== 'completed').length,
-      },
-    })
+    const stats: Record<string, unknown> = {
+      total: state.actions.length,
+      pending: state.actions.filter((a) => a.status === 'pending').length,
+      inProgress: state.actions.filter((a) => a.status === 'in_progress').length,
+      completed: state.actions.filter((a) => a.status === 'completed').length,
+      cancelled: state.actions.filter((a) => a.status === 'cancelled').length,
+      byPriority: {} as Record<string, number>,
+      byCategory: {} as Record<string, number>,
+      todayDue: 0,
+      overdue: 0,
+    }
+    const byPriority = stats.byPriority as Record<string, number>
+    const byCategory = stats.byCategory as Record<string, number>
+    for (const item of state.actions) {
+      if (item.priority) byPriority[item.priority] = (byPriority[item.priority] || 0) + 1
+      if (item.category) byCategory[item.category] = (byCategory[item.category] || 0) + 1
+      if (item.dueDate && item.status !== 'completed') {
+        const dueStr = String(item.dueDate).slice(0, 10)
+        if (dueStr < todayStr) {
+          stats.overdue = (stats.overdue as number) + 1
+        } else if (dueStr === todayStr) {
+          stats.todayDue = (stats.todayDue as number) + 1
+        }
+      }
+    }
+    return jsonResponse({ success: true, data: stats, storage: 'browser-local' })
   }
 
   const actionMatch = pathname.match(/^\/api\/actions\/([^/]+)$/)
@@ -784,7 +817,23 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
           created: createdTasks.map((t) => ({ id: t.id, title: t.title, priority: t.priority, status: t.status })),
           completed: completedTasks.map((t) => ({ id: t.id, title: t.title, priority: t.priority, completedAt: t.completedAt })),
         },
+        // Backend parity: the digest carries the day's 5 most recent messages
+        // in projected form — the digest surface renders them and the demo
+        // was omitting the array entirely (shape-diff harness).
+        recentMessages: messages
+          .slice()
+          .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+          .slice(0, 5)
+          .map((m) => ({
+            id: m.id,
+            sender: m.sender,
+            content: m.content,
+            classification: m.classification,
+            priority: m.priority,
+            timestamp: m.timestamp,
+          })),
       },
+      storage: 'browser-local',
     })
   }
 
@@ -821,6 +870,9 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
         lastUpdate: new Date().toISOString(),
         error: null,
         messagesProcessed: state.messages.length,
+        progress: 0,
+        progressText: 'Not connected — the browser-local demo never links a real account',
+        connectionStartTime: null,
       },
     })
   }
