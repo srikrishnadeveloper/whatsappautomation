@@ -26,6 +26,14 @@ export default function BackendStatusBanner() {
   const probeRef = useRef<() => Promise<void>>(async () => {})
 
   useEffect(() => {
+    // Browser-local demo: nothing here depends on a network backend, so the
+    // cold-start banner would be a fabrication — there is no server to wake
+    // up and no data arriving "on its own". Skip the whole probe lifecycle,
+    // including the slow-timer, not just the fetch.
+    try {
+      if (localStorage.getItem('mindline.browser-demo.active') === '1') return
+    } catch {}
+
     let cancelled = false
     let probeInFlight = false
 
