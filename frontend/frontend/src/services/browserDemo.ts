@@ -49,6 +49,13 @@ function dateInDays(daysFromToday: number): string {
   return `${y}-${m}-${day}`
 }
 
+function isRealCalendarDate(value: unknown): boolean {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [y, m, d] = value.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+}
+
 function isoDate(iso: string): string {
   const d = new Date(iso)
   const y = d.getFullYear()
@@ -502,6 +509,45 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     const limit = parseInt(query.get('limit') || '200', 10)
     return jsonResponse({ success: true, data: rows.slice(0, limit), total: rows.length })
   }
+  if (pathname === '/api/actions' && method === 'POST') {
+    try {
+      const body = JSON.parse((options.body as string) || '{}')
+      if (typeof body.title !== 'string' || !body.title.trim()) {
+        return jsonResponse({ success: false, error: 'title is required and must be a string' }, 400)
+      }
+      if (body.dueDate && !isRealCalendarDate(body.dueDate)) {
+        return jsonResponse({ success: false, error: 'dueDate must be a real calendar date (YYYY-MM-DD)' }, 400)
+      }
+      const now = new Date().toISOString()
+      const item: DemoAction = {
+        id: `demo-action-${Date.now().toString(36)}`,
+        messageId: '',
+        title: body.title.trim(),
+        description: typeof body.description === 'string' ? body.description : '',
+        sender: 'You',
+        chatName: null,
+        priority: typeof body.priority === 'string' ? body.priority : 'medium',
+        status: 'pending',
+        category: typeof body.category === 'string' ? body.category : 'personal',
+        dueDate: body.dueDate || dateInDays(0),
+        dueTime: typeof body.dueTime === 'string' ? body.dueTime : null,
+        recurrence: typeof body.recurrence === 'string' ? body.recurrence : null,
+        tags: Array.isArray(body.tags) ? body.tags.slice(0, 12) : [],
+        originalMessage: '',
+        aiConfidence: 1,
+        completedAt: null,
+        source: 'manual',
+        createdAt: now,
+        updatedAt: now,
+      }
+      state.actions.push(item)
+      writeState(state)
+      return jsonResponse({ success: true, data: item })
+    } catch {
+      return jsonResponse({ success: false, error: 'Malformed body' }, 400)
+    }
+  }
+
   if (pathname === '/api/actions/stats' && method === 'GET') {
     const pending = state.actions.filter((a) => a.status === 'pending').length
     const inProgress = state.actions.filter((a) => a.status === 'in_progress').length
@@ -527,7 +573,19 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     if (idx < 0) return notFound()
     try {
       const body = JSON.parse((options.body as string) || '{}')
-      const updated = { ...state.actions[idx], ...body, updatedAt: new Date().toISOString() }
+      // Whitelist, not spread: caller-controlled bodies must never overwrite
+      // identity fields (id, messageId, createdAt, source) — the same mass-
+      // assignment discipline the backend enforces, even though the blast
+      // radius here is only the visitor's own browser.
+      const EDITABLE = ['status', 'title', 'description', 'priority', 'category', 'dueDate', 'dueTime', 'recurrence', 'tags']
+      const patch: Record<string, unknown> = {}
+      for (const key of EDITABLE) {
+        if (key in body) patch[key] = body[key]
+      }
+      if (patch.dueDate !== undefined && patch.dueDate !== null && !isRealCalendarDate(patch.dueDate)) {
+        return jsonResponse({ success: false, error: 'dueDate must be a real calendar date (YYYY-MM-DD)' }, 400)
+      }
+      const updated = { ...state.actions[idx], ...patch, updatedAt: new Date().toISOString() }
       if (body.status === 'completed' && !state.actions[idx].completedAt) {
         updated.completedAt = new Date().toISOString()
         // recurrence: completing spawns the next instance — same contract as the backend

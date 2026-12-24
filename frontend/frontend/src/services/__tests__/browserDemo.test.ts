@@ -218,3 +218,55 @@ describe('digest surface', () => {
     expect(total).toBe(10)
   })
 })
+
+describe('write-path hardening', () => {
+  it('PATCH never overwrites identity fields — mass-assignment refused', async () => {
+    const list = await json(demoHandle('/api/actions')!)
+    const target = list.data[0]
+    const res = demoHandle(`/api/actions/${target.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'in_progress', id: 'forged-id', messageId: 'forged', createdAt: '1999-01-01' }),
+    })!
+    const body = await json(res)
+    expect(body.data.id).toBe(target.id)
+    expect(body.data.messageId).toBe(target.messageId)
+    expect(body.data.status).toBe('in_progress')
+  })
+
+  it('PATCH refuses impossible dates — the zombie-task disease', async () => {
+    const list = await json(demoHandle('/api/actions')!)
+    const res = demoHandle(`/api/actions/${list.data[0].id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ dueDate: '2026-02-30' }),
+    })!
+    expect(res.status).toBe(400)
+    // leap-year correctness: 2024-02-29 is real, 2026-02-29 is not
+    const leap = demoHandle(`/api/actions/${list.data[0].id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ dueDate: '2024-02-29' }),
+    })!
+    expect(leap.status).toBe(200)
+    const bad = demoHandle(`/api/actions/${list.data[0].id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ dueDate: '2026-02-29' }),
+    })!
+    expect(bad.status).toBe(400)
+  })
+
+  it('POST creates a task that persists and appears in listings', async () => {
+    const before = (await json(demoHandle('/api/actions')!)).data.length
+    const res = demoHandle('/api/actions', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Review the pull request', priority: 'high', tags: ['test'] }),
+    })!
+    expect(res.status).toBe(200)
+    const after = (await json(demoHandle('/api/actions')!)).data
+    expect(after.length).toBe(before + 1)
+    expect(after.some((a: any) => a.title === 'Review the pull request')).toBe(true)
+  })
+
+  it('POST refuses garbage titles honestly', async () => {
+    const res = demoHandle('/api/actions', { method: 'POST', body: JSON.stringify({ title: {} }) })!
+    expect(res.status).toBe(400)
+  })
+})
