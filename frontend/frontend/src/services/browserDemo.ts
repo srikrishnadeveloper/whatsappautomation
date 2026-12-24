@@ -364,6 +364,67 @@ function searchMessages(state: DemoState, query: string) {
   })
 }
 
+interface DemoChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+  timestamp: string
+  sources?: unknown[]
+}
+
+interface DemoChatSession {
+  sessionId: string
+  title: string
+  createdAt: string
+  lastMessageAt: string
+  messageCount: number
+  messages: DemoChatMessage[]
+}
+
+const CHAT_KEY = 'mindline.browser-demo.chat.v1'
+
+function readChatSessions(): DemoChatSession[] {
+  try {
+    const raw = localStorage.getItem(CHAT_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) return parsed
+    }
+  } catch {}
+  return []
+}
+
+function writeChatSessions(sessions: DemoChatSession[]) {
+  try { localStorage.setItem(CHAT_KEY, JSON.stringify(sessions)) } catch {}
+}
+
+function publicSession(s: DemoChatSession) {
+  return {
+    sessionId: s.sessionId,
+    title: s.title,
+    createdAt: s.createdAt,
+    lastMessageAt: s.lastMessageAt,
+    messageCount: s.messageCount,
+  }
+}
+
+function keywordAnswer(state: DemoState, queryText: string) {
+  // Mirrors the backend's own fallbackSearch exactly — same keyword contract,
+  // same honest count copy. In the demo this is not a fallback but the whole
+  // engine, and the answer says so.
+  const queryLower = queryText.toLowerCase()
+  const keywords = queryLower.split(/\s+/).filter((k) => k.length > 2)
+  const hits = keywords.length
+    ? state.messages.filter((m) => {
+        const haystack = `${m.sender} ${m.chat_name || ''} ${m.content}`.toLowerCase()
+        return keywords.some((kw) => haystack.includes(kw))
+      })
+    : []
+  const answer = hits.length > 0
+    ? `Found ${hits.length} message${hits.length === 1 ? '' : 's'} matching your search.`
+    : 'No messages found matching your search.'
+  return { hits, answer }
+}
+
 /**
  * The demo endpoint router. Mirrors the backend response envelopes exactly —
  * { success, data, ... } — so pages render identically whether the data comes
@@ -611,33 +672,113 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     })
   }
 
-  // ── search: keyword matching, honestly labeled — the same contract the
-  // backend's own fallback carries. Never pretend semantic synthesis. ──
-  if ((pathname === '/api/search' || pathname === '/api/chat' || pathname === '/api/chat/stream') && method === 'POST') {
-    let queryText = ''
-    try {
-      const body = JSON.parse((options.body as string) || '{}')
-      queryText = body.query || body.message || ''
-    } catch {}
-    const hits = searchMessages(state, queryText)
-    const answer = hits.length
-      ? `Found ${hits.length} message${hits.length === 1 ? '' : 's'} matching your search.`
-      : 'No messages match that search in the demo dataset.'
+  // ── AI chat, browser-local edition. The demo has no model behind it, so
+  // the engine is the same keyword search the backend itself falls back to —
+  // with the provenance and limitation disclosed in every answer rather than
+  // dressed up as synthesis. Sessions persist to localStorage. ──
+  if (pathname === '/api/chat/models' && method === 'GET') {
     return jsonResponse({
       success: true,
       data: {
-        query: queryText,
-        answer,
-        results: hits.map((m) => ({
-          messageId: m.id,
-          sender: m.sender,
-          chatName: m.chat_name,
-          content: m.content,
-          timestamp: m.timestamp,
-          matchType: 'Keyword match',
-        })),
-        demo: 'browser-local keyword search — AI synthesis is not part of the demo',
+        models: [{ id: 'browser-local-keyword', name: 'Keyword search (browser-local demo)', description: 'No AI model in the demo — exact keyword matching over the fixture data' }],
+        currentModel: 'browser-local-keyword',
       },
+    })
+  }
+
+  if (pathname === '/api/chat/sessions' && method === 'GET') {
+    const sessions = readChatSessions()
+    return jsonResponse({ success: true, data: sessions.map(publicSession) })
+  }
+  if (pathname === '/api/chat/sessions' && method === 'POST') {
+    const sessions = readChatSessions()
+    const session: DemoChatSession = {
+      sessionId: `demo-session-${Date.now().toString(36)}`,
+      title: 'New conversation',
+      createdAt: new Date().toISOString(),
+      lastMessageAt: new Date().toISOString(),
+      messageCount: 0,
+      messages: [],
+    }
+    sessions.unshift(session)
+    writeChatSessions(sessions)
+    return jsonResponse({ success: true, data: publicSession(session) })
+  }
+  const sessionMatch = pathname.match(/^\/api\/chat\/sessions\/([^/]+)$/)
+  if (sessionMatch && method === 'DELETE') {
+    const sessions = readChatSessions().filter((s) => s.sessionId !== sessionMatch[1])
+    writeChatSessions(sessions)
+    return jsonResponse({ success: true })
+  }
+
+  if (pathname === '/api/chat/history' && method === 'GET') {
+    const sid = query.get('sessionId')
+    const session = readChatSessions().find((s) => s.sessionId === sid)
+    return jsonResponse({ success: true, data: { messages: session ? session.messages : [] } })
+  }
+
+  if (pathname === '/api/chat/stream' && method === 'POST') {
+    let queryText = ''
+    let sessionId = ''
+    try {
+      const body = JSON.parse((options.body as string) || '{}')
+      queryText = body.message || body.query || ''
+      sessionId = body.sessionId || ''
+    } catch {}
+    const { hits, answer } = keywordAnswer(state, queryText)
+    const disclosure = '\n\n—\n*Browser-local demo: answers come from exact keyword matching over the fixture data, not AI synthesis. The live product uses Gemini with the same evidence citations.*'
+    const fullText = answer + disclosure
+
+    // persist into the session
+    const sessions = readChatSessions()
+    let session = sessions.find((s) => s.sessionId === sessionId)
+    if (!session) {
+      session = {
+        sessionId: `demo-session-${Date.now().toString(36)}`,
+        title: queryText.slice(0, 50) || 'New conversation',
+        createdAt: new Date().toISOString(),
+        lastMessageAt: new Date().toISOString(),
+        messageCount: 0,
+        messages: [],
+      }
+      sessions.unshift(session)
+    }
+    session.messages.push({ role: 'user', content: queryText, timestamp: new Date().toISOString() })
+    session.messages.push({ role: 'assistant', content: fullText, timestamp: new Date().toISOString() })
+    session.messageCount = session.messages.length
+    session.lastMessageAt = new Date().toISOString()
+    if (session.title === 'New conversation' && queryText) session.title = queryText.slice(0, 50)
+    writeChatSessions(sessions)
+
+    const sources = hits.slice(0, 8).map((m) => ({
+      messageId: m.id,
+      sender: m.sender,
+      chatName: m.chat_name || 'Unknown',
+      content: m.content,
+      timestamp: m.timestamp,
+      matchReason: 'Contains matching keywords',
+    }))
+    // SSE framing: delta chunks then the done chunk, exactly the contract the
+    // page's stream reader consumes.
+    const encoder = new TextEncoder()
+    const chunks: string[] = []
+    const step = Math.max(1, Math.floor(fullText.length / 6))
+    for (let i = 0; i < fullText.length; i += step) {
+      chunks.push(`data: ${JSON.stringify({ delta: fullText.slice(i, i + step) })}\n\n`)
+    }
+    chunks.push(`data: ${JSON.stringify({
+      done: true,
+      sessionId: session.sessionId,
+      sessionTitle: session.title,
+      sources,
+      suggestions: [],
+      stats: { messagesSearched: state.messages.length, sourcesFound: hits.length },
+      model: 'browser-local-keyword',
+    })}\n\n`)
+    const body = chunks.join('')
+    return new Response(encoder.encode(body) as unknown as BodyInit, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
     })
   }
 

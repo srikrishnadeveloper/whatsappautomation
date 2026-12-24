@@ -120,20 +120,39 @@ describe('task write path', () => {
   })
 })
 
-describe('search honesty', () => {
-  it('keyword search labels itself — never pretends semantic synthesis', async () => {
-    const res = demoHandle('/api/search', { method: 'POST', body: JSON.stringify({ query: 'insurance' }) })!
-    const body = await json(res)
-    expect(body.data.results.length).toBeGreaterThan(0)
-    expect(body.data.results[0].matchType).toBe('Keyword match')
-    expect(body.data.demo).toContain('not part of the demo')
+describe('chat honesty', () => {
+  it('the demo chat discloses keyword-only answering in every response', async () => {
+    const res = demoHandle('/api/chat/stream', { method: 'POST', body: JSON.stringify({ message: 'insurance' }) })!
+    const text = await res.text()
+    expect(text).toContain('data: ')
+    // deltas chunk mid-phrase — reassemble the stream before asserting content
+    const reassembled = [...text.matchAll(/data: (\{.*?\})\n\n/gs)]
+      .map((m) => { try { return JSON.parse(m[1]).delta || '' } catch { return '' } })
+      .join('')
+    expect(reassembled).toContain('not AI synthesis')
+    expect(reassembled).toContain('Found')
+    expect(res.headers.get('content-type')).toBe('text/event-stream')
   })
 
-  it('reports exact zero-hit searches honestly', async () => {
-    const res = demoHandle('/api/search', { method: 'POST', body: JSON.stringify({ query: 'zzz-no-such-thing' }) })!
-    const body = await json(res)
-    expect(body.data.results.length).toBe(0)
-    expect(body.data.answer).toContain('No messages match')
+  it('zero-hit searches report honestly through the stream', async () => {
+    const res = demoHandle('/api/chat/stream', { method: 'POST', body: JSON.stringify({ message: 'zzz-no-such-thing' }) })!
+    const text = await res.text()
+    expect(text).toContain('No messages found')
+  })
+
+  it('sessions persist across reads — the conversation survives reload', async () => {
+    demoHandle('/api/chat/stream', { method: 'POST', body: JSON.stringify({ message: 'deadline' }) })
+    const sessions = await json(demoHandle('/api/chat/sessions')!)
+    expect(sessions.data.length).toBe(1)
+    expect(sessions.data[0].messageCount).toBe(2)
+    const history = await json(demoHandle(`/api/chat/history?sessionId=${sessions.data[0].sessionId}`)!)
+    expect(history.data.messages.length).toBe(2)
+  })
+
+  it('the model list never impersonates a real AI model', async () => {
+    const body = await json(demoHandle('/api/chat/models')!)
+    expect(body.data.currentModel).toBe('browser-local-keyword')
+    expect(body.data.models[0].name).toContain('demo')
   })
 })
 
