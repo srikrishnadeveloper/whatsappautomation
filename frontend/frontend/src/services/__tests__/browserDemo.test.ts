@@ -137,6 +137,15 @@ describe('search honesty', () => {
   })
 })
 
+describe('anti-fabrication contracts', () => {
+  it('never claims a whatsapp connection — no real link exists in a browser demo', async () => {
+    const res = demoHandle('/api/whatsapp/status')!
+    const body = await json(res)
+    expect(body.data.status).toBe('disconnected')
+    expect(body.data.user).toBeNull()
+  })
+})
+
 describe('honest degradation for unimplemented surfaces', () => {
   it('unimplemented endpoints refuse honestly — never a fabricated success, never the network', async () => {
     for (const path of ['/api/privacy/blocked', '/api/logs']) {

@@ -497,14 +497,17 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     return jsonResponse({ success: true })
   }
 
-  // ── whatsapp state — the demo is honestly disconnected; the dataset is the product ──
+  // ── whatsapp state — honestly disconnected. A browser-local demo has no
+  // real WhatsApp link, and claiming one (even as 'Demo User') would be the
+  // exact fabrication this product exists to avoid. The Connect surface shows
+  // the real linking UI; connect actions honestly refuse as demo-inapplicable. ──
   if (pathname === '/api/whatsapp/status' && method === 'GET') {
     return jsonResponse({
       success: true,
       data: {
-        status: 'connected',
+        status: 'disconnected',
         qrCode: null,
-        user: { name: 'Demo User', phone: '+91 90000 00000' },
+        user: null,
         lastUpdate: new Date().toISOString(),
         error: null,
         messagesProcessed: state.messages.length,
