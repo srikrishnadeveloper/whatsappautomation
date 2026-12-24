@@ -27,6 +27,26 @@ function validEnum(value: unknown, allowed: string[]): boolean {
   return value === undefined || (typeof value === 'string' && allowed.includes(value));
 }
 
+// The canonical due-date contract across the whole product is YYYY-MM-DD:
+// the frontend compares dueDate === today (itself a YYYY-MM-DD stamp), the
+// chat deadline parser writes localDateString, and ordering is lexical.
+// Accepting arbitrary strings used to store garbage verbatim — a task with
+// dueDate 'not-a-date' became a zombie: present in the list but invisible
+// to every date-aware surface (never 'today', never overdue, silently
+// dropped from the ICS export). Validate shape AND real-calendar validity.
+function validDueDate(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function validDueTime(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
 // SSE registry now lives in services/action-events so non-HTTP writers (the
 // WhatsApp command loop) can broadcast too — same clients, same isolation.
 import { addSseClient, removeSseClient, broadcastActionEvent as broadcast } from '../services/action-events';
@@ -155,7 +175,7 @@ router.post('/', async (req: Request, res: Response) => {
     if (!isNonEmptyString(title, 500)) return res.status(400).json({ success: false, error: 'Title must be a non-empty string' });
     if (!optionalString(description, 5000) || !validEnum(priority, ['urgent', 'high', 'medium', 'low']) ||
         !validEnum(category, ['work', 'study', 'personal', 'urgent', 'other']) ||
-        !optionalString(dueDate, 50) || !optionalString(dueTime, 50) || !validTags(tags) ||
+        !optionalString(dueDate, 50) || !validDueDate(dueDate) || !optionalString(dueTime, 50) || !validDueTime(dueTime) || !validTags(tags) ||
         (recurrence !== undefined && recurrence !== null && recurrence !== 'daily' && recurrence !== 'weekly')) {
       return res.status(400).json({ success: false, error: 'Invalid action item field types' });
     }
@@ -200,7 +220,7 @@ router.patch('/:id', async (req: Request, res: Response) => {
         !validEnum(filteredUpdates.priority, ['urgent', 'high', 'medium', 'low']) ||
         !validEnum(filteredUpdates.category, ['work', 'study', 'personal', 'urgent', 'other']) ||
         !validEnum(filteredUpdates.status, ['pending', 'in_progress', 'completed', 'cancelled']) ||
-        !optionalString(filteredUpdates.dueDate, 50) || !optionalString(filteredUpdates.dueTime, 50) ||
+        !optionalString(filteredUpdates.dueDate, 50) || !validDueDate(filteredUpdates.dueDate) || !optionalString(filteredUpdates.dueTime, 50) || !validDueTime(filteredUpdates.dueTime) ||
         !validTags(filteredUpdates.tags) ||
         (filteredUpdates.recurrence !== undefined && filteredUpdates.recurrence !== null && filteredUpdates.recurrence !== 'daily' && filteredUpdates.recurrence !== 'weekly')) {
       return res.status(400).json({ success: false, error: 'Invalid action item update types' });
