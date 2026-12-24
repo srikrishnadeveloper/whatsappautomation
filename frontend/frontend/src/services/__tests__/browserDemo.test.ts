@@ -160,6 +160,16 @@ describe('chat honesty', () => {
     expect(write.status).toBe(501)
   })
 
+  it('runtime logs are honestly empty and clearable — never a 501 in the clear sweep', async () => {
+    const res = demoHandle('/api/logs')!
+    expect(res.status).toBe(200)
+    const body = await json(res)
+    expect(body.data).toEqual([])
+    expect(body.count).toBe(0)
+    const del = demoHandle('/api/logs', { method: 'DELETE' })!
+    expect(del.status).toBe(200)
+  })
+
   it('wiki-export produces real privacy-preserving markdown and refuses writes honestly', async () => {
     const res = demoHandle('/api/wiki-export/daily', {
       method: 'POST',
@@ -367,7 +377,7 @@ describe('anti-fabrication contracts', () => {
 
 describe('honest degradation for unimplemented surfaces', () => {
   it('unimplemented endpoints refuse honestly — never a fabricated success, never the network', async () => {
-    for (const path of ['/api/whatsapp/logs', '/api/logs']) {
+    for (const path of ['/api/whatsapp/logs']) {
       const res = demoHandle(path)!
       expect(res.status).toBe(501)
       const body = await json(res)

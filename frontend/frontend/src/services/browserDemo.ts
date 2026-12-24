@@ -700,6 +700,17 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     return jsonResponse({ success: true, data: stats, storage: 'browser-local' })
   }
 
+  // Runtime logs — the backend's log buffer is connection-runtime events,
+  // and the demo never connects: honest empty. The DELETE matters beyond
+  // cosmetics: the clear-all-data sweep hits messages/clear + actions/clear
+  // + logs together, and a 501 here left the panel inconsistent.
+  if (pathname === '/api/logs' && method === 'GET') {
+    return jsonResponse({ success: true, data: [], count: 0 })
+  }
+  if (pathname === '/api/logs' && method === 'DELETE') {
+    return jsonResponse({ success: true, message: 'Logs cleared' })
+  }
+
   if (pathname === '/api/actions/clear' && method === 'DELETE') {
     const count = state.actions.length
     state.actions = []
