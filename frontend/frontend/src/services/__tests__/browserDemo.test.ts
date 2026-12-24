@@ -234,7 +234,7 @@ describe('anti-fabrication contracts', () => {
 
 describe('honest degradation for unimplemented surfaces', () => {
   it('unimplemented endpoints refuse honestly — never a fabricated success, never the network', async () => {
-    for (const path of ['/api/privacy/blocked', '/api/logs']) {
+    for (const path of ['/api/whatsapp/logs', '/api/logs']) {
       const res = demoHandle(path)!
       expect(res.status).toBe(501)
       const body = await json(res)
