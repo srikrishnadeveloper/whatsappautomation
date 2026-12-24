@@ -615,6 +615,7 @@ const FILTERS: { key: FilterKey; label: string; icon: React.ElementType }[] = [
 ]
 
 export default function Dashboard() {
+  const browserDemoActive = (() => { try { return localStorage.getItem('mindline.browser-demo.active') === '1' } catch { return false } })()
   const { user, session, loginWithGoogle } = useAuth()
 
   const [waMessages,    setWaMessages]    = useState<WAMessage[]>([])
@@ -959,7 +960,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {!loading && !autoConnecting && !gmailStatus?.connected && (
+      {!loading && !autoConnecting && !gmailStatus?.connected && !browserDemoActive && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface-soft)]">
           <div className="w-9 h-9 rounded-full bg-red-50 dark:bg-red-900/30 flex items-center justify-center shrink-0">
             <Mail className="w-4 h-4 text-red-400" />
