@@ -935,6 +935,18 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     })
   }
 
+  // ── privacy/blocked — the demo fixture carries no ignored contacts, and an
+  // empty successful list is the honest representation of that ──
+  if (pathname === '/api/privacy/blocked' && method === 'GET') {
+    return jsonResponse({ success: true, data: [] })
+  }
+  if (pathname === '/api/privacy/blocked' && method === 'POST') {
+    return jsonResponse({ success: false, error: 'Ignoring contacts changes capture rules — that needs the live backend. In the demo, the privacy list stays empty.' }, 501)
+  }
+  if (pathname.startsWith('/api/privacy/blocked/') && method === 'DELETE') {
+    return jsonResponse({ success: false, error: 'Not part of the browser-local demo — this surface needs the live backend' }, 501)
+  }
+
   // ── gmail messages — the same small deterministic set the backend fixture
   // carries, so the inbox's Gmail lane is real rather than empty ──
   if (pathname === '/api/gmail/messages' && method === 'GET') {

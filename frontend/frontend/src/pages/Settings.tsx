@@ -68,6 +68,7 @@ export default function Settings() {
 
   // Privacy state
   const [blockedSenders, setBlockedSenders] = useState<BlockedSender[]>([])
+  const [blockedLoadState, setBlockedLoadState] = useState<'loading' | 'ok' | 'error'>('loading')
   const [newJid, setNewJid] = useState('')
   const [newName, setNewName] = useState('')
   const [privacyLoading, setPrivacyLoading] = useState(false)
@@ -76,8 +77,18 @@ export default function Settings() {
   const fetchBlockedSenders = useCallback(async () => {
     try {
       const res = await authFetch(`${API_BASE}/privacy/blocked`)
-      if (res.ok) setBlockedSenders((await res.json()).data ?? [])
-    } catch { /* ignore */ }
+      if (res.ok) {
+        setBlockedSenders((await res.json()).data ?? [])
+        setBlockedLoadState('ok')
+      } else {
+        // Failure-as-empty is dangerous here specifically: a visitor who
+        // ignored a contact must never be told the list is empty when it
+        // merely failed to load — the privacy guarantee looks gone.
+        setBlockedLoadState('error')
+      }
+    } catch {
+      setBlockedLoadState('error')
+    }
   }, [])
 
   const addBlockedSender = async () => {
@@ -364,7 +375,16 @@ export default function Settings() {
 
         {/* Blocked list */}
         <div className="space-y-1 mb-3">
-          {blockedSenders.length === 0 && (
+          {blockedLoadState === 'error' && (
+            <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5 flex items-center justify-between gap-2">
+              <span>Couldn't load your ignored contacts — the list may not be empty. Your privacy rules still apply server-side.</span>
+              <button onClick={() => { setBlockedLoadState('loading'); void fetchBlockedSenders() }} className="underline shrink-0">Retry</button>
+            </div>
+          )}
+          {blockedLoadState === 'loading' && (
+            <p className="text-xs text-[var(--text-muted)] italic">Loading…</p>
+          )}
+          {blockedLoadState === 'ok' && blockedSenders.length === 0 && (
             <p className="text-xs text-[var(--text-muted)] italic">No ignored contacts yet.</p>
           )}
           {blockedSenders.map((s) => (

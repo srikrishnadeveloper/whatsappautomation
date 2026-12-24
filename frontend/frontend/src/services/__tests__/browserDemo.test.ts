@@ -143,6 +143,16 @@ describe('chat honesty', () => {
     expect(text).toContain("couldn't find direct message evidence")
   })
 
+  it('privacy list is honestly empty in demo — success with zero rows, not a swallowed error', async () => {
+    const res = demoHandle('/api/privacy/blocked')!
+    expect(res.status).toBe(200)
+    const body = await json(res)
+    expect(body.data).toEqual([])
+    // writes are honest refusals, never fabricated success
+    const write = demoHandle('/api/privacy/blocked', { method: 'POST', body: JSON.stringify({ jid: 'x@s.whatsapp.net' }) })!
+    expect(write.status).toBe(501)
+  })
+
   it('inbox search spans indexed metadata — pdf filename and transcript words match', async () => {
     // Backend parity: the live product's search blob includes document
     // filenames and media transcripts. 'retro' appears only in the Sprint
