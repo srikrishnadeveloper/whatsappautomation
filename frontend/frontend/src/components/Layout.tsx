@@ -92,6 +92,18 @@ export default function Layout() {
   }, [sidebarOpen])
 
   const handleLogout = async () => {
+    // Browser-local demo: there is no session to sign out of. What the visitor
+    // means by this control is leaving the demo — anything else is a button
+    // that appears to work while doing nothing.
+    if (browserDemoActive) {
+      try {
+        localStorage.removeItem('mindline.browser-demo.active')
+        localStorage.removeItem('mindline.browser-demo.state.v1')
+        localStorage.removeItem('mindline.browser-demo.chat.v1')
+      } catch {}
+      window.location.href = '/welcome'
+      return
+    }
     await logout()
     navigate('/login')
   }
@@ -251,7 +263,7 @@ export default function Layout() {
               className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-red-600 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-md hover:bg-red-50 hover:border-red-100 transition-all"
             >
               <LogOut className="w-3.5 h-3.5" />
-              Log out
+              {browserDemoActive ? 'Exit demo' : 'Log out'}
             </button>
           </div>
         </div>
