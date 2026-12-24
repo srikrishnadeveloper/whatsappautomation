@@ -138,8 +138,13 @@ describe('search honesty', () => {
 })
 
 describe('honest degradation for unimplemented surfaces', () => {
-  it('unimplemented endpoints return null — never a fabricated success', () => {
-    expect(demoHandle('/api/privacy/blocked')).toBeNull()
-    expect(demoHandle('/api/logs')).toBeNull()
+  it('unimplemented endpoints refuse honestly — never a fabricated success, never the network', async () => {
+    for (const path of ['/api/privacy/blocked', '/api/logs']) {
+      const res = demoHandle(path)!
+      expect(res.status).toBe(501)
+      const body = await json(res)
+      expect(body.success).toBe(false)
+      expect(body.error).toContain('Not part of the browser-local demo')
+    }
   })
 })

@@ -581,7 +581,14 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     return jsonResponse({ success: true, data: gmail.slice(0, limit), total: gmail.length })
   }
 
-  // anything else: not implemented in the demo — honest refusal, and null lets
-  // the caller fall through to the network (which will fail honestly)
-  return null
+  // anything else: not implemented in the demo. The refusal is explicit rather
+  // than a network fall-through because in demo mode nothing should touch the
+  // network at all — the visitor is unauthenticated and the backend may be
+  // suspended; a fast honest error exercises the same degradation paths the
+  // product already carries for backend-down, instead of a slow certain failure.
+  return jsonResponse({
+    success: false,
+    error: 'Not part of the browser-local demo — this surface needs the live backend',
+    demo: 'browser-local',
+  }, 501)
 }
