@@ -130,4 +130,25 @@ describe('value-level parity: identical seeds must produce identical digits', as
     expect(demo.data.stats.totalSenders).toBe(backend.data.stats.totalSenders)
     expect(demo.data.recentMessages.length).toBe(backend.data.recentMessages.length)
   })
+
+  it.skipIf(!up)('timeline rows match the backend digit-exact per day per facet', async () => {
+    const backend = await (await fetch(`${BASE}/api/stats/timeline?days=7`)).json()
+    const demo = await demoHandle('/api/stats/timeline?days=7')!.json()
+    expect(demo.data.length).toBe(backend.data.length)
+    for (let i = 0; i < backend.data.length; i++) {
+      for (const key of ['date', 'total', 'work', 'study', 'ignore']) {
+        expect(demo.data[i][key], `timeline[${i}].${key}`).toBe(backend.data[i][key])
+      }
+    }
+  })
+
+  it.skipIf(!up)('top-senders rows match the backend digit-exact in order', async () => {
+    const backend = await (await fetch(`${BASE}/api/stats/top-senders`)).json()
+    const demo = await demoHandle('/api/stats/top-senders')!.json()
+    expect(demo.data.length).toBe(backend.data.length)
+    for (let i = 0; i < backend.data.length; i++) {
+      expect(demo.data[i].sender, `senders[${i}]`).toBe(backend.data[i].sender)
+      expect(demo.data[i].count).toBe(backend.data[i].count)
+    }
+  })
 })

@@ -378,7 +378,12 @@ function computeTimeline(state: DemoState, days: number) {
 
 function computeTopSenders(state: DemoState, limit: number) {
   const counts = new Map<string, { sender: string; count: number }>()
-  for (const m of state.messages) {
+  // Iteration order is observable in tie ordering (stable sort keeps
+  // first-seen order): the backend iterates its store newest-first, so
+  // equal-count senders rank by recency there. State here is oldest-first —
+  // iterate a newest-first copy or ties invert.
+  const newestFirst = state.messages.slice().sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+  for (const m of newestFirst) {
     const entry = counts.get(m.sender) || { sender: m.sender, count: 0 }
     entry.count += 1
     counts.set(m.sender, entry)
@@ -611,7 +616,7 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     return jsonResponse({ success: true, data: computeTimeline(state, days), storage: 'browser-local' })
   }
   if (pathname === '/api/stats/top-senders' && method === 'GET') {
-    const limit = parseInt(query.get('limit') || '8', 10) || 8
+    const limit = parseInt(query.get('limit') || '10', 10) || 10
     return jsonResponse({ success: true, data: computeTopSenders(state, limit), storage: 'browser-local' })
   }
 
