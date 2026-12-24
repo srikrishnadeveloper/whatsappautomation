@@ -19,6 +19,13 @@ const store = new Map<string, string>()
 
 import { demoHandle, isBrowserDemoActive, activateBrowserDemo, deactivateBrowserDemo } from '../browserDemo'
 
+// local mirror of the demo's dateInDays — test-side, same local-calendar arithmetic
+function dateInDays(n: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() + n)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 beforeEach(() => {
   store.clear()
   activateBrowserDemo()
@@ -151,6 +158,61 @@ describe('chat honesty', () => {
     // writes are honest refusals, never fabricated success
     const write = demoHandle('/api/privacy/blocked', { method: 'POST', body: JSON.stringify({ jid: 'x@s.whatsapp.net' }) })!
     expect(write.status).toBe(501)
+  })
+
+  it('recurrence rollforward: completing a week-late daily task spawns a FUTURE instance, never an overdue one', async () => {
+    // Backend parity (recurrence.ts): roll forward in whole intervals until
+    // the next occurrence is in the future. The first demo implementation
+    // added one interval to the original due date — completing a late task
+    // spawned an already-overdue instance.
+    demoHandle('/api/actions', { method: 'POST', body: JSON.stringify({ title: 'late recurring', dueDate: dateInDays(-6), recurrence: 'daily' }) })
+    const list1 = await json(demoHandle('/api/actions')!)
+    const late = list1.data.find((a: any) => a.title === 'late recurring')
+    demoHandle(`/api/actions/${late.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) })
+    const list2 = await json(demoHandle('/api/actions')!)
+    const spawn = list2.data.find((a: any) => a.spawnedFromId === late.id)
+    expect(spawn).toBeTruthy()
+    expect(spawn.dueDate > dateInDays(0)).toBe(true)
+    expect(spawn.dueDate).toBe(dateInDays(1))
+  })
+
+  it('despawn on uncomplete retracts the untouched spawn — but never an edited one', async () => {
+    demoHandle('/api/actions', { method: 'POST', body: JSON.stringify({ title: 'recurring-x', dueDate: dateInDays(0), recurrence: 'weekly' }) })
+    const list1 = await json(demoHandle('/api/actions')!)
+    const parent = list1.data.find((a: any) => a.title === 'recurring-x')
+    demoHandle(`/api/actions/${parent.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) })
+    let list2 = await json(demoHandle('/api/actions')!)
+    const spawn = list2.data.find((a: any) => a.spawnedFromId === parent.id)
+    expect(spawn).toBeTruthy()
+    expect(spawn.createdAt).toBe(spawn.updatedAt)
+    // uncomplete → spawn retracted
+    demoHandle(`/api/actions/${parent.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'pending' }) })
+    list2 = await json(demoHandle('/api/actions')!)
+    expect(list2.data.find((a: any) => a.spawnedFromId === parent.id)).toBeFalsy()
+    // but an EDITED spawn is visitor data — re-complete, edit spawn, uncomplete: spawn survives
+    demoHandle(`/api/actions/${parent.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) })
+    list2 = await json(demoHandle('/api/actions')!)
+    const spawn2 = list2.data.find((a: any) => a.spawnedFromId === parent.id)
+    demoHandle(`/api/actions/${spawn2.id}`, { method: 'PATCH', body: JSON.stringify({ title: 'visitor edited this' }) })
+    demoHandle(`/api/actions/${parent.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'pending' }) })
+    list2 = await json(demoHandle('/api/actions')!)
+    expect(list2.data.find((a: any) => a.id === spawn2.id)).toBeTruthy()
+  })
+
+  it('re-complete dedup: series never duplicates even when the spawn was edited', async () => {
+    demoHandle('/api/actions', { method: 'POST', body: JSON.stringify({ title: 'dedup-check', dueDate: dateInDays(0), recurrence: 'daily' }) })
+    let list = await json(demoHandle('/api/actions')!)
+    const parent = list.data.find((a: any) => a.title === 'dedup-check')
+    demoHandle(`/api/actions/${parent.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) })
+    list = await json(demoHandle('/api/actions')!)
+    const spawn = list.data.find((a: any) => a.spawnedFromId === parent.id)
+    // edit the spawn (blocks despawn), uncomplete parent, re-complete — dedup must suppress a second spawn
+    demoHandle(`/api/actions/${spawn.id}`, { method: 'PATCH', body: JSON.stringify({ description: 'touched' }) })
+    demoHandle(`/api/actions/${parent.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'pending' }) })
+    demoHandle(`/api/actions/${parent.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) })
+    list = await json(demoHandle('/api/actions')!)
+    const spawns = list.data.filter((a: any) => a.spawnedFromId === parent.id)
+    expect(spawns.length).toBe(1)
   })
 
   it('inbox search spans indexed metadata — pdf filename and transcript words match', async () => {

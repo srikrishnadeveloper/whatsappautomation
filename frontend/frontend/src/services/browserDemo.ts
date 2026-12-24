@@ -99,6 +99,7 @@ interface DemoAction {
   source: string
   createdAt: string
   updatedAt: string
+  spawnedFromId?: string | null
 }
 
 function seedMessages(): DemoMessage[] {
@@ -714,25 +715,65 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
         return jsonResponse({ success: false, error: 'dueDate must be a real calendar date (YYYY-MM-DD)' }, 400)
       }
       const updated = { ...state.actions[idx], ...patch, updatedAt: new Date().toISOString() }
+      // Backend parity (hybrid-action-items update): leaving the completed
+      // state clears completedAt — otherwise re-completion can never spawn
+      // again and the digest counts the task completed forever.
+      if (body.status !== undefined && body.status !== 'completed' && patch.completedAt === undefined) {
+        updated.completedAt = null
+      }
       if (body.status === 'completed' && !state.actions[idx].completedAt) {
         updated.completedAt = new Date().toISOString()
-        // recurrence: completing spawns the next instance — same contract as the backend
+        // Recurrence — exact port of the backend contract (recurrence-spawn.ts):
+        // explicit field inheritance with spawnedFromId provenance, re-complete
+        // dedup, and a due date rolled forward past today in whole intervals.
         if (updated.recurrence === 'daily' || updated.recurrence === 'weekly') {
-          const step = updated.recurrence === 'daily' ? 1 : 7
-          const next = new Date(updated.dueDate)
-          next.setDate(next.getDate() + step)
-          const y = next.getFullYear()
-          const m = String(next.getMonth() + 1).padStart(2, '0')
-          const d = String(next.getDate()).padStart(2, '0')
-          state.actions.push({
-            ...updated,
-            id: `demo-action-${Date.now().toString(36)}`,
-            status: 'pending',
-            dueDate: `${y}-${m}-${d}`,
-            completedAt: null,
-            createdAt: new Date().toISOString(),
-          })
+          const intervalDays = updated.recurrence === 'daily' ? 1 : 7
+          const baseStr = /^\d{4}-\d{2}-\d{2}/.test(updated.dueDate) ? updated.dueDate.slice(0, 10) : dateInDays(0)
+          const [by, bm, bd] = baseStr.split('-').map(Number)
+          const [ty, tm, td] = dateInDays(0).split('-').map(Number)
+          const startOfTodayMs = Date.UTC(ty, tm - 1, td)
+          let ms = Date.UTC(by, bm - 1, bd) + intervalDays * 86400000
+          while (ms <= startOfTodayMs) ms += intervalDays * 86400000
+          const nextDue = new Date(ms).toISOString().slice(0, 10)
+          // Dedup: re-completing must not duplicate the series — only
+          // spawnedFromId provenance is proof, never title similarity.
+          const dupe = state.actions.find((c) => c.id !== updated.id && c.spawnedFromId === updated.id && c.status === 'pending')
+          if (!dupe) {
+            const birth = new Date().toISOString()
+            state.actions.push({
+              id: `demo-action-${Date.now().toString(36)}-spawn`,
+              messageId: updated.messageId,
+              title: updated.title,
+              description: updated.description,
+              sender: updated.sender || 'Manual',
+              chatName: updated.chatName || null,
+              priority: updated.priority,
+              status: 'pending',
+              category: updated.category,
+              dueDate: nextDue,
+              dueTime: updated.dueTime,
+              recurrence: updated.recurrence,
+              tags: updated.tags || [],
+              originalMessage: updated.originalMessage || updated.title,
+              aiConfidence: updated.aiConfidence ?? null,
+              completedAt: null,
+              source: updated.source,
+              createdAt: birth,
+              updatedAt: birth,
+              spawnedFromId: updated.id,
+            })
+          }
         }
+      }
+      // Despawn on uncomplete — exact backend contract: retract only untouched
+      // spawns (createdAt === updatedAt); a spawn the visitor edited is their
+      // own data now and is left alone.
+      if (body.status && body.status !== 'completed' && state.actions[idx].status === 'completed' && state.actions[idx].recurrence) {
+        state.actions = state.actions.filter((c) => {
+          if (c.spawnedFromId !== updated.id) return true
+          if (c.createdAt !== c.updatedAt) return true // visitor touched it — hands off
+          return false
+        })
       }
       state.actions[idx] = updated
       writeState(state)
