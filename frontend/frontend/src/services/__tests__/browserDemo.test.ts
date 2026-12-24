@@ -87,7 +87,11 @@ describe('stats arithmetic', () => {
     const body = await json(res)
     expect(body.data.length).toBe(7)
     for (const row of body.data) {
-      expect(row.count).toBe(row.work + row.study + row.personal + row.ignore)
+      // Backend truth (stats-hybrid /timeline): rows carry exactly
+      // {date, total, work, study, ignore} — personal/other derive by
+      // subtraction chart-side. total >= the sum of the named facets.
+      expect(Object.keys(row).sort()).toEqual(['date', 'ignore', 'study', 'total', 'work'])
+      expect(row.total).toBeGreaterThanOrEqual(row.work + row.study + row.ignore)
     }
   })
 })

@@ -354,17 +354,22 @@ function computeStats(state: DemoState) {
   }
 }
 
+// Exact port of backend stats-hybrid /timeline + buildContinuousSeries:
+// rows are {date, total, work, study, ignore} — the Analytics chart reads
+// `total` and derives "other" by subtraction. The first demo implementation
+// invented `count`/`personal` keys, and the chart silently rendered zeros —
+// the shape-diff harness caught the misrender.
 function computeTimeline(state: DemoState, days: number) {
-  const out: Array<{ date: string; count: number; work: number; study: number; personal: number; ignore: number }> = []
-  for (let i = days - 1; i >= 0; i--) {
+  const span = Math.max(1, Math.min(90, days || 7))
+  const out: Array<{ date: string; total: number; work: number; study: number; ignore: number }> = []
+  for (let i = span - 1; i >= 0; i--) {
     const dayStr = dateInDays(-i)
     const dayMessages = state.messages.filter((m) => isoDate(m.timestamp) === dayStr)
     out.push({
       date: dayStr,
-      count: dayMessages.length,
+      total: dayMessages.length,
       work: dayMessages.filter((m) => m.classification === 'work').length,
       study: dayMessages.filter((m) => m.classification === 'study').length,
-      personal: dayMessages.filter((m) => m.classification === 'personal').length,
       ignore: dayMessages.filter((m) => m.classification === 'ignore').length,
     })
   }
@@ -372,9 +377,9 @@ function computeTimeline(state: DemoState, days: number) {
 }
 
 function computeTopSenders(state: DemoState, limit: number) {
-  const counts = new Map<string, { sender: string; chat_name: string | null; count: number }>()
+  const counts = new Map<string, { sender: string; count: number }>()
   for (const m of state.messages) {
-    const entry = counts.get(m.sender) || { sender: m.sender, chat_name: m.chat_name, count: 0 }
+    const entry = counts.get(m.sender) || { sender: m.sender, count: 0 }
     entry.count += 1
     counts.set(m.sender, entry)
   }
@@ -602,12 +607,12 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     })
   }
   if (pathname === '/api/stats/timeline' && method === 'GET') {
-    const days = Math.min(parseInt(query.get('days') || '14', 10) || 14, 60)
-    return jsonResponse({ success: true, data: computeTimeline(state, days) })
+    const days = parseInt(query.get('days') || '7', 10) || 7
+    return jsonResponse({ success: true, data: computeTimeline(state, days), storage: 'browser-local' })
   }
   if (pathname === '/api/stats/top-senders' && method === 'GET') {
     const limit = parseInt(query.get('limit') || '8', 10) || 8
-    return jsonResponse({ success: true, data: computeTopSenders(state, limit) })
+    return jsonResponse({ success: true, data: computeTopSenders(state, limit), storage: 'browser-local' })
   }
 
   // ── action items ──
@@ -1041,7 +1046,7 @@ function computeDailySummary(state: DemoState, dayStr: string) {
         tasksCompleted: state.actions.filter((a) => a.completedAt && inDay(a.completedAt)).length,
       })
     }
-    return jsonResponse({ success: true, data: summaries })
+    return jsonResponse({ success: true, data: summaries, storage: 'browser-local' })
   }
 
   // ── whatsapp state — honestly disconnected. A browser-local demo has no

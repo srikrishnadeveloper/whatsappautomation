@@ -61,6 +61,9 @@ describe('shape-diff parity: browser-local demo vs backend harness', async () =>
     ['actions stats', '/api/actions/stats'],
     ['daily summary', '/api/daily-summary'],
     ['whatsapp status', '/api/whatsapp/status'],
+    ['stats timeline', '/api/stats/timeline'],
+    ['stats top-senders', '/api/stats/top-senders'],
+    ['daily summary week', '/api/daily-summary/week'],
   ]
 
   // Deliberate divergences, documented — never silence a real one here:
