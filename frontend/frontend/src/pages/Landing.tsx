@@ -54,6 +54,16 @@ export default function Landing() {
                 Get started
                 <ArrowRight className="w-4 h-4" />
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  try { localStorage.setItem('mindline.browser-demo.active', '1') } catch {}
+                  window.location.href = '/dashboard'
+                }}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border border-[var(--border-medium)] text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-secondary)] transition-colors"
+              >
+                Explore the browser-local demo
+              </button>
             </div>
           )}
         />

@@ -120,7 +120,7 @@ export default function Login() {
           type="button"
           onClick={() => {
             try { localStorage.setItem('mindline.browser-demo.active', '1') } catch {}
-            window.location.href = '/'
+            window.location.href = '/dashboard'
           }}
           className="text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] underline underline-offset-2 transition-colors"
         >
