@@ -130,14 +130,41 @@ describe('chat honesty', () => {
       .map((m) => { try { return JSON.parse(m[1]).delta || '' } catch { return '' } })
       .join('')
     expect(reassembled).toContain('not AI synthesis')
-    expect(reassembled).toContain('Found')
+    // parity with the live product's offline path: extractive composition,
+    // not the loose 'Found N messages' of the legacy search fallback
+    expect(reassembled).toContain('direct evidence')
+    expect(reassembled).toContain('extractive evidence rather than a generated summary')
     expect(res.headers.get('content-type')).toBe('text/event-stream')
   })
 
   it('zero-hit searches report honestly through the stream', async () => {
     const res = demoHandle('/api/chat/stream', { method: 'POST', body: JSON.stringify({ message: 'zzz-no-such-thing' }) })!
     const text = await res.text()
-    expect(text).toContain('No messages found')
+    expect(text).toContain("couldn't find direct message evidence")
+  })
+
+  it('stopwords never drive matching — parity with the backend offline path', async () => {
+    // 'what did X say about the Y' reduces to content words only; a query of
+    // pure stopwords must match nothing rather than everything.
+    const res = demoHandle('/api/chat/stream', { method: 'POST', body: JSON.stringify({ message: 'what did you say about the' }) })!
+    const text = await res.text()
+    expect(text).toContain("couldn't find direct message evidence")
+  })
+
+  it('hit-count ranking: the multi-keyword match outranks incidental single hits', async () => {
+    const res = demoHandle('/api/chat/stream', { method: 'POST', body: JSON.stringify({ message: 'priya release freeze' }) })!
+    const text = await res.text()
+    const done = [...text.matchAll(/data: (\{.*?\})\n\n/gs)]
+      .map((m) => { try { return JSON.parse(m[1]) } catch { return {} } })
+      .find((c) => c.done)
+    expect(done).toBeTruthy()
+    expect(done.sources.length).toBeGreaterThan(0)
+    expect(done.sources[0].sender).toBe('Priya Raman')
+    // backend parity: sources are capped at 5, never the loose 8 the first
+    // demo implementation emitted
+    expect(done.sources.length).toBeLessThanOrEqual(5)
+    expect(done.sources[0].matchReason).toBe('Keyword match')
+    expect(done.suggestions).toContain('Summarize today')
   })
 
   it('sessions persist across reads — the conversation survives reload', async () => {

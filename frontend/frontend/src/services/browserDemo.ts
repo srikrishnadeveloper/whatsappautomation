@@ -428,22 +428,87 @@ function publicSession(s: DemoChatSession) {
   }
 }
 
+// ── Offline chat fallback — exact port of the backend implementation ──
+// The live product's offline path (ai-chat.ts) is stopword-filtered,
+// hit-count-ranked and extractively composed. The demo must mirror THAT —
+// not the older loose fallbackSearch — because visitors judge the product's
+// degraded-mode quality by what they see here.
+const AI_STOP_WORDS = new Set([
+  'the','a','an','is','are','was','were','be','been','being','have','has','had',
+  'do','does','did','will','would','could','should','may','might','shall','can',
+  'to','of','in','for','on','with','at','by','from','as','into','through','during',
+  'before','after','above','below','between','out','off','over','under','again',
+  'further','then','once','here','there','when','where','why','how','all','each',
+  'every','both','few','more','most','other','some','such','no','nor','not','only',
+  'own','same','so','than','too','very','just','because','but','and','or','if',
+  'while','about','what','which','who','whom','this','that','these','those','am',
+  'it','its','my','your','his','her','our','their','me','him','us','them','i',
+  'you','he','she','we','they','tell','show','find','get','give','bring','make',
+  'know','take','see','look','think','want','need','use','try','ask','say','also',
+  'well','much','many','like','please','help','let','still','really','actually',
+  'anything','everything','something','nothing','recent','going',
+])
+
+function extractKeywords(queryText: string): string[] {
+  return queryText
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !AI_STOP_WORDS.has(w))
+}
+
+function rankForFallback(keywords: string[], messages: DemoState['messages']): DemoState['messages'] {
+  const scored: Array<{ msg: DemoState['messages'][number]; hits: number }> = []
+  for (const m of messages) {
+    const blob = [
+      m.sender, m.chat_name ?? '', m.content,
+      (m as any).metadata?.document?.fileName ?? '',
+      (m as any).metadata?.audioAnalysis?.transcript ?? '',
+    ].join(' ').toLowerCase()
+    let hits = 0
+    for (const kw of keywords) {
+      if (kw && blob.includes(kw)) hits++
+    }
+    if (hits > 0) scored.push({ msg: m, hits })
+  }
+  scored.sort((a, b) =>
+    b.hits !== a.hits
+      ? b.hits - a.hits
+      : new Date(b.msg.timestamp).getTime() - new Date(a.msg.timestamp).getTime()
+  )
+  return scored.map((r) => r.msg)
+}
+
+// Exact port of the backend's buildExtractiveFallback.
+function buildExtractiveFallback(userQuery: string, evidence: DemoState['messages']): string {
+  if (evidence.length === 0) {
+    return `I couldn't find direct message evidence for "${userQuery}". Try a sender name, deadline phrase, file name or topic keyword.`
+  }
+  const newestFirst = evidence.slice().sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+  const primary = newestFirst[0]
+  const quote = primary.content.length > 220 ? `${primary.content.slice(0, 220)}…` : primary.content
+  const chatName = primary.chat_name || 'direct chat'
+
+  let reply = `I found **${evidence.length}** direct evidence ${evidence.length === 1 ? 'match' : 'matches'}. The clearest one is from **${primary.sender}** in **${chatName}**:
+
+> ${quote}`
+  if (newestFirst.length > 1) {
+    reply += `
+
+Other matching evidence:
+${newestFirst.slice(1, 3).map((m) => `- **${m.sender}**: "${m.content.slice(0, 110)}${m.content.length > 110 ? '…' : ''}"`).join('\n')}`
+  }
+  reply += `
+
+_AI synthesis is unavailable in this demo environment, so this answer is extractive evidence rather than a generated summary._`
+  return reply
+}
+
 function keywordAnswer(state: DemoState, queryText: string) {
-  // Mirrors the backend's own fallbackSearch exactly — same keyword contract,
-  // same honest count copy. In the demo this is not a fallback but the whole
-  // engine, and the answer says so.
-  const queryLower = queryText.toLowerCase()
-  const keywords = queryLower.split(/\s+/).filter((k) => k.length > 2)
-  const hits = keywords.length
-    ? state.messages.filter((m) => {
-        const haystack = `${m.sender} ${m.chat_name || ''} ${m.content}`.toLowerCase()
-        return keywords.some((kw) => haystack.includes(kw))
-      })
-    : []
-  const answer = hits.length > 0
-    ? `Found ${hits.length} message${hits.length === 1 ? '' : 's'} matching your search.`
-    : 'No messages found matching your search.'
-  return { hits, answer }
+  const keywords = extractKeywords(queryText)
+  const ranked = keywords.length ? rankForFallback(keywords, state.messages) : []
+  const answer = buildExtractiveFallback(queryText, ranked)
+  return { hits: ranked, answer }
 }
 
 /**
@@ -822,13 +887,13 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     if (session.title === 'New conversation' && queryText) session.title = queryText.slice(0, 50)
     writeChatSessions(sessions)
 
-    const sources = hits.slice(0, 8).map((m) => ({
+    const sources = hits.slice(0, 5).map((m) => ({
       messageId: m.id,
       sender: m.sender,
       chatName: m.chat_name || 'Unknown',
       content: m.content,
       timestamp: m.timestamp,
-      matchReason: 'Contains matching keywords',
+      matchReason: 'Keyword match',
     }))
     // SSE framing: delta chunks then the done chunk, exactly the contract the
     // page's stream reader consumes.
@@ -843,7 +908,7 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
       sessionId: session.sessionId,
       sessionTitle: session.title,
       sources,
-      suggestions: [],
+      suggestions: ['Summarize today', 'Find my tasks', 'Create task: Review release notes'],
       stats: { messagesSearched: state.messages.length, sourcesFound: hits.length },
       model: 'browser-local-keyword',
     })}\n\n`)
