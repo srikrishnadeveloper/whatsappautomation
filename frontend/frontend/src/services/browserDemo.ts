@@ -714,7 +714,15 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
       if (patch.dueDate !== undefined && patch.dueDate !== null && !isRealCalendarDate(patch.dueDate)) {
         return jsonResponse({ success: false, error: 'dueDate must be a real calendar date (YYYY-MM-DD)' }, 400)
       }
-      const updated = { ...state.actions[idx], ...patch, updatedAt: new Date().toISOString() }
+      // Strict timestamp ordering, exactly the backend's guarantee: the
+      // despawn logic treats createdAt !== updatedAt as proof the visitor
+      // touched the spawn, and a same-millisecond create+edit would erase
+      // that proof. Never let updatedAt tie or precede createdAt.
+      let stamp = new Date().toISOString()
+      if (stamp <= state.actions[idx].createdAt) {
+        stamp = new Date(new Date(state.actions[idx].createdAt).getTime() + 1).toISOString()
+      }
+      const updated = { ...state.actions[idx], ...patch, updatedAt: stamp }
       // Backend parity (hybrid-action-items update): leaving the completed
       // state clears completedAt — otherwise re-completion can never spawn
       // again and the digest counts the task completed forever.
