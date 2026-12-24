@@ -87,3 +87,25 @@ test('single-character-only queries fall back like empty queries — pinned beha
   // But a real multi-char term that matches nothing still returns empty.
   assert.equal(preFilterMessages('xy', messages).length, 0);
 });
+
+test('person-summary fallback counts only messages involving the person — never the whole store', async () => {
+  const { getConversationSummary } = await import('../services/ai-search');
+  const messages = [
+    msg({ sender: 'Priya Raman', content: 'release freeze moved to 7 PM' }),
+    msg({ sender: 'Kumar', content: 'lunch tomorrow?' }),
+    msg({ sender: 'Amma', content: 'dentist on tuesday' }),
+    msg({ sender: 'Vishal', content: 'weekend plans' }),
+  ];
+  // in the demo/test environment no Gemini model is initialised, so the
+  // fallback path executes — it must report 1, not the store size 4.
+  const summary = await getConversationSummary('Priya', messages);
+  assert.ok(summary.includes('1 message'), `expected count 1 in: ${summary}`);
+  assert.ok(!summary.includes('4 message'), `must never report the store size: ${summary}`);
+});
+
+test('person-summary fallback honest-zero for absent person', async () => {
+  const { getConversationSummary } = await import('../services/ai-search');
+  const messages = [msg({ sender: 'Kumar', content: 'lunch tomorrow?' })];
+  const summary = await getConversationSummary('Zxqwerty', messages);
+  assert.ok(summary.includes('No conversations found'), `expected honest zero in: ${summary}`);
+});

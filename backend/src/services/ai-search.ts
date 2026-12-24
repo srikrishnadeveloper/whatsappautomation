@@ -391,18 +391,25 @@ export async function getConversationSummary(
     initSearchAI();
   }
 
+  const relevantMessages = messages
+    .filter(m =>
+      m.sender.toLowerCase().includes(personName.toLowerCase()) ||
+      m.content.toLowerCase().includes(personName.toLowerCase())
+      || (m.chat_name && m.chat_name.toLowerCase().includes(personName.toLowerCase()))
+    )
+    .slice(0, 100);
+
   if (!model) {
-    return `Unable to generate summary - AI not available. Found ${messages.length} messages with ${personName}.`;
+    // The fallback count must be the count of messages actually involving the
+    // person — it previously reported the size of the entire message store,
+    // claiming e.g. "Found 11 messages with Priya" when exactly one did.
+    if (relevantMessages.length === 0) {
+      return `No conversations found with ${personName}.`;
+    }
+    return `Unable to generate summary - AI not available. Found ${relevantMessages.length} message${relevantMessages.length === 1 ? '' : 's'} with ${personName}.`;
   }
 
   try {
-    const relevantMessages = messages
-      .filter(m => 
-        m.sender.toLowerCase().includes(personName.toLowerCase()) ||
-        m.content.toLowerCase().includes(personName.toLowerCase())
-      )
-      .slice(0, 100);
-
     if (relevantMessages.length === 0) {
       return `No conversations found with ${personName}.`;
     }
