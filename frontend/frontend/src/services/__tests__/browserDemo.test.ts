@@ -160,6 +160,37 @@ describe('chat honesty', () => {
     expect(write.status).toBe(501)
   })
 
+  it('wiki-export produces real privacy-preserving markdown and refuses writes honestly', async () => {
+    const res = demoHandle('/api/wiki-export/daily', {
+      method: 'POST',
+      body: JSON.stringify({ includeSenders: true, includeTasks: true }),
+    })!
+    expect(res.status).toBe(200)
+    const body = await json(res)
+    expect(body.success).toBe(true)
+    const md: string = body.data.markdown
+    // structure: frontmatter, narrative, privacy note, statistics
+    expect(md).toContain('title: "WhatsApp Daily Summary')
+    expect(md).toContain('## Statistics')
+    expect(md).toContain('raw message bodies are intentionally omitted')
+    expect(body.data.path).toMatch(/^wiki\/personal\/whatsapp-daily-\d{4}-\d{2}-\d{2}\.md$/)
+    expect(body.data.written).toBe(false)
+    // statistics match the digest source-of-truth for the same day
+    const digest = await json(demoHandle('/api/daily-summary')!)
+    expect(md).toContain(`| Messages | ${digest.data.stats.totalMessages} |`)
+    expect(md).toContain(`| Conversations | ${digest.data.stats.totalSenders} |`)
+    // privacy boundary: no raw fixture message body leaks into the markdown
+    const msgs = await json(demoHandle('/api/messages')!)
+    for (const m of msgs.data.slice(0, 5)) {
+      if (m.content && m.content.length > 12) expect(md).not.toContain(m.content)
+    }
+    // write mode honestly refuses — never a fake commit URL
+    const writeRes = demoHandle('/api/wiki-export/daily', { method: 'POST', body: JSON.stringify({ write: true }) })!
+    expect(writeRes.status).toBe(503)
+    const writeBody = await json(writeRes)
+    expect(writeBody.success).toBe(false)
+  })
+
   it('gmail status+sync port the backend demo-mode contract exactly', async () => {
     const status = await json(demoHandle('/api/gmail/status')!)
     expect(status.data.connected).toBe(true)

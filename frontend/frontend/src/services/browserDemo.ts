@@ -819,8 +819,101 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
   // ── daily digest — derived from the same fixture data with the same
   // bucketing and narrative arithmetic as the backend builder; the browser
   // is the visitor's own frame so local dates are plain local dates ──
-  if (pathname === '/api/daily-summary' && method === 'GET') {
-    const dayStr = query.get('date') || dateInDays(0)
+// ── wiki-export — exact port of backend services/wiki-export.ts pure builders.
+// Raw message bodies never enter the markdown; emails/URLs/phones redact. ──
+function redactSensitive(value: string): string {
+  return String(value || '')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+    .replace(/https?:\/\/[^\s)]+/gi, '[url]')
+    .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '[phone/number]')
+    .replace(/\b\d{8,}\b/g, '[number]')
+}
+
+function yamlQuote(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+}
+
+function wikiDayKey(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? dateInDays(0) : isoDate(d.toISOString())
+}
+
+function wikiPathForDate(dateIso: string): string {
+  return `wiki/personal/whatsapp-daily-${wikiDayKey(dateIso)}.md`
+}
+
+function buildWikiMarkdown(data: ReturnType<typeof computeDailySummary>, options: { includeSenders?: boolean; includeTasks?: boolean }): string {
+  const date = wikiDayKey(data.date)
+  const now = new Date().toISOString()
+  const longDate = new Date(data.date).toLocaleDateString('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  })
+  const s = data.stats
+  let narrative: string
+  if (s.totalMessages === 0) {
+    narrative = `On ${longDate}, no WhatsApp or Gmail messages were recorded by the automation system.`
+  } else {
+    const parts = [
+      `On ${longDate}, the automation system recorded ${s.totalMessages} messages across ${s.totalSenders} ${s.totalSenders === 1 ? 'conversation' : 'conversations'}.`,
+    ]
+    if (s.urgentMessages) parts.push(`${s.urgentMessages} ${s.urgentMessages === 1 ? 'message was' : 'messages were'} high priority.`)
+    if (s.tasksCreated) parts.push(`${s.tasksCreated} new ${s.tasksCreated === 1 ? 'task was' : 'tasks were'} created.`)
+    if (s.tasksCompleted) parts.push(`${s.tasksCompleted} ${s.tasksCompleted === 1 ? 'task was' : 'tasks were'} completed.`)
+    narrative = parts.join(' ')
+  }
+  const lines: string[] = [
+    '---',
+    `title: ${yamlQuote(`WhatsApp Daily Summary — ${date}`)}`,
+    'tags: [whatsapp, automation, daily-summary]',
+    `created: ${date}`,
+    `updated: ${now.slice(0, 10)}`,
+    'sources: [whatsappautomation]',
+    '---',
+    '',
+    `# WhatsApp Daily Summary — ${date}`,
+    '',
+    narrative,
+    '',
+    '> Privacy note: raw message bodies are intentionally omitted. Contact names and task titles are included only when selected at export time, with emails, URLs, phone numbers, and long numeric identifiers redacted.',
+    '',
+    '## Statistics',
+    '',
+    '| Metric | Value |',
+    '|--------|-------|',
+    `| Messages | ${s.totalMessages} |`,
+    `| Conversations | ${s.totalSenders} |`,
+    `| High-priority messages | ${s.urgentMessages} |`,
+    `| Tasks created | ${s.tasksCreated} |`,
+    `| Tasks completed | ${s.tasksCompleted} |`,
+  ]
+  const categories = Object.entries(s.categories || {}).sort((a, b) => b[1] - a[1])
+  if (categories.length) {
+    lines.push('', '## Categories', '', '| Category | Messages |', '|----------|----------|')
+    for (const [category, count] of categories) lines.push(`| ${redactSensitive(category)} | ${count} |`)
+  }
+  if (data.highlights.length) {
+    lines.push('', '## Highlights', '')
+    for (const highlight of data.highlights) lines.push(`- ${redactSensitive(highlight)}`)
+  }
+  if (options.includeSenders && s.topSenders.length) {
+    lines.push('', '## Most Active Contacts', '', '| Contact | Messages |', '|---------|----------|')
+    for (const row of s.topSenders) lines.push(`| ${redactSensitive(row.sender)} | ${row.count} |`)
+  }
+  if (options.includeTasks) {
+    if (data.tasks.created.length) {
+      lines.push('', '## Tasks Created', '')
+      for (const task of data.tasks.created) lines.push(`- [ ] ${redactSensitive(task.title)}${task.priority ? ` (${task.priority})` : ''}`)
+    }
+    if (data.tasks.completed.length) {
+      lines.push('', '## Tasks Completed', '')
+      for (const task of data.tasks.completed) lines.push(`- [x] ${redactSensitive(task.title)}${task.priority ? ` (${task.priority})` : ''}`)
+    }
+  }
+  lines.push('', '---', '', `Exported from whatsappautomation at ${now}.`, '')
+  return lines.join('\n')
+}
+
+function computeDailySummary(state: DemoState, dayStr: string) {
     const dayStart = new Date(`${dayStr}T00:00:00`)
     const dayEnd = new Date(dayStart.getTime() + DAY_MS)
     const inDay = (iso: string) => {
@@ -865,9 +958,7 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
     const topSenders = Object.entries(senderCounts)
       .sort((a, b) => b[1] - a[1])
       .map(([sender, count]) => ({ sender, count }))
-    return jsonResponse({
-      success: true,
-      data: {
+    return {
         date: dayStart.toISOString(),
         narrative,
         highlights,
@@ -899,9 +990,28 @@ export function demoHandle(url: string, options: RequestInit = {}): Response | n
             priority: m.priority,
             timestamp: m.timestamp,
           })),
-      },
-      storage: 'browser-local',
-    })
+    }
+  }
+
+
+  if (pathname === '/api/daily-summary' && method === 'GET') {
+    const dayStr = query.get('date') || dateInDays(0)
+    return jsonResponse({ success: true, data: computeDailySummary(state, dayStr), storage: 'browser-local' })
+  }
+
+  if (pathname === '/api/wiki-export/daily' && method === 'POST') {
+    const body = JSON.parse((options.body as string) || '{}')
+    const write = body.write === true
+    if (write) {
+      // The GitHub write needs the owner's configured backend credentials —
+      // honestly refused here, exactly mirroring the backend's own 503 when
+      // unconfigured. The download path is the complete visitor experience.
+      return jsonResponse({ success: false, error: 'Writing to the JOS wiki needs the live backend with the owner\'s GitHub credentials. In the demo, use Download instead — the markdown is identical.' }, 503)
+    }
+    const dayStr = typeof body.date === 'string' && body.date ? body.date : dateInDays(0)
+    const summary = computeDailySummary(state, dayStr)
+    const markdown = buildWikiMarkdown(summary, { includeSenders: body.includeSenders === true, includeTasks: body.includeTasks === true })
+    return jsonResponse({ success: true, data: { markdown, path: wikiPathForDate(summary.date), written: false } })
   }
 
   if (pathname === '/api/daily-summary/week' && method === 'GET') {
