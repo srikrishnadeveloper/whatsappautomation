@@ -166,14 +166,26 @@ export default function Layout() {
                 Message tasks
               </p>
               {(import.meta.env.VITE_DEMO_BYPASS === '1' || browserDemoActive) && (
-                <span
-                  className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/30"
-                  title={browserDemoActive && import.meta.env.VITE_DEMO_BYPASS !== '1'
-                    ? 'Browser-local demo — fixture data rendered entirely in your browser; nothing is sent anywhere'
-                    : 'Demo data'}
-                >
-                  {browserDemoActive && import.meta.env.VITE_DEMO_BYPASS !== '1' ? 'Browser-local demo' : 'Demo data'}
-                </span>
+                browserDemoActive && import.meta.env.VITE_DEMO_BYPASS !== '1' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        localStorage.removeItem('mindline.browser-demo.active')
+                        localStorage.removeItem('mindline.browser-demo.state.v1')
+                      } catch {}
+                      window.location.href = '/welcome'
+                    }}
+                    className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/30 transition-colors cursor-pointer"
+                    title="Browser-local demo — fixture data rendered entirely in your browser; nothing is sent anywhere. Click to exit the demo."
+                  >
+                    Browser-local demo · exit
+                  </button>
+                ) : (
+                  <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-500/15 text-amber-800 dark:text-amber-400 border border-amber-500/30">
+                    Demo data
+                  </span>
+                )
               )}
             </div>
           </div>
