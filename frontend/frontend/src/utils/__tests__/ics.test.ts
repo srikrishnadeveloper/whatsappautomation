@@ -66,4 +66,35 @@ describe('actionItemsToIcs', () => {
     expect(ics).toContain('\r\n')
     expect(ics.endsWith('\r\n')).toBe(true)
   })
+
+  it('never emits a line longer than 75 octets with multi-byte content', () => {
+    // RFC 5545 limits are in octets, not chars: 75 chars containing em-dashes
+    // measure 77+ octets — a real compliance violation before the octet-aware fold.
+    const ics = actionItemsToIcs([
+      { id: 'x1', title: 't', description: 'Spaced-repetition deck for the end-sem \u2014 recurrence demo: complete the physics deck before Friday night', dueDate: '2026-12-24' },
+    ])
+    for (const line of ics.split('\r\n')) {
+      expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
+    }
+  })
+
+  it('never splits inside a multi-byte code point when folding', () => {
+    const ics = actionItemsToIcs([
+      { id: 'x2', title: '\u0b85\u0ba4\u0bcd\u0ba4\u0bc1 repeat '.repeat(12), dueDate: '2026-12-24' },
+    ])
+    // every line must be valid UTF-8 — no truncated continuation bytes
+    for (const line of ics.split('\r\n')) {
+      expect(() => new TextDecoder('utf-8', { fatal: true }).decode(new TextEncoder().encode(line))).not.toThrow()
+    }
+  })
+
+  it('continuation lines carry exactly one leading space per RFC', () => {
+    const longTitle = 'A'.repeat(200)
+    const ics = actionItemsToIcs([{ id: 'x3', title: longTitle, dueDate: '2026-12-24' }])
+    const lines = ics.split('\r\n')
+    const summaryIdx = lines.findIndex(l => l.startsWith('SUMMARY'))
+    expect(summaryIdx).toBeGreaterThan(-1)
+    expect(lines[summaryIdx + 1].startsWith(' ')).toBe(true)
+  })
+
 })

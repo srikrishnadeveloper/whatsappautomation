@@ -9,15 +9,30 @@ function escapeIcsText(value: string): string {
 }
 
 function foldLine(line: string): string {
-  // Fold lines longer than 75 octets per RFC 5545 (approximate with chars)
-  if (line.length <= 75) return line
-  const parts: string[] = [line.slice(0, 75)]
-  let rest = line.slice(75)
-  while (rest.length > 0) {
-    parts.push(' ' + rest.slice(0, 74))
-    rest = rest.slice(74)
+  // RFC 5545 limits lines to 75 OCTETS, not characters — non-ASCII content
+  // (em-dashes, Indian scripts, emoji, all common in WhatsApp-derived text)
+  // is multi-byte in UTF-8, so char-count folding produces non-compliant
+  // lines (verified live: 75 chars with one em-dash = 77 octets). Fold by
+  // encoded octets and never split inside a multi-byte code point.
+  const encoder = new TextEncoder()
+  if (encoder.encode(line).length <= 75) return line
+  const parts: string[] = []
+  let current = ''
+  let currentBytes = 0
+  let budget = 75 // first line may use all 75 octets
+  for (const ch of line) { // for..of iterates by code point, never splitting surrogate pairs
+    const chBytes = encoder.encode(ch).length
+    if (currentBytes + chBytes > budget) {
+      parts.push(current)
+      current = ''
+      currentBytes = 0
+      budget = 74 // continuation lines carry a 1-octet space prefix
+    }
+    current += ch
+    currentBytes += chBytes
   }
-  return parts.join('\r\n')
+  if (current) parts.push(current)
+  return parts.map((p, i) => (i === 0 ? p : ' ' + p)).join('\r\n')
 }
 
 export interface IcsEventInput {
