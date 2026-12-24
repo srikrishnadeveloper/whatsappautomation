@@ -164,6 +164,30 @@ describe('chat honesty', () => {
     expect(write.status).toBe(501)
   })
 
+  it('chat session write-paths port the backend contract — validation, honest 403s, rename', async () => {
+    // create with explicit invalid title refuses
+    const bad = demoHandle('/api/chat/sessions', { method: 'POST', body: JSON.stringify({ title: '  ' }) })!
+    expect(bad.status).toBe(400)
+    // create default uses the backend default title
+    const created = await json(demoHandle('/api/chat/sessions', { method: 'POST', body: '{}' })!)
+    expect(created.data.title).toBe('New Chat')
+    // rename works and persists
+    const sid = created.data.sessionId
+    const rename = demoHandle(`/api/chat/sessions/${sid}`, { method: 'PATCH', body: JSON.stringify({ title: 'Release planning' }) })!
+    expect(rename.status).toBe(200)
+    const list = await json(demoHandle('/api/chat/sessions')!)
+    expect(list.data.find((s: any) => s.sessionId === sid).title).toBe('Release planning')
+    // deleting/renaming the unknown refuses — never a silent no-op
+    const ghost = demoHandle('/api/chat/sessions/ghost-id', { method: 'DELETE' })!
+    expect(ghost.status).toBe(403)
+    const ghostRename = demoHandle('/api/chat/sessions/ghost-id', { method: 'PATCH', body: JSON.stringify({ title: 'x' }) })!
+    expect(ghostRename.status).toBe(403)
+    // deleting the real one succeeds and is gone
+    expect(demoHandle(`/api/chat/sessions/${sid}`, { method: 'DELETE' })!.status).toBe(200)
+    const after = await json(demoHandle('/api/chat/sessions')!)
+    expect(after.data.some((s: any) => s.sessionId === sid)).toBe(false)
+  })
+
   it('runtime logs are honestly empty and clearable — never a 501 in the clear sweep', async () => {
     const res = demoHandle('/api/logs')!
     expect(res.status).toBe(200)

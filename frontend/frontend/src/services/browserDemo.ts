@@ -1094,10 +1094,22 @@ function computeDailySummary(state: DemoState, dayStr: string) {
     return jsonResponse({ success: true, data: sessions.map(publicSession) })
   }
   if (pathname === '/api/chat/sessions' && method === 'POST') {
+    // Backend parity (chat.ts): explicit titles validate bounded-nonempty,
+    // the default is 'New Chat'.
+    let requestedTitle = ''
+    try {
+      const body = JSON.parse((options.body as string) || '{}')
+      if (body.title !== undefined && body.title !== null) {
+        if (typeof body.title !== 'string' || body.title.trim().length === 0 || body.title.length > 200) {
+          return jsonResponse({ success: false, error: 'Invalid session title' }, 400)
+        }
+        requestedTitle = body.title.trim()
+      }
+    } catch {}
     const sessions = readChatSessions()
     const session: DemoChatSession = {
       sessionId: `demo-session-${Date.now().toString(36)}`,
-      title: 'New conversation',
+      title: requestedTitle || 'New Chat',
       createdAt: new Date().toISOString(),
       lastMessageAt: new Date().toISOString(),
       messageCount: 0,
@@ -1109,7 +1121,28 @@ function computeDailySummary(state: DemoState, dayStr: string) {
   }
   const sessionMatch = pathname.match(/^\/api\/chat\/sessions\/([^/]+)$/)
   if (sessionMatch && method === 'DELETE') {
-    const sessions = readChatSessions().filter((s) => s.sessionId !== sessionMatch[1])
+    // Backend parity: deleting nothing must not report success — a silent
+    // no-op tells the visitor the session is gone when nothing happened.
+    const existing = readChatSessions()
+    if (!existing.some((s) => s.sessionId === sessionMatch[1])) {
+      return jsonResponse({ success: false, error: 'Session not found or access denied' }, 403)
+    }
+    writeChatSessions(existing.filter((s) => s.sessionId !== sessionMatch[1]))
+    return jsonResponse({ success: true })
+  }
+  if (sessionMatch && method === 'PATCH') {
+    // Rename — exact port: bounded-nonempty title required, 403 for unknown.
+    let title = ''
+    try { title = JSON.parse((options.body as string) || '{}').title } catch {}
+    if (typeof title !== 'string' || title.trim().length === 0 || title.length > 200) {
+      return jsonResponse({ success: false, error: 'A valid bounded title is required' }, 400)
+    }
+    const sessions = readChatSessions()
+    const target = sessions.find((s) => s.sessionId === sessionMatch[1])
+    if (!target) {
+      return jsonResponse({ success: false, error: 'Session not found or access denied' }, 403)
+    }
+    target.title = title.trim()
     writeChatSessions(sessions)
     return jsonResponse({ success: true })
   }
@@ -1138,7 +1171,7 @@ function computeDailySummary(state: DemoState, dayStr: string) {
     if (!session) {
       session = {
         sessionId: `demo-session-${Date.now().toString(36)}`,
-        title: queryText.slice(0, 50) || 'New conversation',
+        title: queryText.slice(0, 50) || 'New Chat',
         createdAt: new Date().toISOString(),
         lastMessageAt: new Date().toISOString(),
         messageCount: 0,
@@ -1150,7 +1183,7 @@ function computeDailySummary(state: DemoState, dayStr: string) {
     session.messages.push({ role: 'assistant', content: fullText, timestamp: new Date().toISOString() })
     session.messageCount = session.messages.length
     session.lastMessageAt = new Date().toISOString()
-    if (session.title === 'New conversation' && queryText) session.title = queryText.slice(0, 50)
+    if (session.title === 'New Chat' && queryText) session.title = queryText.slice(0, 50)
     writeChatSessions(sessions)
 
     const sources = hits.slice(0, 5).map((m) => ({
